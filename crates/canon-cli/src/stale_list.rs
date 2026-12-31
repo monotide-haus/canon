@@ -9,10 +9,10 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::rc::Rc;
 
+use canon_gate::GateContext;
 use canon_gate::freshness::{latest_evidence, scenario_evidence};
 use canon_gate::lint::{Level, RuleId};
 use canon_gate::staleness::StaleCell;
-use canon_gate::GateContext;
 use canon_model::path_glob::Glob;
 use canon_model::{Scenario, Sha, Subject, SubjectStatus};
 use schemars::JsonSchema;

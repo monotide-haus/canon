@@ -28,7 +28,7 @@ use canon_model::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::{Duration, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const POLICY: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
@@ -803,11 +803,13 @@ fn gate_advisory_19_one_reason_of_another_kind_refuses_the_move() {
     set_mode(r, 10, 0);
     let (exit, body) = gate(r);
     assert_eq!(exit, Some(1), "{body}");
-    assert!(body["data"]["violations"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|v| v["class"] == "false-success"));
+    assert!(
+        body["data"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["class"] == "false-success")
+    );
     assert!(!subjects(&body, "warnings").is_empty(), "{body}");
     let before = store(r);
     let out = move_to(r, "shipped", &[]);

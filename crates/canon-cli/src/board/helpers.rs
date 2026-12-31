@@ -4,11 +4,11 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
 use canon_gate::GateContext;
+use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
 use canon_model::work_event::WorkState;
 use canon_model::{
-    paths, ChangeDecision, MilestoneContent, MilestoneEvent, MilestoneHealth, RecordKind,
+    ChangeDecision, MilestoneContent, MilestoneEvent, MilestoneHealth, RecordKind, paths,
 };
 use canon_store::git::GitCall;
 use canon_store::git_tier::GitTier;
@@ -21,12 +21,12 @@ use super::types::BoardSubject;
 use crate::cli_error::CliError;
 use crate::items::{Fate, Lines};
 use crate::roadmap::count::{ChangeSeen, Unread, WorkSeen};
-use crate::roadmap::{contained_text, DEFAULT_CANON_ROADMAP_PATH};
+use crate::roadmap::{DEFAULT_CANON_ROADMAP_PATH, contained_text};
 use crate::status::{StatusReport, SubjectSummary};
-use crate::works::compare::{ItemRef, DIRECTIVE};
+use crate::works::compare::{DIRECTIVE, ItemRef};
 use crate::works::db::one_moment;
-use crate::works::items::{is_issue, Items};
-use crate::works::place::{db_error, Place};
+use crate::works::items::{Items, is_issue};
+use crate::works::place::{Place, db_error};
 use crate::works::report::Wait;
 use crate::works::{find, view};
 
@@ -201,10 +201,11 @@ pub(crate) fn read_raw_roadmap_extras(repo: &Path, roadmap_path: &Path) -> RawRo
         let add_strings = |val: Option<&Value>, dest: &mut Vec<String>| {
             if let Some(arr) = val.and_then(Value::as_array) {
                 for item in arr {
-                    if let Some(s) = item.as_str() {
-                        if !s.is_empty() && !dest.iter().any(|existing| existing == s) {
-                            dest.push(s.to_string());
-                        }
+                    if let Some(s) = item.as_str()
+                        && !s.is_empty()
+                        && !dest.iter().any(|existing| existing == s)
+                    {
+                        dest.push(s.to_string());
                     }
                 }
             }
@@ -401,12 +402,12 @@ pub(crate) fn collect_live_changes(repo: &Path, ctx: &GateContext) -> BTreeSet<S
     let changes_dir = repo.join(paths::CHANGES_DIR);
     if let Ok(entries) = std::fs::read_dir(&changes_dir) {
         for entry in entries.flatten() {
-            if entry.file_type().is_ok_and(|ft| ft.is_dir()) {
-                if let Some(name) = entry.file_name().to_str() {
-                    if !name.is_empty() && !name.starts_with('.') {
-                        live.insert(name.to_string());
-                    }
-                }
+            if entry.file_type().is_ok_and(|ft| ft.is_dir())
+                && let Some(name) = entry.file_name().to_str()
+                && !name.is_empty()
+                && !name.starts_with('.')
+            {
+                live.insert(name.to_string());
             }
         }
     }

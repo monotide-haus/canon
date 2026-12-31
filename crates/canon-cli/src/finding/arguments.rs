@@ -39,7 +39,9 @@ pub enum FindingArgError {
     #[error("`{0}` is not a finding disposition — expected one of: {allowed}", allowed = DISPOSITION_VALUES.join(", "))]
     UnknownDisposition(String),
     /// `--introduced-rev self`.
-    #[error("--introduced-rev names the COMMIT that introduced the defect, not who found it; to record a defect you found in your own work, set --actor to your own id, and leave --introduced-rev unset unless the introducing commit was sourced")]
+    #[error(
+        "--introduced-rev names the COMMIT that introduced the defect, not who found it; to record a defect you found in your own work, set --actor to your own id, and leave --introduced-rev unset unless the introducing commit was sourced"
+    )]
     IntroducedRevIsSelf,
     /// `--introduced-rev` empty or blank.
     #[error("--introduced-rev must name a git revision")]

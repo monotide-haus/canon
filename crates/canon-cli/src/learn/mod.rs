@@ -57,17 +57,17 @@ mod rollback;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 pub use approval_payload::{
-    run_approval_payload, run_approval_payload_with_options, StrategyApprovalPayloadReport,
-    StrategyApprovalPayloadRequest, StrategyApprovalStatement,
+    StrategyApprovalPayloadReport, StrategyApprovalPayloadRequest, StrategyApprovalStatement,
+    run_approval_payload, run_approval_payload_with_options,
 };
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_gate::ApprovalError;
 use canon_learn::{
-    demote_strategy, evaluate_now, plan_promotion, plan_promotion_approved, promote_strategy,
     CrnPromotionGate, DemotionPolicy, LearnConfig, LearnError, OccurrencePromotionGate,
     ParquetStrategyStore, ParquetTrajectoryStore, Promotion, PromotionApproval, PromotionDecision,
-    PromotionEvaluation, StrategyId, StrategyLifecycle,
+    PromotionEvaluation, StrategyId, StrategyLifecycle, demote_strategy, evaluate_now,
+    plan_promotion, plan_promotion_approved, promote_strategy,
 };
 use canon_model::files::canon_yaml::PromotionMode;
 use canon_model::{
@@ -77,7 +77,7 @@ use canon_model::{
 };
 use canon_store::storage::LEDGER_ROOT;
 use chrono::Utc;
-pub use rollback::{run_rollback, RollbackRequest, StrategyRollbackReport};
+pub use rollback::{RollbackRequest, StrategyRollbackReport, run_rollback};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::Path;
@@ -135,26 +135,26 @@ pub fn run_promote_with_options(
         if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
             return ExitCode::from(err.into_cli_error().emit("canon strategies promote", json));
         }
-        if let Some(key) = idempotency_key {
-            if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
-                crate::json_out::mark_unchanged();
-                crate::say!(
-                    json,
-                    "unchanged: idempotency key `{key}` already recorded; nothing written"
+        if let Some(key) = idempotency_key
+            && crate::op_journal::find_by_idempotency_key(&repo, key).is_some()
+        {
+            crate::json_out::mark_unchanged();
+            crate::say!(
+                json,
+                "unchanged: idempotency key `{key}` already recorded; nothing written"
+            );
+            if json {
+                crate::json_out::data(
+                    "strategies promote",
+                    &StrategyPromoteReport {
+                        strategy_id: strategy_id.to_string(),
+                        path: String::new(),
+                        dry_run: false,
+                        advisories: Vec::new(),
+                    },
                 );
-                if json {
-                    crate::json_out::data(
-                        "strategies promote",
-                        &StrategyPromoteReport {
-                            strategy_id: strategy_id.to_string(),
-                            path: String::new(),
-                            dry_run: false,
-                            advisories: Vec::new(),
-                        },
-                    );
-                }
-                return ExitCode::SUCCESS;
             }
+            return ExitCode::SUCCESS;
         }
     }
     let canon_yaml_text = std::fs::read_to_string(repo.join("canon.yaml")).unwrap_or_default();
@@ -246,40 +246,39 @@ pub fn run_promote_with_options(
     let blocked = decision.as_ref().is_some_and(|d| !d.is_promote());
     let mut demotion_failure: Option<String> = None;
     let mut demoted = false;
-    if blocked && !dry_run {
-        if let Ok(Some(item)) = strategy_store.find_by_id(strategy_id) {
-            if item.lifecycle == Some(StrategyLifecycle::Active) {
-                if let Ok(samples) =
-                    ParquetTrajectoryStore::open(repo.join(&learn_config.root).join("trajectories"))
-                        .query_by_regime_key(&item.regime_key)
-                {
-                    if let Some(contradiction) = samples.iter().find(|sample| {
-                        matches!(
-                            sample.verdict_record.outcome,
-                            canon_learn::VerdictOutcome::Failure
-                                | canon_learn::VerdictOutcome::RolledBack
-                        )
-                    }) {
-                        let demotion_policy = if learn_config.demotion.hard_delete {
-                            DemotionPolicy::HARD_DELETE
-                        } else {
-                            DemotionPolicy::SOFT_FLAG
-                        };
-                        if let Err(error) = demote_strategy(
-                            &strategy_store,
-                            *strategy_id,
-                            contradiction.id,
-                            &git_tier_root,
-                            demotion_policy,
-                        ) {
-                            demotion_failure = Some(error.to_string());
-                        } else {
-                            demoted = true;
-                            crate::warn_err!("STRATEGY_DEMOTED", "canon strategies promote: later contradictory evidence demoted {strategy_id}");
-                        }
-                    }
-                }
-            }
+    if blocked
+        && !dry_run
+        && let Ok(Some(item)) = strategy_store.find_by_id(strategy_id)
+        && item.lifecycle == Some(StrategyLifecycle::Active)
+        && let Ok(samples) =
+            ParquetTrajectoryStore::open(repo.join(&learn_config.root).join("trajectories"))
+                .query_by_regime_key(&item.regime_key)
+        && let Some(contradiction) = samples.iter().find(|sample| {
+            matches!(
+                sample.verdict_record.outcome,
+                canon_learn::VerdictOutcome::Failure | canon_learn::VerdictOutcome::RolledBack
+            )
+        })
+    {
+        let demotion_policy = if learn_config.demotion.hard_delete {
+            DemotionPolicy::HARD_DELETE
+        } else {
+            DemotionPolicy::SOFT_FLAG
+        };
+        if let Err(error) = demote_strategy(
+            &strategy_store,
+            *strategy_id,
+            contradiction.id,
+            &git_tier_root,
+            demotion_policy,
+        ) {
+            demotion_failure = Some(error.to_string());
+        } else {
+            demoted = true;
+            crate::warn_err!(
+                "STRATEGY_DEMOTED",
+                "canon strategies promote: later contradictory evidence demoted {strategy_id}"
+            );
         }
     }
 
@@ -333,187 +332,186 @@ pub fn run_promote_with_options(
             rendered,
             envelope,
         }) => {
-            if !dry_run && !already {
-                if let (Some((evaluation, approval)), Some(dsse_env)) =
+            if !dry_run
+                && !already
+                && let (Some((evaluation, approval)), Some(dsse_env)) =
                     (evidence.as_ref(), envelope.as_ref())
-                {
-                    let before_lc =
-                        planned_before_lifecycle.unwrap_or(StrategyLifecycle::Quarantined);
-                    let item = match strategy_store.find_by_id(strategy_id) {
-                        Ok(Some(item)) => item,
-                        Ok(None) => {
-                            return ExitCode::from(
-                                crate::cli_error::failed(
-                                    "WRITE_FAILED",
-                                    format!("strategy `{strategy_id}` disappeared before journal staging"),
-                                )
-                                .emit("canon strategies promote", json),
-                            );
-                        }
-                        Err(err) => {
-                            return ExitCode::from(
-                                crate::read_cause::repo_error(err.to_string())
-                                    .emit("canon strategies promote", json),
-                            );
-                        }
-                    };
-                    let op_id = crate::op_journal::new_operation_id();
-                    let mut ledger_item = LedgerStrategyItem::new(
-                        Envelope::current(
-                            RecordKind::StrategyItem,
-                            Utc::now(),
-                            Actor::new(
-                                &approval.approver_identity,
-                                RoleId::parse("human").expect("human role"),
-                            ),
-                        ),
-                        item.regime_key.clone(),
-                        item.role.clone(),
-                        item.content,
-                        None,
-                    );
-                    ledger_item.envelope.authority = Some(crate::authority::for_decision(None));
-                    ledger_item.strategy_id = Some(strategy_id.to_string());
-                    ledger_item.promotion_approval = Some(StrategyPromotionApproval {
-                        approver: approval.approver_identity.clone(),
-                        at: approval.approved_at,
-                        evaluation_digest: Some(evaluation.digest()),
-                        envelope: Some(dsse_env.clone()),
-                        retired: None,
-                        operation_id: Some(op_id.clone()),
-                    });
-                    let mut item_body = match serde_json::to_value(&ledger_item) {
-                        Ok(v) => v,
-                        Err(err) => {
-                            return ExitCode::from(
-                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
-                                    .emit("canon strategies promote", json),
-                            );
-                        }
-                    };
-                    if let Err(err) =
-                        canon_store::seal_record(RecordKind::StrategyItem, &mut item_body)
-                    {
+            {
+                let before_lc = planned_before_lifecycle.unwrap_or(StrategyLifecycle::Quarantined);
+                let item = match strategy_store.find_by_id(strategy_id) {
+                    Ok(Some(item)) => item,
+                    Ok(None) => {
                         return ExitCode::from(
-                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                            crate::cli_error::failed(
+                                "WRITE_FAILED",
+                                format!(
+                                    "strategy `{strategy_id}` disappeared before journal staging"
+                                ),
+                            )
+                            .emit("canon strategies promote", json),
+                        );
+                    }
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::read_cause::repo_error(err.to_string())
                                 .emit("canon strategies promote", json),
                         );
                     }
-                    let item_digest = item_body["digest"].as_str().unwrap_or_default().to_string();
-                    let name = match canon_store::partition::resolve_name(
+                };
+                let op_id = crate::op_journal::new_operation_id();
+                let mut ledger_item = LedgerStrategyItem::new(
+                    Envelope::current(
                         RecordKind::StrategyItem,
-                        &item_body,
-                    ) {
-                        Ok(n) => n,
-                        Err(err) => {
-                            return ExitCode::from(
-                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
-                                    .emit("canon strategies promote", json),
-                            );
-                        }
-                    };
-                    let ledger_rel = format!(
-                        "{LEDGER_ROOT}/kind={}/{}_{}.json",
-                        RecordKind::StrategyItem.as_str(),
-                        name.key,
-                        name.digest
-                    );
-                    let mut item_bytes = match serde_json::to_vec_pretty(&item_body) {
-                        Ok(b) => b,
-                        Err(err) => {
-                            return ExitCode::from(
-                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
-                                    .emit("canon strategies promote", json),
-                            );
-                        }
-                    };
-                    item_bytes.push(b'\n');
-                    let md_rel = path
-                        .strip_prefix(&repo)
-                        .unwrap_or(&path)
-                        .to_string_lossy()
-                        .replace('\\', "/");
-                    let strategies_root_rel = repo
-                        .join(&learn_config.root)
-                        .join("strategies")
-                        .strip_prefix(&repo)
-                        .unwrap_or(Path::new(".canon/learn/strategies"))
-                        .to_string_lossy()
-                        .replace('\\', "/");
-                    let mut ev_env = Envelope::current(
-                        RecordKind::PreservationEvent,
                         Utc::now(),
                         Actor::new(
                             &approval.approver_identity,
                             RoleId::parse("human").expect("human role"),
                         ),
+                    ),
+                    item.regime_key.clone(),
+                    item.role.clone(),
+                    item.content,
+                    None,
+                );
+                ledger_item.envelope.authority = Some(crate::authority::for_decision(None));
+                ledger_item.strategy_id = Some(strategy_id.to_string());
+                ledger_item.promotion_approval = Some(StrategyPromotionApproval {
+                    approver: approval.approver_identity.clone(),
+                    at: approval.approved_at,
+                    evaluation_digest: Some(evaluation.digest()),
+                    envelope: Some(dsse_env.clone()),
+                    retired: None,
+                    operation_id: Some(op_id.clone()),
+                });
+                let mut item_body = match serde_json::to_value(&ledger_item) {
+                    Ok(v) => v,
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies promote", json),
+                        );
+                    }
+                };
+                if let Err(err) = canon_store::seal_record(RecordKind::StrategyItem, &mut item_body)
+                {
+                    return ExitCode::from(
+                        crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                            .emit("canon strategies promote", json),
                     );
-                    ev_env.authority = Some(crate::authority::for_decision(None));
-                    let mut pres = PreservationEvent::new(
-                        ev_env,
-                        PreservationEventType::DigitalSignatureValidation,
-                        PreservationOutcome::Success,
-                        format!(
-                            "validated Ed25519 DSSE strategy promotion by `{}` for `{strategy_id}`",
-                            approval.approver_identity
-                        ),
-                        vec![PreservationObject {
-                            r#ref: ledger_rel.clone(),
-                            digest: item_digest,
-                        }],
-                        op_id.clone(),
-                    );
-                    pres.idempotency_key = idempotency_key.map(str::to_string);
-                    let ledger_target =
-                        match crate::op_journal::OpTarget::file(&repo, ledger_rel, &item_bytes) {
-                            Ok(t) => t,
-                            Err(err) => {
-                                return ExitCode::from(
-                                    crate::cli_error::failed("WRITE_FAILED", err.to_string())
-                                        .emit("canon strategies promote", json),
-                                );
-                            }
-                        };
-                    let md_target =
-                        match crate::op_journal::OpTarget::file(&repo, md_rel, rendered.as_bytes())
-                        {
-                            Ok(t) => t,
-                            Err(err) => {
-                                return ExitCode::from(
-                                    crate::cli_error::failed("WRITE_FAILED", err.to_string())
-                                        .emit("canon strategies promote", json),
-                                );
-                            }
-                        };
-                    let targets = vec![
-                        ledger_target,
-                        md_target,
-                        crate::op_journal::OpTarget::strategy_lifecycle(
-                            strategies_root_rel,
-                            strategy_id,
-                            before_lc,
-                            StrategyLifecycle::Active,
-                        ),
-                    ];
-                    let journal = match crate::op_journal::OpJournal::new(
-                        op_id,
-                        "strategies promote",
-                        idempotency_key.map(str::to_string),
-                        targets,
-                        Some(&pres),
-                    ) {
-                        Ok(j) => j,
+                }
+                let item_digest = item_body["digest"].as_str().unwrap_or_default().to_string();
+                let name = match canon_store::partition::resolve_name(
+                    RecordKind::StrategyItem,
+                    &item_body,
+                ) {
+                    Ok(n) => n,
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies promote", json),
+                        );
+                    }
+                };
+                let ledger_rel = format!(
+                    "{LEDGER_ROOT}/kind={}/{}_{}.json",
+                    RecordKind::StrategyItem.as_str(),
+                    name.key,
+                    name.digest
+                );
+                let mut item_bytes = match serde_json::to_vec_pretty(&item_body) {
+                    Ok(b) => b,
+                    Err(err) => {
+                        return ExitCode::from(
+                            crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                .emit("canon strategies promote", json),
+                        );
+                    }
+                };
+                item_bytes.push(b'\n');
+                let md_rel = path
+                    .strip_prefix(&repo)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let strategies_root_rel = repo
+                    .join(&learn_config.root)
+                    .join("strategies")
+                    .strip_prefix(&repo)
+                    .unwrap_or(Path::new(".canon/learn/strategies"))
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let mut ev_env = Envelope::current(
+                    RecordKind::PreservationEvent,
+                    Utc::now(),
+                    Actor::new(
+                        &approval.approver_identity,
+                        RoleId::parse("human").expect("human role"),
+                    ),
+                );
+                ev_env.authority = Some(crate::authority::for_decision(None));
+                let mut pres = PreservationEvent::new(
+                    ev_env,
+                    PreservationEventType::DigitalSignatureValidation,
+                    PreservationOutcome::Success,
+                    format!(
+                        "validated Ed25519 DSSE strategy promotion by `{}` for `{strategy_id}`",
+                        approval.approver_identity
+                    ),
+                    vec![PreservationObject {
+                        r#ref: ledger_rel.clone(),
+                        digest: item_digest,
+                    }],
+                    op_id.clone(),
+                );
+                pres.idempotency_key = idempotency_key.map(str::to_string);
+                let ledger_target =
+                    match crate::op_journal::OpTarget::file(&repo, ledger_rel, &item_bytes) {
+                        Ok(t) => t,
                         Err(err) => {
                             return ExitCode::from(
-                                err.into_cli_error().emit("canon strategies promote", json),
+                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                    .emit("canon strategies promote", json),
                             );
                         }
                     };
-                    if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
+                let md_target =
+                    match crate::op_journal::OpTarget::file(&repo, md_rel, rendered.as_bytes()) {
+                        Ok(t) => t,
+                        Err(err) => {
+                            return ExitCode::from(
+                                crate::cli_error::failed("WRITE_FAILED", err.to_string())
+                                    .emit("canon strategies promote", json),
+                            );
+                        }
+                    };
+                let targets = vec![
+                    ledger_target,
+                    md_target,
+                    crate::op_journal::OpTarget::strategy_lifecycle(
+                        strategies_root_rel,
+                        strategy_id,
+                        before_lc,
+                        StrategyLifecycle::Active,
+                    ),
+                ];
+                let journal = match crate::op_journal::OpJournal::new(
+                    op_id,
+                    "strategies promote",
+                    idempotency_key.map(str::to_string),
+                    targets,
+                    Some(&pres),
+                ) {
+                    Ok(j) => j,
+                    Err(err) => {
                         return ExitCode::from(
                             err.into_cli_error().emit("canon strategies promote", json),
                         );
                     }
+                };
+                if let Err(err) = crate::op_journal::execute_op(&repo, &journal) {
+                    return ExitCode::from(
+                        err.into_cli_error().emit("canon strategies promote", json),
+                    );
                 }
             }
             for warning in &warnings {
@@ -630,7 +628,10 @@ pub struct StrategyPromoteReport {
 impl crate::reports::Report for StrategyPromoteReport {}
 
 fn policy_fix() -> String {
-    format!("fix {} and the allowed-signers file it names, then run the command again; nothing was recorded", crate::served::place("`.canon/policy.yaml`", canon_model::paths::POLICY_FILE))
+    format!(
+        "fix {} and the allowed-signers file it names, then run the command again; nothing was recorded",
+        crate::served::place("`.canon/policy.yaml`", canon_model::paths::POLICY_FILE)
+    )
 }
 
 const POLICY_UNREADABLE: &str = "make `.canon/policy.yaml` and the allowed-signers file it names readable (wait a moment if the system failed the read), then run the command again; nothing was recorded";
@@ -715,7 +716,10 @@ fn report_block(
     json: bool,
 ) -> ExitCode {
     if let (Some(id), None) = (demoted, demotion_failure) {
-        crate::incomplete::read_first(&format!("canon strategies promote {id} --dry-run --json"), "read what the run already did (the strategy was demoted by a contradicting trajectory) before running anything again");
+        crate::incomplete::read_first(
+            &format!("canon strategies promote {id} --dry-run --json"),
+            "read what the run already did (the strategy was demoted by a contradicting trajectory) before running anything again",
+        );
         let error = crate::cli_error::failed("STRATEGY_INCOMPLETE", format!("the strategy was demoted, then the promotion gate blocked it: {}", decision.reason()))
             .reason("STRATEGY_PROMOTION_INVALID").hint(atip::Hint::text("the strategy stays demoted: read it with `canon strategies promote <id> --dry-run`, then record the evidence the gate asks for (`canon ingest-records`)"));
         return ExitCode::from(error.emit("canon strategies promote", json));

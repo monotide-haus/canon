@@ -188,13 +188,13 @@ impl<'a> PinJudge<'a> {
                 return Ok(Some(format!(
                     "`{written}` cannot be judged: this clone has no `origin` remote{unpinned}; run `git remote add origin <url>`, then {}; or remove `pin` from `briefs.require_refs`",
                     refresh(upstream.shallow)
-                )))
+                )));
             }
             Recorded::NoDefault => {
                 return Ok(Some(format!(
                     "`{written}` cannot be judged: this clone records no default branch of `origin`{unpinned}; {}",
                     refresh(upstream.shallow)
-                )))
+                )));
             }
             Recorded::Branch { name, tip } => (name, tip),
         };
@@ -225,12 +225,12 @@ impl<'a> PinJudge<'a> {
                     "`{written}`: commit `{rev}` is not found, judged against `{name}` as last fetched; first run `git fetch origin`; if it is still not found, {}; if it is unmerged design, merge it first and cite the merged commit{}",
                     refresh(false),
                     self.at_tip(name, tip, pin)?
-                )))
+                )));
             }
             _ => {
                 return Ok(Some(format!(
                     "`{written}`: `{rev}` matches several commits, so it names none to find on `{name}`; write more characters of the commit id"
-                )))
+                )));
             }
         };
         if self
@@ -262,7 +262,9 @@ impl<'a> PinJudge<'a> {
                 pin.path
             ),
             Held::Unfetched => {
-                let prefix = self.git(&["rev-parse", "--show-prefix"])?.unwrap_or_default();
+                let prefix = self
+                    .git(&["rev-parse", "--show-prefix"])?
+                    .unwrap_or_default();
                 return Ok(Some(format!(
                     "`{written}`: this filtered clone does not hold that version of `{}`, so it cannot be judged against `{name}`; fetch it with `git cat-file -p '{rev}:{prefix}{}'`",
                     pin.path, pin.path
@@ -297,7 +299,9 @@ impl<'a> PinJudge<'a> {
 /// The commands that bring a clone up to what `origin` holds, default branch included.
 fn refresh(shallow: bool) -> String {
     let unshallow = if shallow { " --unshallow" } else { "" };
-    format!("refresh this clone with `git remote set-branches origin '*'`, `git fetch origin{unshallow}` and `git remote set-head origin --auto`")
+    format!(
+        "refresh this clone with `git remote set-branches origin '*'`, `git fetch origin{unshallow}` and `git remote set-head origin --auto`"
+    )
 }
 
 /// Seven to sixty-four lowercase hex characters.

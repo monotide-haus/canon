@@ -56,7 +56,10 @@ fn the_checked_in_spec_is_the_generated_one() {
         prose::spec_document(&mut document);
         document
     };
-    assert!(machine(&on_disk) == machine(&generated), "{SPEC_PATH} is out of date; regenerate it with CANON_BLESS_CLI_SPEC=1 cargo test -p canon-cli --test cli_spec and commit it");
+    assert!(
+        machine(&on_disk) == machine(&generated),
+        "{SPEC_PATH} is out of date; regenerate it with CANON_BLESS_CLI_SPEC=1 cargo test -p canon-cli --test cli_spec and commit it"
+    );
 }
 
 #[test]
@@ -283,9 +286,11 @@ fn no_embedded_schema_names_its_own_base_uri() {
     let doc = spec::generate();
     let mut checked = 0;
     // The schemas live in the `schemas` answers (`{"operation": id, "schemas": true}`); an operation document holds none.
-    assert!(spec::operations(&doc)
-        .values()
-        .all(|operation| operation.get("schemas").is_none()));
+    assert!(
+        spec::operations(&doc)
+            .values()
+            .all(|operation| operation.get("schemas").is_none())
+    );
     for (command, answer) in spec::schemas(&doc) {
         for (name, schema) in answer["schemas"]
             .as_object()
@@ -542,7 +547,9 @@ fn completion_refuses_a_shell_it_does_not_know_and_needs_no_repo() {
     assert_eq!(canon(&["completion", "powershell"]).status.code(), Some(2));
     assert_eq!(canon(&["completion"]).status.code(), Some(2));
     // `canon` is run from an empty temp directory above: no canon.yaml anywhere near it.
-    assert!(canon(&["completion", "zsh", "--as", "reviewer"])
-        .status
-        .success());
+    assert!(
+        canon(&["completion", "zsh", "--as", "reviewer"])
+            .status
+            .success()
+    );
 }

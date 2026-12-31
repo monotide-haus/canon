@@ -7,17 +7,17 @@
 
 use std::path::Path;
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_model::approval::{
-    build_dsse_envelope, decode_ed25519_signature, decode_spki_base64, dsse_pae,
-    ed25519_raw_public_key, ed25519_spki_fingerprint, sha256_digest, DsseEnvelope,
-    RiskApprovalStatement, SignatureDecodeError, StrategyPromotionStatement,
-    StrategyRollbackStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
-    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    DsseEnvelope, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE, RiskApprovalStatement,
+    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE, SignatureDecodeError,
+    StrategyPromotionStatement, StrategyRollbackStatement, build_dsse_envelope,
+    decode_ed25519_signature, decode_spki_base64, dsse_pae, ed25519_raw_public_key,
+    ed25519_spki_fingerprint, sha256_digest,
 };
 use canon_model::files::allowed_signers::AllowedSignerEntry;
-use ring::signature::{UnparsedPublicKey, ED25519};
+use ring::signature::{ED25519, UnparsedPublicKey};
 
 /// One parsed and validated Ed25519 signer entry from `approval.allowed_signers`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +47,9 @@ pub enum ApprovalError {
     #[error("signature must be 64 raw Ed25519 bytes or standard base64 decoding to 64 bytes")]
     SignatureMalformed,
     /// Signer principal is not listed or SPKI DER fingerprint does not match (`SIGNER_DENIED`).
-    #[error("signer `{signer}` with key fingerprint `{fingerprint}` is not authorized in allowed_signers")]
+    #[error(
+        "signer `{signer}` with key fingerprint `{fingerprint}` is not authorized in allowed_signers"
+    )]
     SignerDenied { signer: String, fingerprint: String },
     /// Ed25519 cryptographic verification failed or unsupported algorithm (`SIGNATURE_MISMATCH` / `SIGNATURE_INVALID`).
     #[error("Ed25519 DSSE signature verification failed: {detail}")]
@@ -424,7 +426,7 @@ fn verify_common_statement_and_sig(
 
 #[cfg(test)]
 mod tests {
-    use canon_model::approval::{ed25519_spki_der, ApprovalKey};
+    use canon_model::approval::{ApprovalKey, ed25519_spki_der};
     use ring::rand::SystemRandom;
     use ring::signature::{Ed25519KeyPair, KeyPair as _};
 

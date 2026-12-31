@@ -78,8 +78,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn load_artifact_source_config_resolves_configured_paths_against_repo_and_leaves_others_unconfigured(
-    ) {
+    fn load_artifact_source_config_resolves_configured_paths_against_repo_and_leaves_others_unconfigured()
+     {
         let repo = Path::new("/tmp/some-repo");
         let yaml = "artifacts:\n  ledger_root: fixtures/ledger\n";
         let config = load_artifact_source_config(repo, yaml);

@@ -1,10 +1,10 @@
 //! What a brief declares it touches, and which of it stays with a person.
 
+use super::Act;
 use super::marker::ApprovalDelegation;
 use super::reviews::{plan_order, recorded_last, review_standing};
 use super::scope::out_of_scope;
 use super::standing::{read, reviews_hold};
-use super::Act;
 use crate::brief_bind::Judge;
 use crate::brief_words::Words;
 use crate::cli_error::CliError;
@@ -13,7 +13,7 @@ use canon_gate::GateContext;
 use canon_ingest::contract;
 use canon_ingest::contract::Standing as BriefStanding;
 use canon_model::files::brief::{Kind, Touch, TouchEntry, Waiver};
-use canon_model::{paths, ChangeDecision, ChangeId, ChangeState, PlanVerdict, Review};
+use canon_model::{ChangeDecision, ChangeId, ChangeState, PlanVerdict, Review, paths};
 use std::path::Path;
 
 /// What the approval judgement reads of a brief (0.53): the digest of its contract and its kind now, and the `touches` it is held

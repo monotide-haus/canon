@@ -20,7 +20,7 @@ use canon_model::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::{Duration, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const SURFACE: &str = ".canon/specs/kind=feature/area=demo/one.feature";
@@ -83,7 +83,10 @@ fn repo() -> TempDir {
     )
     .unwrap();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n",
+    );
     std::fs::write(
         repo.join(".gitignore"),
         ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/index/\n.canon/*.lock\n",
@@ -244,8 +247,8 @@ fn authoring_scaffold_17_a_number_that_records_name_is_refused_with_the_number_t
 }
 
 #[test]
-fn authoring_scaffold_18_the_offered_number_counts_no_evidence_and_the_block_put_back_keeps_its_own(
-) {
+fn authoring_scaffold_18_the_offered_number_counts_no_evidence_and_the_block_put_back_keeps_its_own()
+ {
     let (dir, block) = removed_with_evidence();
     let r = dir.path();
 

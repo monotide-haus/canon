@@ -5,7 +5,7 @@
 //! the check found no violation, the report is `unverifiable` (`data.clean`
 //! false, `data.unverifiable` true) and the exit is 1.
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 /// One spec root a check looked at.
 #[derive(Debug)]

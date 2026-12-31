@@ -9,8 +9,8 @@ mod works_shop;
 use std::path::Path;
 
 use canon_model::paths;
-use serde_json::{json, Value};
-use works_shop::{git, said, served, shop, write, Server, Shop};
+use serde_json::{Value, json};
+use works_shop::{Server, Shop, git, said, served, shop, write};
 
 /// The messages of the warnings of `answer` with the code `code`.
 fn warned(answer: &Value, code: &str) -> Vec<String> {
@@ -160,7 +160,9 @@ fn milestones_notices_03_a_hand_over_names_what_its_brief_lacks_and_is_made() {
     let answer = hand("ada", "bo", "## Next\n\nthe lockout\n\n## Facts\n");
     assert_eq!(
         warned(&answer, "WORK_BRIEF_INCOMPLETE"),
-        ["the brief of the hand-over says nothing under `Facts`, `Changes`, `References`; the work is handed over as it is"]
+        [
+            "the brief of the hand-over says nothing under `Facts`, `Changes`, `References`; the work is handed over as it is"
+        ]
     );
     assert_eq!(shop.event(&work, "hand_over")["to"], "bo");
 

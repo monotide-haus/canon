@@ -292,7 +292,10 @@ fn query_with_no_canon_yaml_anywhere_fails_loud_naming_the_attempted_path() {
         "a cwd with no canon.yaml anywhere among its ancestors must fail, never silently succeed"
     );
     let stderr = support::stderr(&output);
-    assert!(stderr.contains("canon.yaml"), "the error must name the canon.yaml path the ancestor walk ultimately attempted to read: {stderr}");
+    assert!(
+        stderr.contains("canon.yaml"),
+        "the error must name the canon.yaml path the ancestor walk ultimately attempted to read: {stderr}"
+    );
 }
 
 /// Every entry under `dir`, recursively, as sorted relative paths.
@@ -499,7 +502,11 @@ fn change_id_scopes_a_change_query_to_at_most_one_record() {
     );
     let payload = data_of(&support::stdout(&output));
     let records = payload["records"].as_array().unwrap();
-    assert_eq!(records.len(), 1, "the two add-widget versions fold to the current one (0.18 D4), add-other excluded: {records:?}");
+    assert_eq!(
+        records.len(),
+        1,
+        "the two add-widget versions fold to the current one (0.18 D4), add-other excluded: {records:?}"
+    );
     assert_eq!(
         records[0]["title"], "Add widget, refined",
         "the newer version wins: {records:?}"
@@ -783,7 +790,10 @@ fn fold_resolves_to_the_newer_version_for_a_superseded_task() {
         1,
         "two versions of the same task_id must fold to exactly one row: {records:?}"
     );
-    assert_eq!(records[0]["status"], "done", "the chronologically newer (done) version must win, not the physically-last-arrived (open) one");
+    assert_eq!(
+        records[0]["status"], "done",
+        "the chronologically newer (done) version must win, not the physically-last-arrived (open) one"
+    );
 }
 
 /// s47: `canon inventory sync` re-materializes a `Scenario` index
@@ -843,7 +853,11 @@ fn a_resynced_scenario_reads_as_one_current_record() {
     let raw = tier
         .read_history(canon_model::RecordKind::Scenario)
         .unwrap();
-    assert_eq!(raw.records.len(), 2, "a re-sync keeps both generations: the current one in the ledger, the prior one in the archive");
+    assert_eq!(
+        raw.records.len(),
+        2,
+        "a re-sync keeps both generations: the current one in the ledger, the prior one in the archive"
+    );
     assert_eq!(
         canon_store::tier::Tier::read(
             &tier,
@@ -865,7 +879,11 @@ fn a_resynced_scenario_reads_as_one_current_record() {
         false,
     )
     .expect("query the scenario corpus");
-    assert_eq!(outcome.records.len(), 1, "`canon query --kind scenario` must fold to the CURRENT record, the way the gate already does");
+    assert_eq!(
+        outcome.records.len(),
+        1,
+        "`canon query --kind scenario` must fold to the CURRENT record, the way the gate already does"
+    );
     assert_eq!(
         outcome.records[0].0.get("title").and_then(|t| t.as_str()),
         Some("the title after the edit"),

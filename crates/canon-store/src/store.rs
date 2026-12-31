@@ -17,10 +17,10 @@ use canon_model::envelope::{CanonRecord, RecordKind};
 
 use crate::git_tier::GitTier;
 use crate::sqlite_tier::SqliteTier;
-use crate::storage::{placement, Placement, LEDGER_ROOT, PROGRESS_DB};
+use crate::storage::{LEDGER_ROOT, PROGRESS_DB, Placement, placement};
 use crate::tier::{
-    is_purgeable_kind, PurgeCount, StoreError, StoredRecord, Tier, TierQuery, TierReadResult,
-    WriteReceipt,
+    PurgeCount, StoreError, StoredRecord, Tier, TierQuery, TierReadResult, WriteReceipt,
+    is_purgeable_kind,
 };
 
 /// What a purge matched and deleted in one store.
@@ -347,11 +347,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join(PROGRESS_DB)).unwrap();
         let store = Store::new(dir.path(), true);
-        assert!(store
-            .query(&TierQuery::kind(RecordKind::Evidence))
-            .unwrap()
-            .records
-            .is_empty());
+        assert!(
+            store
+                .query(&TierQuery::kind(RecordKind::Evidence))
+                .unwrap()
+                .records
+                .is_empty()
+        );
         assert!(matches!(
             store.query(&TierQuery::kind(RecordKind::Task)),
             Err(StoreError::StoreUnavailable {

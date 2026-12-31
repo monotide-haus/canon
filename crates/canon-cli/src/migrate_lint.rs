@@ -14,7 +14,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use canon_gate::lint::{
-    moved, next_history, Before, Level, LintSection, Moved, RuleId, Setting, OLD_KEYS, RULES,
+    Before, Level, LintSection, Moved, OLD_KEYS, RULES, RuleId, Setting, moved, next_history,
 };
 use canon_model::files::approval::PolicyHistoryStep;
 use canon_model::paths::{POLICY_APPROVAL_FILE, POLICY_FILE};
@@ -23,17 +23,17 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_yaml::Value;
 
-use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
-use crate::lint_view::{setting_text, OptionValue, RuleSince};
-use crate::migrate::{newline_of, MigrateReport, RelayArgs};
+use crate::cli_error::{CliError, CliErrorExt as _, failed, refused};
+use crate::lint_view::{OptionValue, RuleSince, setting_text};
+use crate::migrate::{MigrateReport, RelayArgs, newline_of};
 use crate::migrate_058b::Migrate058bReport;
 use crate::migrate_pins;
 use crate::op_journal::{
-    execute_op, is_left, new_operation_id, reconcile_ops, OpJournal, OpTarget,
+    OpJournal, OpTarget, execute_op, is_left, new_operation_id, reconcile_ops,
 };
 use crate::policy_approval::{
-    approval_state, plan_approval_of, policy_digest, require_valid_text, ApprovalCall,
-    ApprovalState, PolicyApprovalError, Start,
+    ApprovalCall, ApprovalState, PolicyApprovalError, Start, approval_state, plan_approval_of,
+    policy_digest, require_valid_text,
 };
 use crate::policy_level::{CASES_DOC, EVIDENCE_DOC, LEVELS_DOC, REVIEW_DOC, ROUNDS_DOC};
 use crate::safety::{self, Effect, Mode};
@@ -368,17 +368,17 @@ fn edited(text: &str, keys: &[&str], section: Option<&str>, nl: &str) -> Option<
     let is_gone = |at: usize| gone.iter().any(|span| span.contains(&at));
     let mut out = String::with_capacity(text.len() + section.map_or(0, str::len));
     for (at, line) in lines.iter().enumerate() {
-        if at == first {
-            if let Some(section) = section {
-                // As `canon init` has it: a bare `#` between the comment above and the one of the section.
-                if at > 0 && lines[at - 1].starts_with('#') && lines[at - 1].trim_end() != "#" {
-                    out.push('#');
-                    out.push_str(nl);
-                }
-                for line in section.lines() {
-                    out.push_str(line);
-                    out.push_str(nl);
-                }
+        if at == first
+            && let Some(section) = section
+        {
+            // As `canon init` has it: a bare `#` between the comment above and the one of the section.
+            if at > 0 && lines[at - 1].starts_with('#') && lines[at - 1].trim_end() != "#" {
+                out.push('#');
+                out.push_str(nl);
+            }
+            for line in section.lines() {
+                out.push_str(line);
+                out.push_str(nl);
             }
         }
         if is_gone(at) {
@@ -569,7 +569,9 @@ pub(crate) fn run_served(repo: &Path, mode: &Mode, relay: &RelayArgs, json: bool
     };
     crate::json_out::warn(
         "POLICY_MIGRATION_WAITS",
-        format!("{state}. Whoever runs the server shows this to that person, and with their answer runs `canon-server migrate --repository <owner/name> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>`"),
+        format!(
+            "{state}. Whoever runs the server shows this to that person, and with their answer runs `canon-server migrate --repository <owner/name> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>`"
+        ),
     );
     None
 }
@@ -618,7 +620,7 @@ fn stage(
 /// journal by now, finished it, and a preview names the command that does. The person approved the move before it stopped.
 fn finish(repo: &Path, mode: &Mode, beside: Beside<'_>, json: bool) -> Result<(), CliError> {
     let effects = vec![
-        Effect::path("write", POLICY_APPROVAL_FILE).detail("the approval of the moved policy")
+        Effect::path("write", POLICY_APPROVAL_FILE).detail("the approval of the moved policy"),
     ];
     let reads = safety::Reads::new()
         .path(repo, POLICY_FILE)
@@ -772,7 +774,9 @@ fn commit(
 ) -> Result<(), CliError> {
     // The same question `canon policy approve` asks: a person in their own shell, or an agent with the person's answer.
     let human_call = format!("{} --approver <their name>", safe_plan.commit_command());
-    let relay_call = format!("{human_call} --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>");
+    let relay_call = format!(
+        "{human_call} --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>"
+    );
     let call = crate::relay::Call {
         via: relay_args.via.as_deref(),
         actor: relay_args.actor.as_deref(),
@@ -888,13 +892,15 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_section_stands_in_the_place_of_the_first_key_and_what_is_outside_the_keys_keeps_its_bytes(
-    ) {
+    fn the_section_stands_in_the_place_of_the_first_key_and_what_is_outside_the_keys_keeps_its_bytes()
+     {
         let text = "# head\r\nadvisory: null # stays\r\n\r\n# the cap\r\nreviews: # rounds\r\n  max_rounds: 3 # three # do\r\n# at the margin\r\n  # inside\r\n\r\nbriefs: {}\r\n\r\n# fresh\r\nstaleness:\r\n  mode: warn\r\n\r\ndelegation: []\r\n";
         let section = format!("{LEVELS_DOC}lint:\n  rules:\n{ROUNDS_DOC}    review-rounds: {{ level: error, options: {{ max_rounds: 3 }} }}\n    evidence-stale: warn\n").replace('\n', "\r\n");
         assert_eq!(
             moved_text(text).unwrap(),
-            format!("# head\r\nadvisory: null # stays\r\n\r\n# the cap\r\n#\r\n{section}\r\nbriefs: {{}}\r\n\r\n# fresh\r\n\r\ndelegation: []\r\n")
+            format!(
+                "# head\r\nadvisory: null # stays\r\n\r\n# the cap\r\n#\r\n{section}\r\nbriefs: {{}}\r\n\r\n# fresh\r\n\r\ndelegation: []\r\n"
+            )
         );
     }
 
@@ -933,7 +939,9 @@ spec_coverage:
     fn a_scaffolded_block_goes_whole_with_its_comments_from_the_middle_of_a_policy() {
         let head = "# canon policy level: strict\n# write the rules it is graded by.\n";
         let tail = "\n# To let an agent role approve briefs, uncomment this:\n# delegation:\n";
-        let text = format!("{head}{SCAFFOLDED}\n# A change records at most this many review rounds in each stage (plan, code). A later round needs an\n# escalation to the human (`--escalation <ref>` on `canon review brief` and `canon finding add`).\nreviews:\n  max_rounds: 3\n{tail}");
+        let text = format!(
+            "{head}{SCAFFOLDED}\n# A change records at most this many review rounds in each stage (plan, code). A later round needs an\n# escalation to the human (`--escalation <ref>` on `canon review brief` and `canon finding add`).\nreviews:\n  max_rounds: 3\n{tail}"
+        );
         assert_eq!(
             moved_text(&text).unwrap(),
             format!("{head}#\n{}{tail}", section_of_the_scaffold(true))

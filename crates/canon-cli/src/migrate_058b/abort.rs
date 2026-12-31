@@ -13,17 +13,17 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use super::Migrate058bReport;
 use super::digests::sha256_file;
 use super::files::sync_parent_dir;
+use super::journal::JournalState;
+use super::journal::MigrateJournal;
 use super::journal::read_journal;
 use super::journal::reconcile_three_sets;
 use super::journal::remove_unfinished_writes;
-use super::journal::JournalState;
-use super::journal::MigrateJournal;
-use super::Migrate058bReport;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
 use crate::cli_error::CliErrorExt as _;
+use crate::cli_error::refused;
 
 /// Execute `canon migrate --abort` (F3): reconciles three sets,
 /// restores all backed-up owned files and SQLite rows, deletes created owned files,

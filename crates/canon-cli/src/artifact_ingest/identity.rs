@@ -204,9 +204,10 @@ mod tests {
     fn regime_hash_is_a_twelve_char_lowercase_hex_digest_and_is_deterministic() {
         let hash = identity_hash("world.firstbuy-hotdeal.26", Some("world"));
         assert_eq!(hash.len(), 12);
-        assert!(hash
-            .chars()
-            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(
+            hash.chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        );
         assert_eq!(
             hash,
             identity_hash("world.firstbuy-hotdeal.26", Some("world")),
@@ -362,8 +363,24 @@ mod tests {
             canon_ingest::verdict::Becomes::GuardrailCandidate,
         )];
         let base = trajectory_content_digest(&key, &rows, TEXT.0, TEXT.1);
-        assert_ne!(base, trajectory_content_digest(&key, &rows, TEXT.0, "review attestation: 9c93d024b\npreceded on this artifact by:\n  - open divergence: SHIP-BLOCKER"));
-        assert_ne!(base, trajectory_content_digest(&key, &rows, "platformer.moving.01: review attestation — A moving platform carries the standing player", TEXT.1));
+        assert_ne!(
+            base,
+            trajectory_content_digest(
+                &key,
+                &rows,
+                TEXT.0,
+                "review attestation: 9c93d024b\npreceded on this artifact by:\n  - open divergence: SHIP-BLOCKER"
+            )
+        );
+        assert_ne!(
+            base,
+            trajectory_content_digest(
+                &key,
+                &rows,
+                "platformer.moving.01: review attestation — A moving platform carries the standing player",
+                TEXT.1
+            )
+        );
     }
 
     #[test]

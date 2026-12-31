@@ -23,7 +23,7 @@ fn main() {
 }
 
 fn check_generated() {
-    let report = canon_model::gen::check();
+    let report = canon_model::r#gen::check();
     if report.is_clean() {
         println!(
             "canon-model generated output is up to date (JOIN_SPINE.md + schemas/*.schema.json)."
@@ -44,6 +44,6 @@ fn check_generated() {
 }
 
 fn write_generated() {
-    canon_model::gen::write().expect("writing canon-model's generated output");
+    canon_model::r#gen::write().expect("writing canon-model's generated output");
     println!("wrote JOIN_SPINE.md + schemas/*.schema.json");
 }

@@ -17,7 +17,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use canon_store::partition::{is_old_stem, LEGACY_KIND_DIR};
+use canon_store::partition::{LEGACY_KIND_DIR, is_old_stem};
 
 use crate::cli_error::CliErrorExt as _;
 use crate::status::{NextStep, StepActor};
@@ -172,7 +172,10 @@ pub fn detect(repo: &Path) -> Option<Found> {
 pub fn migrate_step(found: &Found) -> NextStep {
     NextStep {
         command: "canon migrate --json".into(),
-        why: format!("this repo holds canon 0.29 state ({}); the preview lists what it moves and rewrites and the exact command that applies it", found.what()),
+        why: format!(
+            "this repo holds canon 0.29 state ({}); the preview lists what it moves and rewrites and the exact command that applies it",
+            found.what()
+        ),
         actor: StepActor::Agent,
         role: Some(crate::role::Role::Orchestrator),
     }

@@ -1,9 +1,9 @@
 //! What a delegated approval still lacks, and the sentence and next call for each.
 
 #[cfg(doc)]
-use super::check::check;
-#[cfg(doc)]
 use super::REASONS;
+#[cfg(doc)]
+use super::check::check;
 use crate::cli_error::CliError;
 use canon_model::{ChangeId, EditsSinceReview};
 

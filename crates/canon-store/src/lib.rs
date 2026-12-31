@@ -141,7 +141,10 @@ fn selftest_well_formed_fixtures() -> Result<(), String> {
     if scenario.records.len() != 1
         || scenario.records[0].0["scenario_id"] != "world.firstbuy-hotdeal.26"
     {
-        return Err(format!("well-formed corpus: expected exactly 1 `scenario` record `world.firstbuy-hotdeal.26`, got {:?}", scenario.records));
+        return Err(format!(
+            "well-formed corpus: expected exactly 1 `scenario` record `world.firstbuy-hotdeal.26`, got {:?}",
+            scenario.records
+        ));
     }
 
     let change = tier
@@ -198,12 +201,17 @@ fn selftest_misfiled_fixtures() -> Result<(), String> {
     }
 
     if violation_count != expected.len() {
-        return Err(format!("misfiled corpus: EXPECTED-violations.json names {} violation(s), git-tier scan produced {violation_count}", expected.len()));
+        return Err(format!(
+            "misfiled corpus: EXPECTED-violations.json names {} violation(s), git-tier scan produced {violation_count}",
+            expected.len()
+        ));
     }
 
     for class in expected.values() {
         if class != "malformed" {
-            return Err(format!("misfiled corpus: EXPECTED-violations.json entry with class `{class}` — every git-tier layout/malformed violation must be class `malformed`"));
+            return Err(format!(
+                "misfiled corpus: EXPECTED-violations.json entry with class `{class}` — every git-tier layout/malformed violation must be class `malformed`"
+            ));
         }
     }
 

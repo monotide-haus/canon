@@ -1,4 +1,4 @@
-Agents: "canon schema --json" describes every operation; "canon skills list" lists the guides and "canon skills get <ID>" shows one.
+Agents: "canon schema --json" lists what canon does and "canon schema <ID> --json" describes one operation or collection; "canon skills list" lists the guides and "canon skills get <ID>" shows one.
 
 Move an already-committed finding's disposition (promoted in the same run under `write: { promote: auto }` or with --promote; under `write.promote: manual`, commit it with `canon gate promote`)
 

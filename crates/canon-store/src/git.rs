@@ -254,6 +254,14 @@ impl ScratchIndex {
     /// repository's objects (and the ones its `objects/info/alternates` lists, then the ones the process is lent in
     /// `GIT_ALTERNATE_OBJECT_DIRECTORIES`) through the alternates.
     pub fn open(repo: &Path, dir: &Path) -> Result<Self, GitError> {
+        Self::open_with_lent(repo, dir, std::env::var_os(LENT_OBJECTS).as_deref())
+    }
+
+    fn open_with_lent(
+        repo: &Path,
+        dir: &Path,
+        lent: Option<&std::ffi::OsStr>,
+    ) -> Result<Self, GitError> {
         let real = GitCall::new(repo)
             .args([
                 "rev-parse",
@@ -277,7 +285,7 @@ impl ScratchIndex {
         let mut alternates =
             std::env::join_paths(dirs).map_err(|e| GitError::Scratch(io::Error::other(e)))?;
         // Appended as it is: git takes a quoted entry, which splitting and joining would break.
-        if let Some(lent) = std::env::var_os(LENT_OBJECTS) {
+        if let Some(lent) = lent {
             alternates.push(if cfg!(windows) { ";" } else { ":" });
             alternates.push(lent);
         }
@@ -828,8 +836,8 @@ mod tests {
     /// gate.git-env.03 (F1, failure path): a name off the list is removed whatever its value, and the names 0.39 removed
     /// (`GIT_DIR`, `GIT_INDEX_FILE`) are still removed. A child started under a polluted environment really sees none of them.
     #[test]
-    fn gate_git_env_03_a_name_off_the_list_is_removed_whatever_its_value_and_the_child_does_not_see_it(
-    ) {
+    fn gate_git_env_03_a_name_off_the_list_is_removed_whatever_its_value_and_the_child_does_not_see_it()
+     {
         let polluted = [
             "GIT_DIFF_OPTS",
             "GIT_EXTERNAL_DIFF",
@@ -901,9 +909,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a directory");
         let lent = dir.path().join("lent");
         std::fs::create_dir(&lent).expect("a lent store");
-        std::env::set_var(name, &lent);
-        let opened = ScratchIndex::open(&repo, dir.path());
-        std::env::remove_var(name);
+        let opened = ScratchIndex::open_with_lent(&repo, dir.path(), Some(lent.as_os_str()));
         let scratch = opened.expect("a temporary index");
         let named = envs(&GitCall::new(&repo).scratch(&scratch).command())[name]
             .clone()

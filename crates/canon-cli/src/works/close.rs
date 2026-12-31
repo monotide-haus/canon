@@ -9,8 +9,8 @@ use canon_model::work_event::{
     WorkState,
 };
 use canon_model::{
-    paths, ChangeId, EvidenceRecord, RecordKind, WorkContent, WorkEventId, WorkId, WorkflowEvent,
-    WorkflowEventKind,
+    ChangeId, EvidenceRecord, RecordKind, WorkContent, WorkEventId, WorkId, WorkflowEvent,
+    WorkflowEventKind, paths,
 };
 use canon_store::code_commit;
 use canon_store::git_tier::GitTier;
@@ -28,7 +28,7 @@ use super::place::Place;
 use super::report::WorkCloseReport;
 use super::{described, lines, merged, open_state, own, view};
 use crate::cli::works::WorkCloseArgs;
-use crate::cli_error::{failed, refused, CliError};
+use crate::cli_error::{CliError, failed, refused};
 use crate::context::resolve_repo_root;
 
 fn invalid(field: &str, why: String, hint: &str) -> CliError {
@@ -130,15 +130,15 @@ pub(crate) fn evidence_exists(repo: &Path, reference: &str) -> bool {
     }
     for dir in dirs {
         let tier = GitTier::new(dir);
-        if let Ok(read) = tier.read(&TierQuery::kind(RecordKind::Evidence)) {
-            if read.records.iter().any(matches_record) {
-                return true;
-            }
+        if let Ok(read) = tier.read(&TierQuery::kind(RecordKind::Evidence))
+            && read.records.iter().any(matches_record)
+        {
+            return true;
         }
-        if let Ok(history) = tier.read_history(RecordKind::Evidence) {
-            if history.records.iter().any(matches_record) {
-                return true;
-            }
+        if let Ok(history) = tier.read_history(RecordKind::Evidence)
+            && history.records.iter().any(matches_record)
+        {
+            return true;
         }
     }
     false
@@ -438,10 +438,8 @@ fn place_of(place: &Place, row: Deliverable, value: &str) -> Result<ResultPlace,
             "name `<owner/name>@<commit>`, `<owner/name>#<number>`, a URL, a recorded `evidence:<id>`, or a structured `decision:<reference>`",
         ));
     }
-    if is_id {
-        if let Ok(commit) = crate::git_rev::resolve_rev(repo, value) {
-            return Ok(ResultPlace::Commit(commit));
-        }
+    if is_id && let Ok(commit) = crate::git_rev::resolve_rev(repo, value) {
+        return Ok(ResultPlace::Commit(commit));
     }
     if is_file(repo, value) {
         return Ok(ResultPlace::File(value.to_string()));
@@ -683,24 +681,20 @@ fn evidence_changes(repo: &Path, reference: &str) -> Vec<ChangeId> {
         let Ok(record) = serde_json::from_value::<EvidenceRecord>(raw.0.clone()) else {
             return;
         };
-        if !matched {
-            if let Some(digest) = record.envelope.digest.as_deref() {
-                let hex = digest.strip_prefix("sha256:").unwrap_or(digest);
-                let needle = reference.strip_prefix("sha256:").unwrap_or(reference);
-                if digest == reference
-                    || hex == needle
-                    || (needle.len() >= 12 && hex.starts_with(needle))
-                {
-                    matched = true;
-                }
+        if !matched && let Some(digest) = record.envelope.digest.as_deref() {
+            let hex = digest.strip_prefix("sha256:").unwrap_or(digest);
+            let needle = reference.strip_prefix("sha256:").unwrap_or(reference);
+            if digest == reference
+                || hex == needle
+                || (needle.len() >= 12 && hex.starts_with(needle))
+            {
+                matched = true;
             }
         }
-        if !matched {
-            if let Some(sha) = record.evidence_sha.as_ref().map(canon_model::Sha::as_str) {
-                let needle = reference.strip_prefix("sha256:").unwrap_or(reference);
-                if sha == needle || (needle.len() >= 12 && sha.starts_with(needle)) {
-                    matched = true;
-                }
+        if !matched && let Some(sha) = record.evidence_sha.as_ref().map(canon_model::Sha::as_str) {
+            let needle = reference.strip_prefix("sha256:").unwrap_or(reference);
+            if sha == needle || (needle.len() >= 12 && sha.starts_with(needle)) {
+                matched = true;
             }
         }
         if !matched {
@@ -770,10 +764,10 @@ fn candidate_changes(
             }
         } else if let Some((head, item)) = target.split_once('#') {
             let source = head.rsplit_once(':').map_or(head, |(_, source)| source);
-            if source == "changes" {
-                if let Ok(change) = ChangeId::parse(item) {
-                    push_unique_change(&mut out, change);
-                }
+            if source == "changes"
+                && let Ok(change) = ChangeId::parse(item)
+            {
+                push_unique_change(&mut out, change);
             }
         }
     }
@@ -786,11 +780,11 @@ fn candidate_changes(
                 }
             }
             ResultPlace::Reference(value) | ResultPlace::Decision(value) => {
-                if let Ok(pr_ref) = crate::links::parse_pull_request(value) {
-                    if let Ok(linked) = crate::links::for_pull_request(repo, &pr_ref, &[]) {
-                        for change in linked.changes {
-                            push_unique_change(&mut out, change);
-                        }
+                if let Ok(pr_ref) = crate::links::parse_pull_request(value)
+                    && let Ok(linked) = crate::links::for_pull_request(repo, &pr_ref, &[])
+                {
+                    for change in linked.changes {
+                        push_unique_change(&mut out, change);
                     }
                 }
             }
@@ -800,29 +794,28 @@ fn candidate_changes(
     }
     if (!commits.is_empty() || !opening.branches.is_empty())
         && repo.join(paths::CHANGES_DIR).is_dir()
+        && let Ok(slugs) = crate::change_read::change_ids(repo)
     {
-        if let Ok(slugs) = crate::change_read::change_ids(repo) {
-            for slug in slugs {
-                let Ok(links) = crate::links::load(repo, slug.as_str()) else {
-                    continue;
-                };
-                let matched = links.links.iter().any(|link| match link.kind {
-                    crate::links::LinkKind::Commit => commits.iter().any(|sha| {
-                        let tail = link.url.rsplit('/').next().unwrap_or("");
-                        !tail.is_empty()
-                            && (tail == *sha
-                                || (tail.len() >= 7 && sha.starts_with(tail))
-                                || (sha.len() >= 7 && tail.starts_with(*sha)))
-                    }),
-                    crate::links::LinkKind::Branch => opening
-                        .branches
-                        .iter()
-                        .any(|branch| branch_link_matches(&link.url, branch)),
-                    crate::links::LinkKind::PullRequest => false,
-                });
-                if matched {
-                    push_unique_change(&mut out, slug);
-                }
+        for slug in slugs {
+            let Ok(links) = crate::links::load(repo, slug.as_str()) else {
+                continue;
+            };
+            let matched = links.links.iter().any(|link| match link.kind {
+                crate::links::LinkKind::Commit => commits.iter().any(|sha| {
+                    let tail = link.url.rsplit('/').next().unwrap_or("");
+                    !tail.is_empty()
+                        && (tail == *sha
+                            || (tail.len() >= 7 && sha.starts_with(tail))
+                            || (sha.len() >= 7 && tail.starts_with(*sha)))
+                }),
+                crate::links::LinkKind::Branch => opening
+                    .branches
+                    .iter()
+                    .any(|branch| branch_link_matches(&link.url, branch)),
+                crate::links::LinkKind::PullRequest => false,
+            });
+            if matched {
+                push_unique_change(&mut out, slug);
             }
         }
     }
@@ -1016,10 +1009,10 @@ fn structural_fix_feature_signal(
             if !is_non_test_source_path(path) {
                 continue;
             }
-            if let Ok(added) = added_str.parse::<usize>() {
-                if new_files.insert(path.to_string()) {
-                    new_lines = new_lines.saturating_add(added);
-                }
+            if let Ok(added) = added_str.parse::<usize>()
+                && new_files.insert(path.to_string())
+            {
+                new_lines = new_lines.saturating_add(added);
             }
         }
     }
@@ -1152,13 +1145,13 @@ fn check_workflow_started(
             opening.work_kind.as_str()
         )
     };
-    if let Some(since) = config.works_since {
-        if found.work.opened_at().is_some_and(|opened| opened < since) {
-            return Ok(Some(format!(
-                "{reason}; work was opened before `workflows.works_since` ({}), so closing proceeds and records `workflow_unstarted: true`",
-                since.to_rfc3339()
-            )));
-        }
+    if let Some(since) = config.works_since
+        && found.work.opened_at().is_some_and(|opened| opened < since)
+    {
+        return Ok(Some(format!(
+            "{reason}; work was opened before `workflows.works_since` ({}), so closing proceeds and records `workflow_unstarted: true`",
+            since.to_rfc3339()
+        )));
     }
     Err(at(refused("WORKFLOW_REQUIRED", reason), "/change").hint(atip::Hint::text(
         "start a workflow for this work (`canon changes create <slug>`, `canon workflows judge <slug> ...`, `canon workflows done <slug> ...`) and pass `--change <slug>`, or link the delivered pull request with `canon changes link <slug> --url <pr>`",

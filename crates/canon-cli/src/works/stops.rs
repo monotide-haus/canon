@@ -3,19 +3,19 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 
-use canon_model::work_event::{WaitKind, WorkQuestion, WorkSettlement, WorkState, WorkStop};
 use canon_model::WorkContent;
+use canon_model::work_event::{WaitKind, WorkQuestion, WorkSettlement, WorkState, WorkStop};
 use canon_store::git::GitCall;
 use chrono::Utc;
 
 use super::act::{self, Call};
 use super::arguments::at;
 use super::compare::is_repository;
-use super::place::{db_error, Place};
+use super::place::{Place, db_error};
 use super::report::WorkEventReport;
 use super::{find, open_state, view};
 use crate::cli::works::{WorkAskArgs, WorkStopArgs, WorkWaitArgs};
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 type WorkNode = (String, String);
 
@@ -100,19 +100,20 @@ fn is_work_ref_shape(reference: &str) -> bool {
     if trimmed.is_empty() || trimmed.contains(|c: char| c.is_whitespace() || c.is_control()) {
         return false;
     }
-    if let Some((repo, num)) = trimmed.split_once('#') {
-        if is_repository(repo) && !num.is_empty() && num.bytes().all(|b| b.is_ascii_digit()) {
-            return true;
-        }
+    if let Some((repo, num)) = trimmed.split_once('#')
+        && is_repository(repo)
+        && !num.is_empty()
+        && num.bytes().all(|b| b.is_ascii_digit())
+    {
+        return true;
     }
-    if let Some((prefix, num)) = trimmed.split_once('-') {
-        if (2..=12).contains(&prefix.len())
-            && prefix.bytes().all(|b| b.is_ascii_uppercase())
-            && !num.is_empty()
-            && num.bytes().all(|b| b.is_ascii_digit())
-        {
-            return true;
-        }
+    if let Some((prefix, num)) = trimmed.split_once('-')
+        && (2..=12).contains(&prefix.len())
+        && prefix.bytes().all(|b| b.is_ascii_uppercase())
+        && !num.is_empty()
+        && num.bytes().all(|b| b.is_ascii_digit())
+    {
+        return true;
     }
     false
 }
@@ -123,10 +124,10 @@ fn matching_released_tag(repo: &Path, target: &SemVer) -> Option<String> {
     let stdout = String::from_utf8(output.stdout).ok()?;
     for line in stdout.lines() {
         let tag = line.trim();
-        if let Some(ver) = parse_semver(tag) {
-            if semver_ge(&ver, target) {
-                return Some(tag.to_string());
-            }
+        if let Some(ver) = parse_semver(tag)
+            && semver_ge(&ver, target)
+        {
+            return Some(tag.to_string());
         }
     }
     None
@@ -404,9 +405,8 @@ fn wait_call(args: &WorkWaitArgs) -> Result<(WorkEventReport, bool), CliError> {
             WaitKind::Release => {
                 if let Some((rel_repo, target_ver)) =
                     args.reference.as_deref().and_then(parse_release_ref)
-                {
-                    if rel_repo == call.place.here {
-                        if let Some(tag) = matching_released_tag(&call.place.repo, &target_ver) {
+                    && rel_repo == call.place.here
+                        && let Some(tag) = matching_released_tag(&call.place.repo, &target_ver) {
                             let ref_val = args.reference.as_deref().unwrap_or_default();
                             return Err(at(
                                 refused(
@@ -421,8 +421,6 @@ fn wait_call(args: &WorkWaitArgs) -> Result<(WorkEventReport, bool), CliError> {
                                 "the release has already shipped; proceed without adding a release wait",
                             )));
                         }
-                    }
-                }
             }
             WaitKind::Work => {
                 if let Some(existing) = linked_work {

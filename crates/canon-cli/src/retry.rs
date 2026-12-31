@@ -338,10 +338,10 @@ impl RepeatCorpus {
     ) -> Option<Existing> {
         let mut latest: Option<&(Existing, Arc<RawRecord>)> = None;
         for candidate in &self.stored {
-            if !subject(&candidate.1 .0) {
+            if !subject(&candidate.1.0) {
                 continue;
             }
-            if latest.is_none_or(|(_, held)| at_of(&candidate.1 .0) >= at_of(&held.0)) {
+            if latest.is_none_or(|(_, held)| at_of(&candidate.1.0) >= at_of(&held.0)) {
                 latest = Some(candidate);
             }
         }
@@ -391,24 +391,28 @@ mod tests {
             &rec("2026-01-01T00:00:00Z", "faithful"),
         );
         let same_subject = |v: &Value| v["scenario_id"] == "s";
-        assert!(repeats_latest(
-            ledger,
-            None,
-            RecordKind::Finding,
-            &rec("2026-02-01T00:00:00Z", "faithful"),
-            same_subject,
-            None
-        )
-        .is_some());
-        assert!(repeats_latest(
-            ledger,
-            None,
-            RecordKind::Finding,
-            &rec("2026-02-01T00:00:00Z", "divergent"),
-            same_subject,
-            None
-        )
-        .is_none());
+        assert!(
+            repeats_latest(
+                ledger,
+                None,
+                RecordKind::Finding,
+                &rec("2026-02-01T00:00:00Z", "faithful"),
+                same_subject,
+                None
+            )
+            .is_some()
+        );
+        assert!(
+            repeats_latest(
+                ledger,
+                None,
+                RecordKind::Finding,
+                &rec("2026-02-01T00:00:00Z", "divergent"),
+                same_subject,
+                None
+            )
+            .is_none()
+        );
 
         // A different record landed in between: the old identical one no longer counts.
         write(
@@ -416,15 +420,17 @@ mod tests {
             "kind=finding/b.json",
             &rec("2026-01-02T00:00:00Z", "divergent"),
         );
-        assert!(repeats_latest(
-            ledger,
-            None,
-            RecordKind::Finding,
-            &rec("2026-02-01T00:00:00Z", "faithful"),
-            same_subject,
-            None
-        )
-        .is_none());
+        assert!(
+            repeats_latest(
+                ledger,
+                None,
+                RecordKind::Finding,
+                &rec("2026-02-01T00:00:00Z", "faithful"),
+                same_subject,
+                None
+            )
+            .is_none()
+        );
     }
 
     #[test]

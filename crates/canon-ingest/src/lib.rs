@@ -54,13 +54,13 @@ pub use artifact_adapter::{
     ArtifactAdapter, ArtifactEvent, ArtifactEventKind, ArtifactJoinKey, ArtifactParseOutcome,
     ArtifactSourceHandle,
 };
-pub use artifact_registry::{registry as artifact_adapter_registry, ArtifactAdapterEntry};
+pub use artifact_registry::{ArtifactAdapterEntry, registry as artifact_adapter_registry};
 pub use plan_adapter::{PlanAdapter, PlanParseOutcome, PlanSourceConfig, PlanSourceHandle};
 pub use plan_registry::{
-    find as find_plan_adapter, native as native_plan_adapter, registry as plan_adapter_registry,
-    PlanAdapterEntry, NATIVE_DIALECT,
+    NATIVE_DIALECT, PlanAdapterEntry, find as find_plan_adapter, native as native_plan_adapter,
+    registry as plan_adapter_registry,
 };
 pub use plan_writeback::{
-    reject_multi_line_note, FlipDocOutcome, PlanTaskLocation, PlanWriteBack, WriteBackError,
+    FlipDocOutcome, PlanTaskLocation, PlanWriteBack, WriteBackError, reject_multi_line_note,
 };
-pub use verdict::{attach_regime_key, derive_verdict, Becomes, Polarity, Verdict, VerdictRow};
+pub use verdict::{Becomes, Polarity, Verdict, VerdictRow, attach_regime_key, derive_verdict};

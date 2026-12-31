@@ -17,7 +17,9 @@ const WORDS: &str = "Read it. It matches the design.";
 
 /// The entry of the orchestrator that requires `requires`, with `scope` keys after it.
 fn entry(requires: &str, scope: &str) -> String {
-    format!("\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: {requires}\n{scope}")
+    format!(
+        "\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: {requires}\n{scope}"
+    )
 }
 
 fn git_seed(repo: &Path) {

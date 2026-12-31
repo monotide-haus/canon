@@ -197,7 +197,10 @@ fn context_outline_opens_with_a_status_pointer_and_leaves_json_unchanged() {
     )
     .unwrap();
     std::fs::create_dir_all(repo.path().join(".canon")).unwrap();
-    policy::put(repo.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo.path(),
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     let path = repo.path().to_string_lossy().into_owned();
 
     let text = stdout(&run_canon(&["context", "--repo", &path]));

@@ -13,7 +13,7 @@
 use std::path::{Path, PathBuf};
 
 use canon_model::server::SESSION_ORIGIN_ENV;
-use canon_model::{paths, Actor, ChangeId, Review, SessionId, SessionOrigin};
+use canon_model::{Actor, ChangeId, Review, SessionId, SessionOrigin, paths};
 use chrono::{DateTime, SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -484,7 +484,7 @@ pub fn run_attribute(
             .hint(atip::Hint::text(crate::served::operators(
                 "check that brief.md is a readable UTF-8 file, then run the command again",
             )))
-            .emit(command, json)
+            .emit(command, json);
         }
     };
     let (digest, judge) = match crate::brief_bind::bind(&repo, &text)

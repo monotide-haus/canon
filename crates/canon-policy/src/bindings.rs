@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use canon_model::RecordKind;
 use sha2::{Digest, Sha256};
 
-use crate::registry::{record_fields, CelType, SchemaRegistry};
+use crate::registry::{CelType, SchemaRegistry, record_fields};
 
 /// One entry in the fixed pure-function allowlist (design D2/D4). Every
 /// entry here is either:

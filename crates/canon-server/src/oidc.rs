@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use serde_json::Value;
-use ureq::tls::{parse_pem, PemItem, RootCerts, TlsConfig};
+use ureq::tls::{PemItem, RootCerts, TlsConfig, parse_pem};
 
 /// Why a token is not accepted.
 #[derive(Debug, PartialEq, Eq)]
@@ -287,10 +287,11 @@ impl Keys {
         let unreadable =
             || Rejected::Unavailable(format!("the keys of {} cannot be read", expected.issuer));
         // a key that is held waits for nobody's read
-        if let Some((read, keys)) = &lock(&source.held).keys {
-            if fresh(*read, (self.clock)()) && holds(keys) {
-                return Ok(Arc::clone(keys));
-            }
+        if let Some((read, keys)) = &lock(&source.held).keys
+            && fresh(*read, (self.clock)())
+            && holds(keys)
+        {
+            return Ok(Arc::clone(keys));
         }
         // no lock over the map while reading: an issuer that does not answer delays no other one
         let _reading = lock(&source.reading);
@@ -300,10 +301,11 @@ impl Keys {
             let lately = held
                 .tried
                 .is_some_and(|tried| now.saturating_duration_since(tried) < AGAIN);
-            if let Some((read, keys)) = &held.keys {
-                if fresh(*read, now) && (holds(keys) || (lately && !held.failed)) {
-                    return Ok(Arc::clone(keys));
-                }
+            if let Some((read, keys)) = &held.keys
+                && fresh(*read, now)
+                && (holds(keys) || (lately && !held.failed))
+            {
+                return Ok(Arc::clone(keys));
             }
             if lately {
                 return Err(unreadable());
@@ -412,7 +414,7 @@ pub fn verify(
         None => {
             return Err(Rejected::Invalid(
                 "the token has no `exp` in whole seconds".to_string(),
-            ))
+            ));
         }
     }
     // a minute for a clock that runs ahead of this one

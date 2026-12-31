@@ -3,7 +3,7 @@
 use canon_model::work_event::WorkState;
 
 use super::find::Found;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 pub(crate) fn require_open(found: &Found) -> Result<(), CliError> {
     if found.state() == WorkState::Open {

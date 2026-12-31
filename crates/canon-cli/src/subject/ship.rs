@@ -8,7 +8,7 @@ use canon_gate::review_gate::{malformed_findings, subject_guard};
 use canon_gate::spec_coverage::{
     divergent_at, missing_cases, subject_change_ids, subject_scenarios,
 };
-use canon_gate::{latest_verdicts, FailureClass, GateContext, LedgerEntry, Violation};
+use canon_gate::{FailureClass, GateContext, LedgerEntry, Violation, latest_verdicts};
 use canon_model::{ChangeId, EvidenceVerdict, Subject, SubjectId, SubjectStatus};
 use chrono::{DateTime, Utc};
 use std::cell::OnceCell;
@@ -205,12 +205,14 @@ pub(crate) fn ship_refusals(
     let judged =
         crate::brief::governing(repo, ctx, shared.flow_changes, subject, &changes).judged();
     if let Some(error) = crate::old_briefs::refusal_among(repo, &judged) {
-        return vec![Violation::new(
-            FailureClass::UnreviewedPromotion,
-            subject.subject_id.as_str(),
-            error.message(),
-        )
-        .with_command("canon migrate --json")];
+        return vec![
+            Violation::new(
+                FailureClass::UnreviewedPromotion,
+                subject.subject_id.as_str(),
+                error.message(),
+            )
+            .with_command("canon migrate --json"),
+        ];
     }
     let (mut held, waivable) = ship_standing(repo, ctx, shared, subject, &judged, false).split();
     held.extend(waivable);
@@ -438,9 +440,15 @@ fn ship_gate_violations(gate_context: &GateContext, shipping: &Subject) -> Vec<V
             .filter(|s| s.subject_id.as_ref() == Some(subject_id))
             .count();
         let why = if set_aside > 0 {
-            format!("every scenario tagged `@subject:{subject}` ({set_aside}) was set aside by a closed change — shipping needs evidence, not an empty set; tag the scenarios of a change that is still planned{}", crate::served::within(".canon/specs"))
+            format!(
+                "every scenario tagged `@subject:{subject}` ({set_aside}) was set aside by a closed change — shipping needs evidence, not an empty set; tag the scenarios of a change that is still planned{}",
+                crate::served::within(".canon/specs")
+            )
         } else {
-            format!("no scenario is tagged `@subject:{subject}` — tag its scenarios{} and run `canon inventory sync`; shipping needs evidence, not an empty set", crate::served::within(".canon/specs"))
+            format!(
+                "no scenario is tagged `@subject:{subject}` — tag its scenarios{} and run `canon inventory sync`; shipping needs evidence, not an empty set",
+                crate::served::within(".canon/specs")
+            )
         };
         let since = || claimed_at(gate_context, subject_id).unwrap_or(shipping.envelope.at);
         return missing(subject, &since, format!("verifying → shipped: {why}"))
@@ -622,7 +630,10 @@ fn brief_gap(
             ),
             None => format!("{id} adopts no change"),
         };
-        crate::warn_err!("BRIEF_UNAPPROVED_NOT_ENFORCED", "canon subjects move: advisory: {id}'s brief is not approved — {why}, so there is no brief to answer and {verb} is not refused");
+        crate::warn_err!(
+            "BRIEF_UNAPPROVED_NOT_ENFORCED",
+            "canon subjects move: advisory: {id}'s brief is not approved — {why}, so there is no brief to answer and {verb} is not refused"
+        );
     }
     if blockers.is_empty() {
         return None;

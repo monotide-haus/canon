@@ -47,7 +47,7 @@ export function BriefList({
                       <Presence
                         as="span"
                         kind="fade"
-                        collapse={false}
+                        shouldCollapse={false}
                         isVisible={ready || !brief.approvable}
                       >
                         <Mark

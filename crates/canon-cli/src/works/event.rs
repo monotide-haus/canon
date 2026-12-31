@@ -547,7 +547,7 @@ impl Work {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::*;
 
@@ -581,13 +581,14 @@ mod tests {
             event(1, 1, Some(1), open),
         ]);
         assert_eq!(work.state(), WorkState::Closed);
-        assert!(work
-            .end()
-            .unwrap()
-            .event
-            .event_id
-            .to_string()
-            .ends_with("02"));
+        assert!(
+            work.end()
+                .unwrap()
+                .event
+                .event_id
+                .to_string()
+                .ends_with("02")
+        );
         assert_eq!(work.closings().count(), 2);
         assert_eq!(work.said_twice().len(), 1, "{:?}", work.said_twice());
         assert!(work.said_twice()[0].contains("VP03 came after the close"));

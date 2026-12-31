@@ -193,8 +193,8 @@ fn dispatch_secret_scan_14_the_lines_that_match_a_rule_are_refused_naming_the_ru
 /// dispatch.secret-scan.23 (F4 failure path): every line of the table is judged as the table says, the scanner and `context-pack add` agree on each,
 /// and a line they judge differently fails the test.
 #[test]
-fn dispatch_secret_scan_23_every_line_of_the_table_is_judged_the_same_by_the_scanner_and_by_context_pack_add(
-) {
+fn dispatch_secret_scan_23_every_line_of_the_table_is_judged_the_same_by_the_scanner_and_by_context_pack_add()
+ {
     let repo = repo();
     for (line, rule) in table() {
         judge(repo.path(), &line, rule);
@@ -239,8 +239,8 @@ fn dispatch_secret_scan_13_a_refusal_names_the_file_the_line_and_the_rule_and_st
 /// dispatch.secret-scan.30 (F1 failure path): a manifest that selects a plain document and a document holding a secret is refused as a whole, naming the
 /// second file and its line and no value, and the refused selection leaves no pack; the plain document alone becomes a pack.
 #[test]
-fn dispatch_secret_scan_30_a_selection_with_a_secret_document_is_refused_as_a_whole_and_stores_no_pack(
-) {
+fn dispatch_secret_scan_30_a_selection_with_a_secret_document_is_refused_as_a_whole_and_stores_no_pack()
+ {
     let repo = repo();
     let d = repo.path();
     let key = format!("AKIA{}", upper(16));
@@ -277,7 +277,10 @@ fn dispatch_secret_scan_30_a_selection_with_a_secret_document_is_refused_as_a_wh
             && !error["message"].as_str().unwrap().contains("plain.md"),
         "{error}"
     );
-    assert!(!d.join(".canon/context-packs").exists(), "the refused selection leaves nothing in the pack store, not even the plain document's pack");
+    assert!(
+        !d.join(".canon/context-packs").exists(),
+        "the refused selection leaves nothing in the pack store, not even the plain document's pack"
+    );
 
     let only_plain = MANIFEST.replace(r#"["doc.md"]"#, r#"["plain.md"]"#);
     std::fs::write(d.join("plain.json"), only_plain).unwrap();

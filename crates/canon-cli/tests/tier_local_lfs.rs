@@ -12,14 +12,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 const FILTER_LINE: &str = "sha256/* filter=lfs diff=lfs merge=lfs -text";
 const POINTER_VERSION: &str = "version https://git-lfs.github.com/spec/v1";
 const SMOKE: &[u8] = br#"{"at":"2026-10-10T14:00:00Z","checks":16}"#;
 
 fn sha(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 fn text(output: &Output) -> String {

@@ -314,25 +314,27 @@ fn change_new_refuses_an_unknown_subject_and_writes_nothing() {
 #[test]
 fn change_new_refuses_an_existing_slug_and_leaves_it_untouched() {
     let dir = inited_repo_with_subject();
-    assert!(run(
-        dir.path(),
-        &[
-            "changes",
-            "create",
-            "--actor",
-            "test-author",
-            "--session",
-            "test-author-session",
-            "--id",
-            "add-login",
-            "--subject",
-            "auth",
-            "--title",
-            "Add login"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "changes",
+                "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
+                "--id",
+                "add-login",
+                "--subject",
+                "auth",
+                "--title",
+                "Add login"
+            ]
+        )
+        .status
+        .success()
+    );
     let brief_path = dir.path().join(".canon/changes/add-login/brief.md");
     let before = std::fs::read(&brief_path).unwrap();
 
@@ -454,12 +456,16 @@ fn change_new_leaves_nothing_behind_when_publishing_the_change_dir_fails() {
         "storage:\n  mode: local\n  attachments: git\n",
     )
     .unwrap();
-    assert!(run(
-        dir.path(),
-        &["subjects", "create", "--id", "auth", "--domain", "dev", "--title", "Auth"]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects", "create", "--id", "auth", "--domain", "dev", "--title", "Auth"
+            ]
+        )
+        .status
+        .success()
+    );
     // `.canon/changes` is a file, so `.canon/changes/<slug>` cannot be created.
     std::fs::write(dir.path().join(".canon/changes"), "not a directory\n").unwrap();
 
@@ -710,12 +716,16 @@ fn change_new_writes_canon_changes_beside_an_external_superpowers_source_it_neve
     )
     .unwrap();
     let before = std::fs::read(external.join("ext-plan.md")).unwrap();
-    assert!(run(
-        dir.path(),
-        &["subjects", "create", "--id", "auth", "--domain", "dev", "--title", "Auth"]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects", "create", "--id", "auth", "--domain", "dev", "--title", "Auth"
+            ]
+        )
+        .status
+        .success()
+    );
 
     let out = run(
         dir.path(),
@@ -735,10 +745,11 @@ fn change_new_writes_canon_changes_beside_an_external_superpowers_source_it_neve
         ],
     );
     assert!(out.status.success(), "{}", stderr(&out));
-    assert!(dir
-        .path()
-        .join(".canon/changes/add-login/brief.md")
-        .is_file());
+    assert!(
+        dir.path()
+            .join(".canon/changes/add-login/brief.md")
+            .is_file()
+    );
     assert!(
         !external.join("add-login.md").exists(),
         "nothing is written under the external source"
@@ -772,8 +783,8 @@ fn change_new_writes_canon_changes_beside_an_external_superpowers_source_it_neve
 /// lists both, status counts its open blocker against both, and that
 /// blocker refuses each subject's move into review scope.
 #[test]
-fn subject_lifecycle_33_a_change_adopted_by_a_second_subject_belongs_to_both_and_its_blocker_gates_both(
-) {
+fn subject_lifecycle_33_a_change_adopted_by_a_second_subject_belongs_to_both_and_its_blocker_gates_both()
+ {
     use canon_model::{Actor, ChangeId, Envelope, Finding, FindingSeverity, RecordKind, RoleId};
     use canon_store::tier::Tier;
 
@@ -839,7 +850,10 @@ fn subject_lifecycle_33_a_change_adopted_by_a_second_subject_belongs_to_both_and
     );
 
     // An open blocker on the shared change.
-    policy::put(repo, "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     let envelope = Envelope::new(
         1,
         RecordKind::Finding,
@@ -871,9 +885,11 @@ fn subject_lifecycle_33_a_change_adopted_by_a_second_subject_belongs_to_both_and
     }
     for id in ["perception", "editing"] {
         for state in ["specced", "building"] {
-            assert!(run(repo, &["subjects", "move", id, "--to", state])
-                .status
-                .success());
+            assert!(
+                run(repo, &["subjects", "move", id, "--to", state])
+                    .status
+                    .success()
+            );
         }
         let out = run(repo, &["subjects", "move", id, "--to", "verifying"]);
         assert_eq!(out.status.code(), Some(2), "{id}: {}", stderr(&out));

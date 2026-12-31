@@ -217,10 +217,12 @@ fn remote_release051_34_a_skipped_block_or_member_does_not_hide_the_rest_of_the_
     let found = hits(&pattern, "canon.cli.json", json);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains("\"hotStore\""), "{found:?}");
-    assert!(hits(
-        &pattern,
-        "notes.md",
-        "hot deals, builds cold, a snapshot recorded at noon, snapshot_paths()\n"
-    )
-    .is_empty());
+    assert!(
+        hits(
+            &pattern,
+            "notes.md",
+            "hot deals, builds cold, a snapshot recorded at noon, snapshot_paths()\n"
+        )
+        .is_empty()
+    );
 }

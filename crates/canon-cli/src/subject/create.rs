@@ -2,7 +2,7 @@
 
 use super::report::report_subject;
 use super::status::status_str;
-use super::{find_subject, Actor};
+use super::{Actor, find_subject};
 use crate::cli_error::CliErrorExt as _;
 use crate::context::{resolve_canon_yaml, resolve_repo_root};
 use canon_model::{Envelope, RecordKind, RoleId, Subject, SubjectId, SubjectStatus};

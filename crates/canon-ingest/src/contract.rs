@@ -22,14 +22,14 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use canon_model::files::brief::{
-    BriefContract, BriefRead, Kind, SectionDef, Touch, TouchEntry, CHORE_SECTIONS,
-    FEATURE_SECTIONS, MATERIALS,
+    BriefContract, BriefRead, CHORE_SECTIONS, FEATURE_SECTIONS, Kind, MATERIALS, SectionDef, Touch,
+    TouchEntry,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::brief::{h2_text, parse, Brief};
+use crate::brief::{Brief, h2_text, parse};
 use crate::markdown::{fence_of, field_lines, without_field};
 
 /// The name of the contract text between the title and the first section.
@@ -173,12 +173,12 @@ fn title_of(heading: &str) -> &str {
     if closing.len() < text.len() && (closing.is_empty() || closing.ends_with([' ', '\t'])) {
         text = closing.trim_end();
     }
-    if let Some(open) = text.rfind("{#") {
-        if let Some(id) = text[open + 2..].strip_suffix('}') {
-            if !id.is_empty() && !id.contains(char::is_whitespace) {
-                text = text[..open].trim_end();
-            }
-        }
+    if let Some(open) = text.rfind("{#")
+        && let Some(id) = text[open + 2..].strip_suffix('}')
+        && !id.is_empty()
+        && !id.contains(char::is_whitespace)
+    {
+        text = text[..open].trim_end();
     }
     text
 }
@@ -305,7 +305,10 @@ pub fn contract(text: &str, required: &[String]) -> BriefContract {
                 for body in &same {
                     hasher.update(Sha256::digest(body.as_bytes()));
                 }
-                (name, format!("sha256:{:x}", hasher.finalize()))
+                (
+                    name,
+                    format!("sha256:{}", canon_model::hex_lower(hasher.finalize())),
+                )
             })
             .collect(),
     }
@@ -329,7 +332,7 @@ pub fn digest(contract: &BriefContract) -> String {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
+    canon_model::sha256_digest(bytes)
 }
 
 /// Whether two digests are the same, with or without the `sha256:` a chore's pin leaves out.
@@ -661,10 +664,11 @@ impl Blocks {
 
     /// `text` after the paragraph above: one space, none where Japanese or Chinese wraps.
     fn join(&mut self, text: &str) {
-        if let (Some(last), Some(first)) = (self.out.chars().next_back(), text.chars().next()) {
-            if last != ' ' && !glued(last, first) {
-                self.out.push(' ');
-            }
+        if let (Some(last), Some(first)) = (self.out.chars().next_back(), text.chars().next())
+            && last != ' '
+            && !glued(last, first)
+        {
+            self.out.push(' ');
         }
         self.out.push_str(text);
     }

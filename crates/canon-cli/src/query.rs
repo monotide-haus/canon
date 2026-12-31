@@ -25,10 +25,10 @@ use canon_model::evidence::RawRecord;
 use canon_model::ids::{ChangeId, ProjectId, ScenarioId, TaskId};
 use canon_model::records::Scenario;
 use canon_plugin::manifest::snapshot::OverlayDecl;
-use canon_plugin::{project_overlay, resolve_plugin_snapshot, Diagnostic as PluginDiagnostic};
+use canon_plugin::{Diagnostic as PluginDiagnostic, project_overlay, resolve_plugin_snapshot};
 use canon_store::fold_latest_by_key;
 use canon_store::git_tier::GitTier;
-use canon_store::storage::{placement, Placement};
+use canon_store::storage::{Placement, placement};
 use canon_store::tier::{StoreError, TierQuery};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -887,12 +887,12 @@ fn query_record(kind: RecordKind, raw: &RawRecord) -> Value {
 /// way. Presentation only: the stored record is never modified.
 fn change_record(raw: &RawRecord) -> Value {
     let mut record = raw.0.clone();
-    if let Some(object) = record.as_object_mut() {
-        if let Some(old) = object.remove("subject_id") {
-            if !old.is_null() && !object.contains_key("subject_ids") {
-                object.insert("subject_ids".to_string(), Value::Array(vec![old]));
-            }
-        }
+    if let Some(object) = record.as_object_mut()
+        && let Some(old) = object.remove("subject_id")
+        && !old.is_null()
+        && !object.contains_key("subject_ids")
+    {
+        object.insert("subject_ids".to_string(), Value::Array(vec![old]));
     }
     record
 }

@@ -2,11 +2,11 @@
 
 use std::path::PathBuf;
 
+use super::CANON_VERSION;
 use super::install::install_command;
 use super::layout::SkillsLink;
 use super::provider::Provider;
 use super::provider::ProviderOrigin;
-use super::CANON_VERSION;
 
 /// A projected file the install lock lists and the bundle no longer ships
 /// (0.25, #99).

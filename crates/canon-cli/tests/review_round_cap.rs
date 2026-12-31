@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use canon_gate::lint::{next_history, Before};
+use canon_gate::lint::{Before, next_history};
 use canon_model::{
     Actor, ChangeId, Envelope, PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordActivity,
     RecordKind, Review, ReviewId, RoleId,
@@ -27,7 +27,7 @@ use canon_model::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::{DateTime, SecondsFormat, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
@@ -463,8 +463,8 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
 /// both write commands refuse with `CONFIG_INVALID` reason `POLICY`, writing nothing. An unparsable policy is one `review-round-cap`
 /// violation too (the gate never reads it as no cap), so the ship guard refuses an over-cap round under it.
 #[test]
-fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_writes_and_is_one_violation(
-) {
+fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_writes_and_is_one_violation()
+ {
     let dir = repo();
     let r = dir.path();
     let base = policy(r).replace(CAP, "");
@@ -567,8 +567,8 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
 /// with its actor, the delegation hint for round 4 names `--escalation`, and a finding naming the archived round-1 plan review is a
 /// plan-stage finding.
 #[test]
-fn review_round_cap_03_plan_reviews_at_the_cap_are_written_and_an_over_cap_round_with_an_escalation(
-) {
+fn review_round_cap_03_plan_reviews_at_the_cap_are_written_and_an_over_cap_round_with_an_escalation()
+ {
     let dir = repo();
     let r = dir.path();
     set_policy(r, &format!("{}{DELEGATION}", policy(r)));
@@ -691,8 +691,8 @@ fn review_round_cap_01_without_a_cap_the_delegation_hint_counts_plan_reviews_onl
 /// on the new digest are `BACKWARD`; an escalation within the cap or without a cap is `ESCALATION_UNNEEDED`, and `x` is
 /// `ESCALATION_SHAPE`. Nothing is written.
 #[test]
-fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malformed_escalations_are_refused(
-) {
+fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malformed_escalations_are_refused()
+ {
     let dir = repo();
     let r = dir.path();
     reviewed(&review(r, CHANGE, "r1", 1, &[]));
@@ -785,10 +785,7 @@ fn brief_contract_45_a_round_canon_0_61_recorded_may_be_repeated_for_the_same_co
         PlanReview {
             round: 1,
             verdict: PlanVerdict::Revise,
-            digest: format!(
-                "sha256:{:x}",
-                Sha256::digest(format!("{}\n\n", brief().trim_end()))
-            ),
+            digest: canon_model::sha256_digest(format!("{}\n\n", brief().trim_end())),
             escalation: None,
         },
     )
@@ -804,8 +801,8 @@ fn brief_contract_45_a_round_canon_0_61_recorded_may_be_repeated_for_the_same_co
 /// review.round-cap.05: with the plan stage at round 3, a code-stage finding starts at round 1, a round-4 code finding is written with
 /// `--escalation MEM-VIV-2612-0000-0`, its close keeps the escalation and the stage, and `review-round-cap` passes.
 #[test]
-fn review_round_cap_05_findings_count_rounds_per_stage_store_their_stage_and_keep_an_escalation_through_close(
-) {
+fn review_round_cap_05_findings_count_rounds_per_stage_store_their_stage_and_keep_an_escalation_through_close()
+ {
     let dir = repo();
     let r = dir.path();
     for round in 1..=3 {
@@ -856,8 +853,8 @@ fn review_round_cap_05_findings_count_rounds_per_stage_store_their_stage_and_kee
 /// batch of round 2 then round 1 is refused at its second element, round 4 without an escalation is `OVER_CAP`, and an occupied seq is
 /// `FINDING_EXISTS` before any round check.
 #[test]
-fn review_round_cap_06_backward_and_over_cap_finding_rounds_are_refused_staged_findings_and_batch_order_included(
-) {
+fn review_round_cap_06_backward_and_over_cap_finding_rounds_are_refused_staged_findings_and_batch_order_included()
+ {
     let dir = repo();
     let r = dir.path();
     let canon_yaml = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
@@ -1027,8 +1024,8 @@ fn review_round_cap_07_escalated_over_cap_rounds_and_closed_changes_pass_review_
 /// an escalated one is `BACKWARD`. One escalated round-5 finding clears both violations and the ship guard no longer reports the
 /// class; without the key the same ledger passes.
 #[test]
-fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until_one_later_escalation_covers_them(
-) {
+fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until_one_later_escalation_covers_them()
+ {
     let dir = repo();
     let r = dir.path();
     uncap(r);
@@ -1556,8 +1553,8 @@ fn review_round_cap_15_the_delegation_hint_and_the_context_follow_the_start_time
 /// review.round-cap.16: a new change's round 4, recorded after the start time while the policy had no cap, is reported and blocks
 /// shipping.
 #[test]
-fn review_round_cap_16_a_round_past_the_cap_recorded_since_the_start_is_reported_and_blocks_shipping(
-) {
+fn review_round_cap_16_a_round_past_the_cap_recorded_since_the_start_is_reported_and_blocks_shipping()
+ {
     let dir = repo();
     let r = dir.path();
     let start = now();

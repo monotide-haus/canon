@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::address::Address;
 use super::credentials::{Credential, TOKEN_FILE_ENV};
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// How long an answer is waited for, a read's too: the server may take 45 seconds to fetch a commit and 60 to run canon, and a
 /// call also stands behind the ones before it. A client that leaves earlier calls a working server dead; one that is down is
@@ -160,10 +160,10 @@ impl<'a> Server<'a> {
         // a request refused for its token did nothing, so sending it again repeats nothing
         if answer.status == 401 && matches!(self.credential, Credential::File(_)) {
             // a file that no longer reads holds nothing newer: the server's refusal is the answer
-            if let Ok(renewed) = self.credential.token(server) {
-                if renewed != token {
-                    return self.answered(request, renewed.as_deref());
-                }
+            if let Ok(renewed) = self.credential.token(server)
+                && renewed != token
+            {
+                return self.answered(request, renewed.as_deref());
             }
         }
         Ok(answer)
@@ -184,7 +184,7 @@ impl<'a> Server<'a> {
                     return Err(NoAnswer::Away {
                         error: self.unavailable(&lost.why, sent, request.is_upload()),
                         sent: sent && !request.is_upload(),
-                    })
+                    });
                 }
             }
         }
@@ -223,7 +223,7 @@ impl<'a> Server<'a> {
                     why: format!("the request cannot be written: {error}"),
                     sent: false,
                     again: false,
-                })
+                });
             }
         };
         let header = |name: &str| {
@@ -246,7 +246,7 @@ impl<'a> Server<'a> {
                     why: format!("HTTP {status} from what stands in front of it"),
                     sent: true,
                     again: true,
-                })
+                });
             }
             other => return Ok(Err(unsupported(other.as_deref(), version.as_deref()))),
         }
@@ -343,7 +343,9 @@ fn unsupported(surface: Option<&str>, version: Option<&str>) -> CliError {
             ),
         ),
         None => (
-            format!("what answered is no canon server of surface {ours}: another program, a login page, or a canon server older than 0.63"),
+            format!(
+                "what answered is no canon server of surface {ours}: another program, a login page, or a canon server older than 0.63"
+            ),
             "check the server address; a server older than 0.63 has to be replaced".to_string(),
         ),
     };

@@ -1,6 +1,6 @@
 //! The refusals the server gives itself.
 
-use super::{log_problem, Repository, StoreError};
+use super::{Repository, StoreError, log_problem};
 use crate::errors::error;
 
 /// What to do about a write the git host did not confirm.

@@ -13,7 +13,7 @@ use std::path::Path;
 use canon_gate::spec_coverage::{change_subjects, latest_subjects, subject_change_ids};
 use canon_gate::{GateContext, GateCtx};
 use canon_model::work_event::WorkState;
-use canon_model::{paths, ChangeId, DirectiveEvent, RecordKind, SubjectStatus};
+use canon_model::{ChangeId, DirectiveEvent, RecordKind, SubjectStatus, paths};
 use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;
 use canon_store::tier::TierQuery;
@@ -29,7 +29,7 @@ use crate::directives::DirectiveState;
 use crate::reports::Report;
 use crate::roadmap::count::Unread;
 use crate::roadmap::{
-    contained_text, load_roadmap_section, milestones, DEFAULT_CANON_ROADMAP_PATH,
+    DEFAULT_CANON_ROADMAP_PATH, contained_text, load_roadmap_section, milestones,
 };
 use crate::workflow::define::Definitions;
 use crate::works::items::Items;
@@ -501,26 +501,26 @@ fn build(args: &GraphAuditArgs) -> Result<GraphAuditReport, CliError> {
             works_bound_to_milestone.insert(wref.clone());
         }
         for dep in &m.depends_on {
-            if let Some((other_repo, _other_id)) = dep.split_once(':') {
-                if other_repo != place.here {
-                    let readable = place
-                        .covered
-                        .iter()
-                        .any(|c| c.name == other_repo && c.readable && c.not_ready.is_none());
-                    if !readable {
-                        push_unread(
-                            &mut unknown_sources,
-                            &mut unread_seen,
-                            Unread {
-                                name: dep.clone(),
-                                reason: format!(
-                                    "cross-repository roadmap `{other_repo}` is not readable"
-                                ),
-                            },
-                        );
-                    }
-                    continue;
+            if let Some((other_repo, _other_id)) = dep.split_once(':')
+                && other_repo != place.here
+            {
+                let readable = place
+                    .covered
+                    .iter()
+                    .any(|c| c.name == other_repo && c.readable && c.not_ready.is_none());
+                if !readable {
+                    push_unread(
+                        &mut unknown_sources,
+                        &mut unread_seen,
+                        Unread {
+                            name: dep.clone(),
+                            reason: format!(
+                                "cross-repository roadmap `{other_repo}` is not readable"
+                            ),
+                        },
+                    );
                 }
+                continue;
             }
             if local_milestone_ids.contains(dep.as_str()) {
                 milestone_edges
@@ -622,12 +622,12 @@ fn build(args: &GraphAuditArgs) -> Result<GraphAuditReport, CliError> {
         let changes_dir = repo.join(paths::CHANGES_DIR);
         if let Ok(entries) = std::fs::read_dir(&changes_dir) {
             for entry in entries.flatten() {
-                if entry.file_type().is_ok_and(|ft| ft.is_dir()) {
-                    if let Some(name) = entry.file_name().to_str() {
-                        if !name.is_empty() && !name.starts_with('.') {
-                            live_changes.insert(name.to_string());
-                        }
-                    }
+                if entry.file_type().is_ok_and(|ft| ft.is_dir())
+                    && let Some(name) = entry.file_name().to_str()
+                    && !name.is_empty()
+                    && !name.starts_with('.')
+                {
+                    live_changes.insert(name.to_string());
                 }
             }
         }
@@ -636,15 +636,16 @@ fn build(args: &GraphAuditArgs) -> Result<GraphAuditReport, CliError> {
         }
         changes_count = live_changes.len();
         for slug in live_changes {
-            if let Ok(cid) = ChangeId::parse(&slug) {
-                if !ctx.set_aside.is_closed(&cid) && change_subjects(ctx, &cid).is_empty() {
-                    let message = format!("change `{slug}` is not adopted by any subject");
-                    backward_orphans.push(GraphGap {
-                        kind: "change".to_string(),
-                        id: slug,
-                        message,
-                    });
-                }
+            if let Ok(cid) = ChangeId::parse(&slug)
+                && !ctx.set_aside.is_closed(&cid)
+                && change_subjects(ctx, &cid).is_empty()
+            {
+                let message = format!("change `{slug}` is not adopted by any subject");
+                backward_orphans.push(GraphGap {
+                    kind: "change".to_string(),
+                    id: slug,
+                    message,
+                });
             }
         }
     }

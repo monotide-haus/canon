@@ -10,11 +10,11 @@ use serde_json::Value;
 
 use super::trouble::Trouble;
 use super::{ASIDE, ASK, BRANCH, CALL, CONFIRMED, HELD_BY_ONE, PINS_BRANCH, REPLACED};
-use crate::code::{ask, Failed, Remote};
+use crate::code::{Failed, Remote, ask};
 use crate::git::Git;
 use crate::import::{check, records_elsewhere};
-use crate::run::{StoreError, RECORDS_REF};
-use crate::store::{entries, history, record_places, CANON_YAML, REVISION};
+use crate::run::{RECORDS_REF, StoreError};
+use crate::store::{CANON_YAML, REVISION, entries, history, record_places};
 
 // ── git ──
 

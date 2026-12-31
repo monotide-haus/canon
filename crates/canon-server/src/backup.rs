@@ -21,16 +21,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use canon_model::paths;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::code;
 use crate::git::Git;
 use crate::host::ASIDE;
 use crate::import::{copy_progress, unchanged};
 use crate::lfs;
-use crate::run::{Repository, StoreError, RECORDS_REF};
+use crate::run::{RECORDS_REF, Repository, StoreError};
 use crate::store::{
-    at, entries, init, is_closed, records_tip, revision, set_closed, settle, unavailable, Store,
+    Store, at, entries, init, is_closed, records_tip, revision, set_closed, settle, unavailable,
 };
 use crate::uploads::is_sha256;
 use crate::works;

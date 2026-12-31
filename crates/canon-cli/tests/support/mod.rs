@@ -28,7 +28,6 @@ use canon_model::records::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::{Tier, WriteReceipt};
 use chrono::{DateTime, Utc};
-use sha2::Digest as _;
 
 /// The `planDigest` a destructive leaf's human preview printed (its last line).
 pub fn preview_digest(stdout: &str) -> Option<String> {
@@ -333,7 +332,7 @@ pub fn seed_approval_of_061(
 /// The digest canon 0.61 and earlier recorded of the brief `text`.
 pub fn whole_file_digest(text: &str) -> String {
     let body = canon_ingest::markdown::without_field(text, "Approved:");
-    format!("sha256:{:x}", sha2::Sha256::digest(body.as_bytes()))
+    canon_model::sha256_digest(body.as_bytes())
 }
 
 fn seed_approval(

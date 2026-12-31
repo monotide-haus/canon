@@ -3,7 +3,7 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
-use canon_cli::cli::{self, meta::meta, Cli};
+use canon_cli::cli::{self, Cli, meta::meta};
 use canon_cli::schema::{self, META};
 use clap::Parser;
 

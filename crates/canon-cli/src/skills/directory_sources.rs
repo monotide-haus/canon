@@ -4,6 +4,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use super::DiscoveredSkill;
+use super::InstallReport;
+use super::InstalledSkill;
+use super::Lock;
+use super::LockEntry;
 use super::disk::content_hash;
 use super::disk::read_to_string;
 use super::disk::write_file;
@@ -11,11 +16,6 @@ use super::disk::write_file_under;
 use super::error::SkillsError;
 use super::layout::provider_skill_root;
 use super::provider::Provider;
-use super::DiscoveredSkill;
-use super::InstallReport;
-use super::InstalledSkill;
-use super::Lock;
-use super::LockEntry;
 
 pub fn discover_skills(source_dir: &Path) -> Result<Vec<DiscoveredSkill>, SkillsError> {
     if !source_dir.is_dir() {

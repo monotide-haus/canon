@@ -25,11 +25,11 @@ use canon_store::outline::{EvidenceNames, EvidenceOutline};
 use canon_store::snapshot::Snapshot;
 
 use super::{
-    archived_facts, flows, index_current, keys, ledger_facts, note_adoptions, read_picked,
-    sweep_adoptions, sweep_archived_evidence, sweep_evidence, sweep_features, sweep_kind,
-    tagged_in, Bodies, Facts, Keys, Of, Picks, Start, KINDS,
+    Bodies, Facts, KINDS, Keys, Of, Picks, Start, archived_facts, flows, index_current, keys,
+    ledger_facts, note_adoptions, read_picked, sweep_adoptions, sweep_archived_evidence,
+    sweep_evidence, sweep_features, sweep_kind, tagged_in,
 };
-use crate::record_index::{listing, Index, Swept, ARCHIVE, BESIDE};
+use crate::record_index::{ARCHIVE, BESIDE, Index, Swept, listing};
 
 /// The kinds of the ledger that are read for damage alone; only this check does, so the index names them apart.
 const DAMAGE_ALONE: [RecordKind; 5] = [

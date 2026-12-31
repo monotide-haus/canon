@@ -55,7 +55,7 @@ use canon_gate::remedy::{
     reverify_scenarios, scoped_reverify_remedy,
 };
 use canon_gate::review_gate::{
-    change_review_gap, waiting_blockers, wants_distinct_actor, BriefStep, FixedBlocker, Look, Waits,
+    BriefStep, FixedBlocker, Look, Waits, change_review_gap, waiting_blockers, wants_distinct_actor,
 };
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{FailureClass, GateContext, Violation};
@@ -152,10 +152,15 @@ impl Gap {
     /// evidenced).
     pub fn commands(&self) -> Vec<String> {
         if let Some((project, id)) = self.scoped.then(|| self.scenarios.first()).flatten() {
-            return vec![format!("canon evidence add --project {project} --scenario {id} --report <junit|cucumber|swift-testing>:<path> --role implementer")];
+            return vec![format!(
+                "canon evidence add --project {project} --scenario {id} --report <junit|cucumber|swift-testing>:<path> --role implementer"
+            )];
         }
         if self.commands.is_empty() {
-            return vec![format!("canon evidence add-all --project {} --report <junit|cucumber|swift-testing>:<path> --role implementer", self.project())];
+            return vec![format!(
+                "canon evidence add-all --project {} --report <junit|cucumber|swift-testing>:<path> --role implementer",
+                self.project()
+            )];
         }
         self.commands.clone()
     }
@@ -181,7 +186,11 @@ impl Gap {
             self.scenarios.len(),
             self.scenario_list(),
             self.scope_note(),
-            if self.scoped { "The finding names these scenarios, so evidence for each of them alone is enough" } else { "Run the whole suite again; a scenario last evidenced on the code as it stands needs nothing" }
+            if self.scoped {
+                "The finding names these scenarios, so evidence for each of them alone is enough"
+            } else {
+                "Run the whole suite again; a scenario last evidenced on the code as it stands needs nothing"
+            }
         )
     }
 
@@ -1003,7 +1012,9 @@ pub fn hint(
                 "; a chore also needs its change-level review (`canon reviews change {change}`)"
             )
         });
-    Some(format!("{how}; reviews stay current while a scenario's verdict and checks are unchanged{review}, then ship"))
+    Some(format!(
+        "{how}; reviews stay current while a scenario's verdict and checks are unchanged{review}, then ship"
+    ))
 }
 
 /// The batch commands of every whole-suite gap of `subject`, each once.

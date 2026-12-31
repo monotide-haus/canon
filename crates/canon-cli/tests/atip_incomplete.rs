@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use canon_cli::cli_error::{
-    all_codes, code_info, CliErrorExt as _, CodeInfo, ReasonInfo, EXIT_FAILED, EXIT_REFUSED,
+    CliErrorExt as _, CodeInfo, EXIT_FAILED, EXIT_REFUSED, ReasonInfo, all_codes, code_info,
 };
 use serde_json::Value;
 
@@ -391,8 +391,8 @@ fn with_reasons(code: &str, reasons: &'static [ReasonInfo]) -> Vec<CodeInfo> {
 /// atip.midway.01: the reserved midway code is neither registered nor listed by `canon schema --errors --json`; each `_INCOMPLETE` code is registered
 /// at exit 1 with its retryability and its reasons; and the registry and the one-code view give the same row.
 #[test]
-fn atip_midway_01_the_reserved_code_is_gone_and_each_incomplete_code_is_registered_with_its_reasons(
-) {
+fn atip_midway_01_the_reserved_code_is_gone_and_each_incomplete_code_is_registered_with_its_reasons()
+ {
     assert_eq!(registry_problems(all_codes()), Vec::<String>::new());
     assert!(
         code_info("STOPPED_MIDWAY").is_none(),
@@ -408,7 +408,11 @@ fn atip_midway_01_the_reserved_code_is_gone_and_each_incomplete_code_is_register
     for code in REFUSAL_REASONS {
         for reason in code_info(code).expect("registered").reasons {
             let refusal = code_info(reason.reason).expect("a registered code");
-            assert_ne!(reason.fix, refusal.fix, "{code}/{}: the fix says what to do once the caller has read what was done, not the refusal's own fix", reason.reason);
+            assert_ne!(
+                reason.fix, refusal.fix,
+                "{code}/{}: the fix says what to do once the caller has read what was done, not the refusal's own fix",
+                reason.reason
+            );
             assert!(
                 reason.fix.contains("canon status")
                     || reason.fix.contains("canon artifacts verify")
@@ -565,9 +569,11 @@ fn atip_midway_02_a_registry_that_registers_the_reserved_code_or_breaks_a_row_fa
         fix: "f",
         reasons: &[],
     });
-    assert!(registry_problems(&revived)
-        .iter()
-        .any(|problem| problem == "STOPPED_MIDWAY is registered"));
+    assert!(
+        registry_problems(&revived)
+            .iter()
+            .any(|problem| problem == "STOPPED_MIDWAY is registered")
+    );
     let mut grown: Vec<CodeInfo> = all_codes().to_vec();
     grown.push(CodeInfo {
         code: "SOMETHING_NEW_INCOMPLETE",
@@ -578,10 +584,12 @@ fn atip_midway_02_a_registry_that_registers_the_reserved_code_or_breaks_a_row_fa
         fix: "f",
         reasons: &[],
     });
-    assert!(registry_problems(&grown)
-        .iter()
-        .any(|problem| problem.contains("SOMETHING_NEW_INCOMPLETE")
-            && problem.contains("not in the table")));
+    assert!(
+        registry_problems(&grown)
+            .iter()
+            .any(|problem| problem.contains("SOMETHING_NEW_INCOMPLETE")
+                && problem.contains("not in the table"))
+    );
 
     // A reason the registry does not hold under the code fails where the error is rendered (a debug build asserts it).
     let held =
@@ -596,10 +604,12 @@ fn atip_midway_02_a_registry_that_registers_the_reserved_code_or_breaks_a_row_fa
         "the exit and retryability come from the row"
     );
     let made_up = canon_cli::cli_error::failed("INIT_INCOMPLETE", "m").reason("MADE_UP");
-    assert!(code_info("INIT_INCOMPLETE")
-        .expect("row")
-        .find_reason("MADE_UP")
-        .is_none());
+    assert!(
+        code_info("INIT_INCOMPLETE")
+            .expect("row")
+            .find_reason("MADE_UP")
+            .is_none()
+    );
     assert!(
         std::panic::catch_unwind(|| made_up.emit("canon init", true)).is_err(),
         "emitting a reason the registry does not hold fails"
@@ -727,9 +737,11 @@ fn atip_midway_03_init_is_incomplete_when_the_skill_install_meets_a_refusal_afte
             .is_empty(),
         "{envelope}"
     );
-    assert!(std::fs::read_to_string(repo.join("canon.yaml"))
-        .expect("canon.yaml stays")
-        .ends_with("skills:\n  providers: [pi]\n"));
+    assert!(
+        std::fs::read_to_string(repo.join("canon.yaml"))
+            .expect("canon.yaml stays")
+            .ends_with("skills:\n  providers: [pi]\n")
+    );
     assert!(
         repo.join(".canon/policy.yaml").is_file() && repo.join("AGENTS.md").is_file(),
         "the other writes stay"
@@ -906,17 +918,19 @@ fn atip_midway_07_the_first_next_step_of_a_stopped_command_reads_what_was_done()
         "{problems:?}"
     );
     let writes = serde_json::json!({"ok": false, "meta": {"next": [{"operation": "skills-install", "arguments": {}, "reason": "install"}]}});
-    assert!(first_step_problems(&writes, "init", &repo, &source)
-        .iter()
-        .any(|problem| problem.contains("not read")));
+    assert!(
+        first_step_problems(&writes, "init", &repo, &source)
+            .iter()
+            .any(|problem| problem.contains("not read"))
+    );
 }
 
 /// atip.midway.08: in a batch, an element that stops part-way is `failed` with its `_INCOMPLETE` code and its reason as its own error (the item
 /// error, with the element's `hint`), the elements after it are `skipped`, the batch is `BATCH_INCOMPLETE` and what the element wrote stays
 /// (spec 8.3.2, 11.11). The same holds in the unit test of `input.rs` that reads a child's envelope.
 #[test]
-fn atip_midway_08_a_batch_element_that_stops_part_way_is_failed_with_its_reason_and_the_batch_is_incomplete(
-) {
+fn atip_midway_08_a_batch_element_that_stops_part_way_is_failed_with_its_reason_and_the_batch_is_incomplete()
+ {
     let dir = tempfile::tempdir().expect("a temp dir");
     let repo = pi_repo(dir.path(), "repo");
     let input =
@@ -1087,8 +1101,8 @@ fn atip_midway_13_an_io_failure_code_that_moves_or_is_absorbed_fails_the_check()
 /// `CHANGE_ADOPTION_INCOMPLETE` (exit 1, reason `WRITE_FAILED`, one code per subject): the first record stays and the repair `canon subject adopt` completes it.
 #[cfg(unix)]
 #[test]
-fn atip_midway_12_a_half_written_adoption_keeps_change_adoption_incomplete_and_its_repair_completes_the_link(
-) {
+fn atip_midway_12_a_half_written_adoption_keeps_change_adoption_incomplete_and_its_repair_completes_the_link()
+ {
     use std::os::unix::fs::PermissionsExt;
 
     let dir = tempfile::tempdir().expect("a temp dir");
@@ -1118,39 +1132,45 @@ fn atip_midway_12_a_half_written_adoption_keeps_change_adoption_incomplete_and_i
             .output()
             .expect("spawn canon")
     };
-    assert!(run(&[
-        "subjects",
-        "create",
-        "--id",
-        "demo-subject",
-        "--domain",
-        "dev",
-        "--title",
-        "Demo"
-    ])
-    .status
-    .success());
     assert!(
-        run(&["subjects", "create", "--id", "other", "--domain", "dev", "--title", "Other"])
-            .status
-            .success()
+        run(&[
+            "subjects",
+            "create",
+            "--id",
+            "demo-subject",
+            "--domain",
+            "dev",
+            "--title",
+            "Demo"
+        ])
+        .status
+        .success()
     );
-    assert!(run(&[
-        "changes",
-        "create",
-        "--actor",
-        "test-author",
-        "--session",
-        "test-author-session",
-        "--id",
-        "s36-demo",
-        "--subject",
-        "other",
-        "--title",
-        "Demo"
-    ])
-    .status
-    .success());
+    assert!(
+        run(&[
+            "subjects", "create", "--id", "other", "--domain", "dev", "--title", "Other"
+        ])
+        .status
+        .success()
+    );
+    assert!(
+        run(&[
+            "changes",
+            "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
+            "--id",
+            "s36-demo",
+            "--subject",
+            "other",
+            "--title",
+            "Demo"
+        ])
+        .status
+        .success()
+    );
     let stored_changes = dir.path().join(".canon/ledger/kind=change");
     std::fs::set_permissions(&stored_changes, std::fs::Permissions::from_mode(0o557))
         .expect("make the change store refuse its owner");
@@ -1266,8 +1286,8 @@ fn committed(repo: &Path, kind: &str) -> Vec<String> {
 /// so is `failed` with that code and the batch is `BATCH_INCOMPLETE`. The same call without the damage passes, and `gate promote` of the damaged records
 /// refuses them at exit 2 with the gate's code and no `data`.
 #[test]
-fn atip_incomplete_01_a_record_the_gate_refuses_after_it_was_staged_is_its_subjects_incomplete_code(
-) {
+fn atip_incomplete_01_a_record_the_gate_refuses_after_it_was_staged_is_its_subjects_incomplete_code()
+ {
     let dir = repo_with_scenario();
     let repo = dir.path();
     let seam = [("CANON_TEST_STOP_AT", "promote-staged-corrupt")];
@@ -1506,8 +1526,8 @@ fn atip_incomplete_01_a_record_the_gate_refuses_after_it_was_staged_is_its_subje
 /// `artifacts verify`, and the same call stores the rest. A call that stores nothing before a failure is the rolled-back `ARTIFACTS_STORE_FAILED`
 /// (`artifacts_object_store.rs` holds that one against an object store).
 #[test]
-fn atip_incomplete_03_an_artifact_store_that_stops_after_a_blob_is_incomplete_and_the_same_call_finishes(
-) {
+fn atip_incomplete_03_an_artifact_store_that_stops_after_a_blob_is_incomplete_and_the_same_call_finishes()
+ {
     let dir = repo_with_scenario();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join("reports")).unwrap();
@@ -1606,8 +1626,8 @@ fn atip_incomplete_03_an_artifact_store_that_stops_after_a_blob_is_incomplete_an
 /// (the debug seam `hooks-second-file`), the first stays and the answer is `HOOKS_INSTALL_INCOMPLETE`: exit 1, not retryable, `meta.next` leads with
 /// `canon status`. When the first file was already installed, the same failure kept nothing of its own: it is `WRITE_FAILED`, not `INCOMPLETE`.
 #[test]
-fn atip_incomplete_04_a_hook_install_that_stops_after_the_first_file_is_incomplete_and_one_that_wrote_nothing_is_write_failed(
-) {
+fn atip_incomplete_04_a_hook_install_that_stops_after_the_first_file_is_incomplete_and_one_that_wrote_nothing_is_write_failed()
+ {
     let dir = repo_with_scenario();
     let repo = dir.path();
     let claude = repo.join(".claude/settings.json");
@@ -2099,8 +2119,8 @@ fn atip_incomplete_05_a_purge_that_fails_before_it_deleted_anything_is_not_incom
 /// (`REPO_DENIED`, exit 2), with no `meta.next` read of what moved, and nothing moved. (Skipped for a user the mode does not stop, such as root.)
 #[cfg(unix)]
 #[test]
-fn atip_incomplete_06_a_compaction_that_cannot_read_the_ledger_before_it_moved_anything_is_not_incomplete(
-) {
+fn atip_incomplete_06_a_compaction_that_cannot_read_the_ledger_before_it_moved_anything_is_not_incomplete()
+ {
     use std::os::unix::fs::PermissionsExt;
 
     let fixture = compactable();
@@ -2206,8 +2226,8 @@ fn ledger_has_scenarios(repo: &Path) -> bool {
 /// the answer is the refusal `INVENTORY_INVALID` (exit 2, the reasons `VIOLATIONS` and `DUPLICATE_SCENARIOS`, each one in `error.details`, no `data`), not an `_INCOMPLETE` code. A corpus with neither is indexed
 /// whole.
 #[test]
-fn atip_incomplete_09_a_spec_root_left_unindexed_after_an_earlier_one_was_indexed_is_incomplete_with_its_reason(
-) {
+fn atip_incomplete_09_a_spec_root_left_unindexed_after_an_earlier_one_was_indexed_is_incomplete_with_its_reason()
+ {
     let dir = two_roots(&feature("two b", &["two.b.01", "two.b.01"]));
     let repo = dir.path();
     let out = canon_env(repo, &["inventory", "sync", "--json"], None, &[]);
@@ -2321,8 +2341,8 @@ fn atip_incomplete_09_a_spec_root_left_unindexed_after_an_earlier_one_was_indexe
 /// `meta.next`, and no ledger is created. The preview of a sync that would stop on a second root after indexing the first
 /// answers the same refusal, with nothing written.
 #[test]
-fn atip_incomplete_09_a_sync_that_indexed_nothing_answers_the_corpus_refusal_and_a_preview_never_answers_incomplete(
-) {
+fn atip_incomplete_09_a_sync_that_indexed_nothing_answers_the_corpus_refusal_and_a_preview_never_answers_incomplete()
+ {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     write(
@@ -2403,8 +2423,8 @@ fn atip_incomplete_09_a_sync_that_indexed_nothing_answers_the_corpus_refusal_and
 /// `INVENTORY_INCOMPLETE` with the reason `INVENTORY_FAILED` when an earlier root was indexed by this run, and `INVENTORY_FAILED` (exit 1) when
 /// nothing was indexed before the failure (the first root was indexed by a run before).
 #[test]
-fn atip_incomplete_09_a_store_failure_after_an_earlier_root_was_indexed_is_incomplete_and_one_before_any_is_inventory_failed(
-) {
+fn atip_incomplete_09_a_store_failure_after_an_earlier_root_was_indexed_is_incomplete_and_one_before_any_is_inventory_failed()
+ {
     let dir = two_roots(&feature("two b", &["two.b.01"]));
     let repo = dir.path();
     let seam = [("CANON_TEST_STOP_AT", "inventory-second-root")];

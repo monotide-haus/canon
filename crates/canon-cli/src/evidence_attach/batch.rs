@@ -2,11 +2,11 @@
 
 use super::case_match::{case_scenario_tokens, id_text, leads_with, owns_scenario};
 use super::report_files::{
-    bind_case_files, check_external_basename_collision, read_report, say_named_copy, ParsedReport,
+    ParsedReport, bind_case_files, check_external_basename_collision, read_report, say_named_copy,
 };
 use super::{
-    add_unique_file, canonical_repo, hash_artifact, push_unique, BindError, BoundFile, ReportCase,
-    FAITHFUL_NEEDS_PASSES,
+    BindError, BoundFile, FAITHFUL_NEEDS_PASSES, ReportCase, add_unique_file, canonical_repo,
+    hash_artifact, push_unique,
 };
 use canon_model::{
     CiReport, CiRunCase, EvidenceAttachment, EvidenceVerdict, ReportFormat, ReportOutcome,
@@ -205,10 +205,10 @@ impl BatchReports<'_> {
                     .iter()
                     .filter(|c| owns_scenario(c, id))
                     .collect();
-                if claimed == Some(EvidenceVerdict::Faithful) {
-                    if let Some(contradiction) = report.contradiction(&matched) {
-                        contradictions.push(format!("{id}: {contradiction}"));
-                    }
+                if claimed == Some(EvidenceVerdict::Faithful)
+                    && let Some(contradiction) = report.contradiction(&matched)
+                {
+                    contradictions.push(format!("{id}: {contradiction}"));
                 }
                 outcomes.extend(matched.iter().map(|c| c.outcome));
                 attachments.extend(

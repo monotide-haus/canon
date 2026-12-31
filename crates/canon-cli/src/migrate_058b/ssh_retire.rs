@@ -141,29 +141,27 @@ pub(crate) fn retire_record_ssh(
     } else {
         None
     };
-    if let Some(rollback) = rollback_val.and_then(Value::as_object_mut) {
-        if let Some(legacy_dig) = rollback
+    if let Some(rollback) = rollback_val.and_then(Value::as_object_mut)
+        && let Some(legacy_dig) = rollback
             .get("approval_digest")
             .and_then(Value::as_str)
             .map(str::to_string)
-        {
-            if rollback.get("retired").is_none() {
-                rollback.remove("approval_digest");
-                let retired = RetiredApproval {
-                    history_path: None,
-                    raw_sha256: None,
-                    local_only: None,
-                    legacy_approval_digest: Some(legacy_dig.clone()),
-                    bytes_unavailable: Some(true),
-                };
-                if let Ok(rv) = serde_json::to_value(retired) {
-                    rollback.insert("retired".to_string(), rv);
-                }
-                return Some(SshRetireAction::UnavailableBytes {
-                    legacy_digest: legacy_dig,
-                });
-            }
+        && rollback.get("retired").is_none()
+    {
+        rollback.remove("approval_digest");
+        let retired = RetiredApproval {
+            history_path: None,
+            raw_sha256: None,
+            local_only: None,
+            legacy_approval_digest: Some(legacy_dig.clone()),
+            bytes_unavailable: Some(true),
+        };
+        if let Ok(rv) = serde_json::to_value(retired) {
+            rollback.insert("retired".to_string(), rv);
         }
+        return Some(SshRetireAction::UnavailableBytes {
+            legacy_digest: legacy_dig,
+        });
     }
 
     None

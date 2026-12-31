@@ -181,7 +181,7 @@ pub fn resolve_activation(
                     return Err(ResolveError::UnresolvedDepends {
                         plugin: id.clone(),
                         dep: dep.id.clone(),
-                    })
+                    });
                 }
                 Some(dep_inst) => {
                     if !range_satisfies(&dep.range, &dep_inst.loaded.manifest.version) {

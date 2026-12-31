@@ -74,10 +74,15 @@ fn run_inventory_sync(
                     .iter()
                     .flat_map(|root| &root.violations)
                     .any(|v| v.class == canon_fmt::FmtFailureClass::MissingProvenance);
-                let hint = with_provenance_fix("data.roots names each violation; fix them, then run `canon inventory sync` again", missing_provenance);
+                let hint = with_provenance_fix(
+                    "data.roots names each violation; fix them, then run `canon inventory sync` again",
+                    missing_provenance,
+                );
                 // `INVENTORY_INCOMPLETE` needs work done before the stop: a commit that indexed an earlier root; its reason is the refusal the stopped root met (`INVENTORY_INVALID`).
                 if !outcome.dry_run && outcome.total_written() > 0 {
-                    crate::incomplete::read_status("read what `inventory sync` indexed before it stopped: the roots before the unindexed one stay indexed, `data.roots` says per root");
+                    crate::incomplete::read_status(
+                        "read what `inventory sync` indexed before it stopped: the roots before the unindexed one stay indexed, `data.roots` says per root",
+                    );
                     let error = crate::cli_error::failed("INVENTORY_INCOMPLETE", "a spec root was left unindexed on violations or duplicate scenarios; nothing was written for it, and the roots before it are indexed").reason("INVENTORY_INVALID").hint(atip::Hint::text(hint));
                     return ExitCode::from(error.emit_with_data_and_meta(
                         "canon inventory sync",
@@ -146,7 +151,7 @@ fn run_inventory_sync(
                 crate::inventory::InventoryError::Storage(open) => {
                     return ExitCode::from(
                         crate::read_cause::store_cli_error(open).emit("canon inventory sync", json),
-                    )
+                    );
                 }
                 crate::inventory::InventoryError::Locked(_) => {
                     ("INVENTORY_INDEX_UNAVAILABLE", None)
@@ -154,10 +159,14 @@ fn run_inventory_sync(
                 crate::inventory::InventoryError::Unavailable(error) => (error.code(), None),
             };
             if code == "INVENTORY_INCOMPLETE" {
-                crate::incomplete::read_status("read what `inventory sync` indexed before it stopped: the records of the roots before the failing one stay indexed");
+                crate::incomplete::read_status(
+                    "read what `inventory sync` indexed before it stopped: the records of the roots before the failing one stay indexed",
+                );
             }
             let hint = match code {
-                "INVENTORY_INDEX_UNAVAILABLE" => "another canon process holds the scenario index: wait for it to finish, then run `canon inventory sync` again",
+                "INVENTORY_INDEX_UNAVAILABLE" => {
+                    "another canon process holds the scenario index: wait for it to finish, then run `canon inventory sync` again"
+                }
                 _ => "fix the problems the message names, then run `canon inventory sync` again",
             };
             let error =

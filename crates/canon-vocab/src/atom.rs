@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::checker::{check_directive, Diagnostic};
+use crate::checker::{Diagnostic, check_directive};
 use crate::manifest::snapshot::CapabilitySnapshot;
 
 /// One `{id, tag, attrs}` record: a task atom (`tag: "task"`), or an atom of a

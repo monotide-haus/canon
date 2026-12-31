@@ -21,7 +21,7 @@ use std::process::{Command, Output, Stdio};
 use canon_learn::{
     ParquetStrategyStore, StrategyId, StrategyItem, StrategyItemFields, StrategyStore, TrajectoryId,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::Utc;
 
 fn have(cmd: &str) -> bool {
@@ -210,7 +210,10 @@ fn pre_dispatch_hook_regime_preserves_underscores_matching_the_rust_write_path()
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(!stdout.trim().is_empty(), "hook must surface guidance from the underscore-preserving namespace (pre-fix slugify would miss it); got nothing");
+    assert!(
+        !stdout.trim().is_empty(),
+        "hook must surface guidance from the underscore-preserving namespace (pre-fix slugify would miss it); got nothing"
+    );
     let envelope: serde_json::Value =
         serde_json::from_str(stdout.trim()).expect("hook stdout must be one JSON object");
     let ctx = envelope["hookSpecificOutput"]["additionalContext"]

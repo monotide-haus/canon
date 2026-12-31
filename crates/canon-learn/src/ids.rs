@@ -305,7 +305,7 @@ mod tests {
                 description: "Validated strategy distilled from trajectory X.".to_string(),
                 content: "ctx text".to_string(),
                 source_trajectory_ids: vec![
-                    TrajectoryId::parse("01ARZ3NDEKTSV4RRFFQ69G5FB0").unwrap()
+                    TrajectoryId::parse("01ARZ3NDEKTSV4RRFFQ69G5FB0").unwrap(),
                 ],
                 recorded_at: DateTime::parse_from_rfc3339("2026-01-04T09:00:00Z")
                     .unwrap()

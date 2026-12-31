@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn canon_in(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
@@ -334,8 +334,8 @@ fn atip_input13_02_an_argument_that_differs_from_the_document_is_input_conflict_
 }
 
 #[test]
-fn atip_input13_03_a_fault_of_argv_alone_answers_before_the_document_and_a_required_argument_neither_gives_is_missing(
-) {
+fn atip_input13_03_a_fault_of_argv_alone_answers_before_the_document_and_a_required_argument_neither_gives_is_missing()
+ {
     let dir = fixture();
     let repo = dir.path();
     let before = tree(repo);
@@ -487,8 +487,8 @@ fn atip_input13_04_a_batch_checks_every_item_before_it_runs_one() {
 }
 
 #[test]
-fn atip_input13_05_the_item_that_fails_when_it_runs_stops_the_batch_and_its_code_tells_whether_it_had_an_effect(
-) {
+fn atip_input13_05_the_item_that_fails_when_it_runs_stops_the_batch_and_its_code_tells_whether_it_had_an_effect()
+ {
     let dir = fixture();
     let repo = dir.path();
     // Item 1 names a finding no ledger has: it passes the checks that read no state and fails when it runs.
@@ -590,8 +590,8 @@ fn atip_input13_06_every_item_is_one_entry_of_the_report_in_the_order_submitted(
 const MAX_SAFE: &str = "9007199254740991";
 
 #[test]
-fn atip_input13_07_the_largest_safe_integer_passes_the_integer_check_and_the_next_two_do_not_in_either_spelling(
-) {
+fn atip_input13_07_the_largest_safe_integer_passes_the_integer_check_and_the_next_two_do_not_in_either_spelling()
+ {
     let dir = fixture();
     let repo = dir.path();
     let before = tree(repo);
@@ -815,8 +815,8 @@ fn seqs(output: &Output) -> Vec<u64> {
 }
 
 #[test]
-fn atip_input13_09_the_next_page_is_the_next_arguments_as_given_and_only_the_page_size_and_the_projection_change(
-) {
+fn atip_input13_09_the_next_page_is_the_next_arguments_as_given_and_only_the_page_size_and_the_projection_change()
+ {
     let dir = fixture();
     let repo = dir.path();
     let next = first_page(repo, &[], &[]);
@@ -910,8 +910,8 @@ fn atip_claim20_09_a_cursor_for_different_filters_is_refused_without_writes() {
 }
 
 #[test]
-fn atip_input13_10_a_changed_filter_an_explicit_default_or_a_changed_environment_is_cursor_invalid_at_the_cursor(
-) {
+fn atip_input13_10_a_changed_filter_an_explicit_default_or_a_changed_environment_is_cursor_invalid_at_the_cursor()
+ {
     let dir = fixture();
     let repo = dir.path();
     let next = first_page(repo, &[], &[]);
@@ -1086,8 +1086,8 @@ fn atip_input13_12_an_empty_array_for_an_option_that_is_not_repeatable_is_refuse
 // ------------------------------------------------------------------------------------------------ F6: several problems
 
 #[test]
-fn atip_input13_13_with_several_problems_field_is_the_first_details_entry_and_one_problem_has_no_details(
-) {
+fn atip_input13_13_with_several_problems_field_is_the_first_details_entry_and_one_problem_has_no_details()
+ {
     let dir = fixture();
     let repo = dir.path();
     let before = tree(repo);

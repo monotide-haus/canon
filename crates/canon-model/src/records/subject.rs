@@ -4,7 +4,7 @@ use super::present_value;
 #[cfg(doc)]
 use super::{Change, Scenario, Task};
 use crate::envelope::{Actor, CanonRecord, Envelope, PassedRefusal, RecordKind};
-use crate::ids::{is_kebab_slug, ChangeId, RoleId, SubjectId};
+use crate::ids::{ChangeId, RoleId, SubjectId, is_kebab_slug};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

@@ -140,7 +140,9 @@ fn record(repo: &Path, scenario: &str, suites: &str, more: &[&str]) {
 }
 
 fn case(classname: &str, name: &str) -> String {
-    format!("<testsuite name=\"{classname}\"><testcase classname=\"{classname}\" name=\"{name}\"/></testsuite>")
+    format!(
+        "<testsuite name=\"{classname}\"><testcase classname=\"{classname}\" name=\"{name}\"/></testsuite>"
+    )
 }
 
 /// Whether `gate check` passed, and its report.

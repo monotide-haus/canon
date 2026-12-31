@@ -88,19 +88,19 @@ mod store;
 mod test_files;
 
 pub use batch::{
-    derived_verdict, read_batch, BatchBound, BatchReports, BatchRequest, ScenarioBinding,
+    BatchBound, BatchReports, BatchRequest, ScenarioBinding, derived_verdict, read_batch,
 };
 use canon_model::{EvidenceAttachment, EvidenceVerdict, ReportFormat, ReportOutcome};
 use case_match::names_case;
-pub use case_match::{match_cases, CaseMatchError};
+pub use case_match::{CaseMatchError, match_cases};
 use report_files::{
     bind_case_files, check_external_basename_collision, open_in_repo, read_report, say_named_copy,
 };
 use report_formats::without_hostname;
-pub use report_formats::{parse_cucumber, parse_junit, parse_swift_testing, ReportParseError};
+pub use report_formats::{ReportParseError, parse_cucumber, parse_junit, parse_swift_testing};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-pub use store::{require_store, store_files, store_files_held, stored_line, Attached, HeldStore};
+pub use store::{Attached, HeldStore, require_store, store_files, store_files_held, stored_line};
 use test_files::committed_test_file;
 
 /// Why binding refused, graded to the `canon evidence add` exit code.
@@ -140,7 +140,7 @@ impl BindKind {
     /// What a failed file operation says about the file: missing, not permitted, failed for a repeat to pass, or in a form that cannot
     /// be used (a directory where a file belongs, and the like).
     fn of_io(error: &std::io::Error) -> Self {
-        use crate::read_cause::{of_io, Cause};
+        use crate::read_cause::{Cause, of_io};
         match of_io(error) {
             Cause::NotFound => BindKind::NotFound,
             Cause::Denied => BindKind::Denied,
@@ -290,10 +290,10 @@ pub enum CaseFile {
 /// (`<area>.<surface>.<nn>`), so a path containing `=` stays a path;
 /// write `./<id>=<file>` for a file literally named that way.
 pub fn parse_artifact(value: &Path) -> (Option<String>, PathBuf) {
-    if let Some((id, path)) = value.to_str().and_then(|v| v.split_once('=')) {
-        if canon_model::ScenarioId::parse(id).is_ok() {
-            return (Some(id.to_string()), PathBuf::from(path));
-        }
+    if let Some((id, path)) = value.to_str().and_then(|v| v.split_once('='))
+        && canon_model::ScenarioId::parse(id).is_ok()
+    {
+        return (Some(id.to_string()), PathBuf::from(path));
     }
     (None, value.to_path_buf())
 }
@@ -535,12 +535,12 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
                 })?
         };
         named_unmatched.retain(|name| !matched.iter().any(|c| names_case(c, name)));
-        if request.verdict == Some(EvidenceVerdict::Faithful) {
-            if let Some(contradiction) = report.contradiction(&matched) {
-                return Err(BindError::Contradiction(format!(
-                    "{contradiction}; {FAITHFUL_NEEDS_PASSES}"
-                )));
-            }
+        if request.verdict == Some(EvidenceVerdict::Faithful)
+            && let Some(contradiction) = report.contradiction(&matched)
+        {
+            return Err(BindError::Contradiction(format!(
+                "{contradiction}; {FAITHFUL_NEEDS_PASSES}"
+            )));
         }
         outcomes.extend(matched.iter().map(|case| case.outcome));
         say_named_copy(&report, bound.files.iter());
@@ -594,8 +594,7 @@ fn outcome_name(outcome: ReportOutcome) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sha2::Digest;
-    use sha2::Sha256;
+
     use tempfile::TempDir;
 
     /// atip.codestored.11: a file the system fails to read in a way a repeat can pass is the `UNAVAILABLE` condition of a binding, whichever
@@ -689,10 +688,7 @@ mod tests {
         .unwrap();
         let attached = &bound.attachments;
         assert_eq!(attached[0].path, "trace.zip");
-        assert_eq!(
-            attached[0].sha256,
-            format!("{:x}", Sha256::digest(b"trace-bytes"))
-        );
+        assert_eq!(attached[0].sha256, canon_model::sha256_hex(b"trace-bytes"));
         assert_eq!(attached[1].outcome, Some(ReportOutcome::Passed));
         assert_eq!(
             (
@@ -708,7 +704,7 @@ mod tests {
         );
         assert_eq!(
             attached[1].sha256,
-            format!("{:x}", Sha256::digest(JUNIT.as_bytes()))
+            canon_model::sha256_hex(JUNIT.as_bytes())
         );
         assert_eq!(
             bound

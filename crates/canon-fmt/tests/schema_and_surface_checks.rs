@@ -51,7 +51,10 @@ fn a_run_record_with_wrong_type_scenario_ids_is_a_schema_violation() {
             && v.path
                 .ends_with("20260709T091500-unit-2745ca4c8-bbbbbb.json")
     });
-    assert!(hit.is_some(), "expected a schema-violation for the run record whose `scenario_ids` is a bare string, got: {report:#?}");
+    assert!(
+        hit.is_some(),
+        "expected a schema-violation for the run record whose `scenario_ids` is a bare string, got: {report:#?}"
+    );
 }
 
 #[test]
@@ -79,7 +82,10 @@ fn inventory_file_with_surface_segment_matching_content_is_accepted() {
                 .to_string_lossy()
                 .contains("surface=hub/idolive-hub.yaml")
     });
-    assert!(hit.is_none(), "did not expect a layout-grammar violation for a surface-nested inventory file whose content agrees: {report:#?}");
+    assert!(
+        hit.is_none(),
+        "did not expect a layout-grammar violation for a surface-nested inventory file whose content agrees: {report:#?}"
+    );
 }
 
 #[test]
@@ -91,7 +97,10 @@ fn inventory_file_without_a_surface_segment_is_still_accepted() {
                 .to_string_lossy()
                 .contains("idolive-no-surface-segment.yaml")
     });
-    assert!(hit.is_none(), "did not expect a layout-grammar violation for an inventory file omitting the optional surface segment: {report:#?}");
+    assert!(
+        hit.is_none(),
+        "did not expect a layout-grammar violation for an inventory file omitting the optional surface segment: {report:#?}"
+    );
 }
 
 /// format.corpus.06, both halves on ONE file's content: under a
@@ -108,7 +117,10 @@ fn inventory_file_with_a_surface_segment_disagreeing_with_content_is_rejected() 
                 .to_string_lossy()
                 .contains("surface=lounge/idolive-hub-wrong-surface.yaml")
     });
-    assert!(hit.is_some(), "expected a layout-grammar violation for a surface segment that disagrees with the file's own content: {report:#?}");
+    assert!(
+        hit.is_some(),
+        "expected a layout-grammar violation for a surface segment that disagrees with the file's own content: {report:#?}"
+    );
 
     let content = std::fs::read(fixture_root().join(
         "inventory/kind=inventory/area=idolive/surface=lounge/idolive-hub-wrong-surface.yaml",
@@ -164,5 +176,8 @@ fn inventory_file_nested_deeper_than_the_optional_segment_is_still_rejected() {
                 .to_string_lossy()
                 .contains("surface=hub/extra/idolive-hub-too-deep.yaml")
     });
-    assert!(hit.is_some(), "expected a layout-grammar violation for a path nested deeper than the optional surface segment allows: {report:#?}");
+    assert!(
+        hit.is_some(),
+        "expected a layout-grammar violation for a path nested deeper than the optional surface segment allows: {report:#?}"
+    );
 }

@@ -11,7 +11,7 @@ use canon_model::{ChangeId, RecordKind, SubjectStatus, WorkflowEvent};
 use canon_store::snapshot::Snapshot;
 use chrono::{DateTime, Utc};
 
-use super::completion::{change_completion_violations, WaivedRequirement};
+use super::completion::{WaivedRequirement, change_completion_violations};
 use super::progress::StepStatus;
 use super::record::Context;
 use super::status::change_tags;
@@ -98,7 +98,9 @@ fn trigger_violation(trigger: &WorkflowTrigger, message: String) -> canon_gate::
 
 /// Says of what a trigger `matched` that the pull request has no open change to ask, and how to link one.
 fn no_open_change(matched: &str) -> String {
-    format!("{matched}, and no open change is linked to the pull request — link the one that answers it: `canon changes link <change> --url <address>`, with the address of the pull request")
+    format!(
+        "{matched}, and no open change is linked to the pull request — link the one that answers it: `canon changes link <change> --url <address>`, with the address of the pull request"
+    )
 }
 
 /// What `range` holds against a pull request no change is linked to: one violation for each trigger it raises. `range` is
@@ -143,10 +145,11 @@ fn candidate_changes_from_diff(
     }
     let mut new_changes_in_diff: BTreeSet<String> = BTreeSet::new();
     for path in diff_paths {
-        if path.starts_with(".canon/ledger/kind=change/") && path.ends_with(".json") {
-            if let Some(cid) = change_id_from_ledger_path(repo, path) {
-                new_changes_in_diff.insert(cid.as_str().to_string());
-            }
+        if path.starts_with(".canon/ledger/kind=change/")
+            && path.ends_with(".json")
+            && let Some(cid) = change_id_from_ledger_path(repo, path)
+        {
+            new_changes_in_diff.insert(cid.as_str().to_string());
         }
     }
     let mut seen: BTreeSet<String> = BTreeSet::new();
@@ -584,7 +587,9 @@ pub(crate) fn diff_demands(
                     })
                     .collect();
                 if kept.is_empty() {
-                    format!("; `{file}` is in the `touches:` of no open change, so every change is asked: list each file in the `touches:` of the brief of the change it is part of, and that change alone is asked")
+                    format!(
+                        "; `{file}` is in the `touches:` of no open change, so every change is asked: list each file in the `touches:` of the brief of the change it is part of, and that change alone is asked"
+                    )
                 } else {
                     kept
                 }
@@ -668,7 +673,9 @@ pub(crate) fn diff_demands(
             let message = if unlinked {
                 no_open_change(&matched)
             } else if candidates.is_empty() && left_out.is_empty() {
-                format!("{matched}, but no change was named or found in the diff — pass `--change <slug>` or include the change's workflow events")
+                format!(
+                    "{matched}, but no change was named or found in the diff — pass `--change <slug>` or include the change's workflow events"
+                )
             } else {
                 let finished: Vec<String> = candidates
                     .iter()
@@ -678,9 +685,14 @@ pub(crate) fn diff_demands(
                 let finished = if finished.is_empty() {
                     String::new()
                 } else {
-                    format!("; finished before it and not asked again: {} — record the steps or a waiver on one of them, or open a new change", finished.join(", "))
+                    format!(
+                        "; finished before it and not asked again: {} — record the steps or a waiver on one of them, or open a new change",
+                        finished.join(", ")
+                    )
                 };
-                format!("{matched}, and no change of this pull request answers it{finished}{whose}{lapsed}{not_counted}")
+                format!(
+                    "{matched}, and no change of this pull request answers it{finished}{whose}{lapsed}{not_counted}"
+                )
             };
             let violation = trigger_violation(trigger, message);
             // With no open change linked there is nothing a rule of the process is about: no level reaches it (#480).

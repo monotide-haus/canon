@@ -6,11 +6,11 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use super::CANON_VERSION;
+use super::CANONICAL_SOURCE_ENV;
 use super::disk::read_bytes;
 use super::disk::read_to_string;
 use super::error::SkillsError;
-use super::CANONICAL_SOURCE_ENV;
-use super::CANON_VERSION;
 
 #[derive(Debug, Clone)]
 pub(crate) struct BundleFile {
@@ -101,7 +101,7 @@ pub(crate) fn bundle_hash(files: &[BundleFile]) -> String {
         hasher.update(&file.bytes);
         hasher.update([0]);
     }
-    format!("sha256:{:x}", hasher.finalize())
+    format!("sha256:{}", canon_model::hex_lower(hasher.finalize()))
 }
 
 /// The developer override directory: `--skills-source`, else `CANON_SKILLS_SOURCE`

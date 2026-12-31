@@ -14,7 +14,7 @@ use std::process::{Output, Stdio};
 use std::sync::LazyLock;
 
 use canon_cli::json_out::DECLARED_MINOR;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------------------
@@ -247,8 +247,8 @@ fn atip_claim16_03_no_document_has_comma_list_or_path_shape() {
 
 /// atip.claim16.04: a document with one of the members, and an expectation that differs beyond the declaration strings, are found.
 #[test]
-fn atip_claim16_04_a_document_with_a_member_of_1_6_or_an_expectation_that_differs_beyond_the_declaration_is_found(
-) {
+fn atip_claim16_04_a_document_with_a_member_of_1_6_or_an_expectation_that_differs_beyond_the_declaration_is_found()
+ {
     let seeded = shared_harness_with_comma_list();
     assert_found(
         "a commaList on --harness",
@@ -563,7 +563,11 @@ fn atip_claim16_09_an_option_name_has_one_value_name_and_one_value_kind_in_every
                 .collect::<Vec<_>>()
         })
         .collect();
-    assert_eq!(kind_names, BTreeSet::from(["KIND".to_string()]), "`--kind` of `gate promote` and `purge` keep the one value name that the L1.one-meaning-values advice names");
+    assert_eq!(
+        kind_names,
+        BTreeSet::from(["KIND".to_string()]),
+        "`--kind` of `gate promote` and `purge` keep the one value name that the L1.one-meaning-values advice names"
+    );
     let total: usize = docs.iter().map(|(_, doc)| arguments_of(doc).len()).sum();
     assert!(total > 0, "the sweep saw the options of every document");
 }

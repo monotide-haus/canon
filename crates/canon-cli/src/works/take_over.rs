@@ -8,7 +8,7 @@ use super::act::{self, Call};
 use super::report::{TakenFrom, WorkHoldReport};
 use super::{claim, hold, open_state};
 use crate::cli::works::WorkTakeOverArgs;
-use crate::cli_error::{failed, refused, CliError};
+use crate::cli_error::{CliError, failed, refused};
 
 fn take_over(args: &WorkTakeOverArgs) -> Result<(WorkHoldReport, bool), CliError> {
     let asked =

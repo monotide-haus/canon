@@ -1,15 +1,15 @@
 //! The steps `status` and `briefs check` show for a change a role may approve, and the warnings of the policy.
 
+use super::KEY;
 use super::check::check;
 use super::policy::Grant;
 use super::reviews::{last_round, next_round_call};
-use super::standing::{read, Standing};
+use super::standing::{Standing, read};
 use super::touches::facts_of;
 use super::unmet::{CorruptAuthors, Met, Unmet};
-use super::KEY;
 use crate::role::Role;
 use canon_gate::GateContext;
-use canon_model::{paths, ChangeId};
+use canon_model::{ChangeId, paths};
 use std::path::Path;
 
 /// The `canon status` steps a delegation gives one brief waiting for approval (`brief`, a path relative to `repo`): the step the state
@@ -82,7 +82,10 @@ pub fn steps(
         let (round, cap) = next_round_call(ctx, change);
         return vec![NextStep {
             command: format!("canon briefs get {id} --body"),
-            why: format!("`{id}`: {}; an independent reviewer, whose actor and session wrote no version of the brief, reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}", unmet.message),
+            why: format!(
+                "`{id}`: {}; an independent reviewer, whose actor and session wrote no version of the brief, reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}",
+                unmet.message
+            ),
             actor: StepActor::Agent,
             role: Some(Role::Reviewer),
         }];
@@ -102,14 +105,18 @@ pub fn steps(
     if unmet.reason == "UNATTRIBUTED" {
         return vec![NextStep {
             command: format!("canon briefs attribute {id}"),
-            why: format!("`{id}`: the policy delegates the approval of the brief (delegation), and no author record of the change carries the brief as it is now; the planner who wrote it records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>` (your actor id is `--actor <id>`, or CANON_ACTOR when it is set; your session id `--session <id>`, or CANON_SESSION); the brief's text does not change, so a plan review bound to it stays valid"),
+            why: format!(
+                "`{id}`: the policy delegates the approval of the brief (delegation), and no author record of the change carries the brief as it is now; the planner who wrote it records itself with `canon briefs attribute {id} --actor <planner id> --session <its session>` (your actor id is `--actor <id>`, or CANON_ACTOR when it is set; your session id `--session <id>`, or CANON_SESSION); the brief's text does not change, so a plan review bound to it stays valid"
+            ),
             actor: StepActor::Agent,
             role: Some(Role::Planner),
         }];
     }
     if unmet.reason == "EDITS_NEED_REVIEW" {
         let (round, cap) = next_round_call(ctx, change);
-        let review = format!("an independent reviewer, in another session, reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}");
+        let review = format!(
+            "an independent reviewer, in another session, reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}"
+        );
         return vec![if unmet.unread {
             NextStep {
                 command: format!("canon briefs get {id} --body"),
@@ -120,7 +127,11 @@ pub fn steps(
         } else {
             NextStep {
                 command: format!("canon briefs check {id}"),
-                why: format!("`{id}`: {}; write `touches` in the frontmatter{} (`[]` for none of the four), then {review}", unmet.message, crate::served::in_brief(id)),
+                why: format!(
+                    "`{id}`: {}; write `touches` in the frontmatter{} (`[]` for none of the four), then {review}",
+                    unmet.message,
+                    crate::served::in_brief(id)
+                ),
                 actor: StepActor::Agent,
                 role: Some(Role::Planner),
             }
@@ -128,18 +139,27 @@ pub fn steps(
     }
     if unmet.reason == "UNANSWERED_WORDS" {
         let (round, cap) = next_round_call(ctx, change);
-        let review = format!("an independent reviewer, in another session, reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}");
+        let review = format!(
+            "an independent reviewer, in another session, reads `canon briefs get {id} --body` and records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}"
+        );
         return vec![if unmet.unread {
             NextStep {
                 command: format!("canon briefs get {id} --body"),
-                why: format!("`{id}`: {}; the brief answers them, and no review has read the answers: {review}", unmet.message),
+                why: format!(
+                    "`{id}`: {}; the brief answers them, and no review has read the answers: {review}",
+                    unmet.message
+                ),
                 actor: StepActor::Agent,
                 role: Some(Role::Reviewer),
             }
         } else {
             NextStep {
                 command: format!("canon briefs check {id}"),
-                why: format!("`{id}`: {}; answer each in the brief{} (a `waive` entry with `match` and `reason`, or the kind in `touches`, which leaves the brief to a person), then {review}", unmet.message, crate::served::in_brief(id)),
+                why: format!(
+                    "`{id}`: {}; answer each in the brief{} (a `waive` entry with `match` and `reason`, or the kind in `touches`, which leaves the brief to a person), then {review}",
+                    unmet.message,
+                    crate::served::in_brief(id)
+                ),
                 actor: StepActor::Agent,
                 role: Some(Role::Planner),
             }
@@ -150,7 +170,9 @@ pub fn steps(
             command: format!("canon briefs get {id} --body"),
             why: {
                 let (round, cap) = next_round_call(ctx, change);
-                format!("`{id}`: the policy delegates the approval of the brief (delegation) to an independent plan review, and no review is bound to the brief as it is now: a reviewer in a separate session reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise` and each finding with `canon findings create --change {id} --review <review id> --severity blocker|should-fix|note` (P0 and P1 are blocker, P2 should-fix, P3 note){cap}")
+                format!(
+                    "`{id}`: the policy delegates the approval of the brief (delegation) to an independent plan review, and no review is bound to the brief as it is now: a reviewer in a separate session reads it, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise` and each finding with `canon findings create --change {id} --review <review id> --severity blocker|should-fix|note` (P0 and P1 are blocker, P2 should-fix, P3 note){cap}"
+                )
             },
             actor: StepActor::Agent,
             role: Some(Role::Reviewer),
@@ -160,7 +182,10 @@ pub fn steps(
         let (round, cap) = next_round_call(ctx, change);
         return vec![NextStep {
             command: format!("canon briefs get {id} --body"),
-            why: format!("`{id}`: {}; an independent reviewer, in another session, reads the brief, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}", unmet.message),
+            why: format!(
+                "`{id}`: {}; an independent reviewer, in another session, reads the brief, then records `canon reviews brief {id} --actor <reviewer id> --session <its session> {round} --verdict approve|revise`{cap}",
+                unmet.message
+            ),
             actor: StepActor::Agent,
             role: Some(Role::Reviewer),
         }];
@@ -170,7 +195,10 @@ pub fn steps(
         let (round, cap) = next_round_call(ctx, change);
         return vec![NextStep {
             command: format!("canon findings list --change {id} --open"),
-            why: format!("`{id}`: the delegated approval waits for an open blocker ({}); fix what each names and close it (`canon findings close {id}_<n>_<k> --disposition fixed`), or a reviewer closes it as rejected; the approving review still counts while the contract stays as it is, and after an edit of it an independent reviewer records the next round with `canon reviews brief {id} {round}`{cap}", unmet.message),
+            why: format!(
+                "`{id}`: the delegated approval waits for an open blocker ({}); fix what each names and close it (`canon findings close {id}_<n>_<k> --disposition fixed`), or a reviewer closes it as rejected; the approving review still counts while the contract stays as it is, and after an edit of it an independent reviewer records the next round with `canon reviews brief {id} {round}`{cap}",
+                unmet.message
+            ),
             actor: StepActor::Agent,
             role: Some(Role::Planner),
         }];
@@ -186,7 +214,12 @@ pub fn steps(
             } else {
                 ""
             };
-            format!("`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief{} for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`{outside}; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}", unmet.reason, unmet.message, crate::served::in_brief(id))
+            format!(
+                "`{id}`: the plan review does not clear the brief for the delegated approval ({}: {}); fix the brief{} for each blocker finding (`canon findings list {id}`), close the findings, run `canon briefs check {id}`, then an independent reviewer in a new session records the next round with `canon reviews brief {id} {round}`{outside}; if P0 or P1 findings remain after round {last}, stop and report to the owner{cap}",
+                unmet.reason,
+                unmet.message,
+                crate::served::in_brief(id)
+            )
         },
         actor: StepActor::Agent,
         role: Some(Role::Planner),

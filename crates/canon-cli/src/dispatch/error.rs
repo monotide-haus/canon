@@ -80,7 +80,9 @@ pub enum DispatchError {
     /// Names the id AND the path consulted, so the usual cause — a run
     /// begun against a DIFFERENT repo root — is readable straight off
     /// the error.
-    #[error("run `{run_id}` has no dispatch manifest at {path} — only a run begun by `canon runs create` on this repo can be ended")]
+    #[error(
+        "run `{run_id}` has no dispatch manifest at {path} — only a run begun by `canon runs create` on this repo can be ended"
+    )]
     NoSuchRun { run_id: String, path: String },
 
     /// `canon runs end` on a run that already carries `ended_at`.

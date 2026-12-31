@@ -8,7 +8,7 @@ use rusqlite::Row;
 
 use super::note::{self, time};
 use super::rule::{Known, Line, Settled, Work};
-use crate::cli_error::{failed, CliError};
+use crate::cli_error::{CliError, failed};
 use crate::roadmap::count::Unread;
 use crate::works::compare;
 use crate::works::db::DbError;
@@ -62,7 +62,9 @@ pub(crate) fn lines(
 
 /// The columns [`work`] reads.
 pub(crate) fn work_columns() -> String {
-    format!("repository.name, work.private, work.id, work.title, work.kind, work.state, {DELIVERED}, work.ended_at, work.moved_at")
+    format!(
+        "repository.name, work.private, work.id, work.title, work.kind, work.state, {DELIVERED}, work.ended_at, work.moved_at"
+    )
 }
 
 /// The work in the [`work_columns`] of `row`, of which the first is the column `from`, and whether it is private.

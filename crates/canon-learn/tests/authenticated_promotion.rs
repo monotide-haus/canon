@@ -1,24 +1,23 @@
 use std::fs;
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
-    promote_strategy_approved, rebuild_namespace, retrieve, rollback_strategy_authenticated,
     AuthenticatedRollback, ParquetStrategyStore, ParquetTrajectoryStore, PromotionApproval,
     PromotionEvaluation, PromotionEvaluationFields, StrategyLifecycle, StrategyStore, Trajectory,
-    TrajectoryId, TrajectoryStore,
+    TrajectoryId, TrajectoryStore, promote_strategy_approved, rebuild_namespace, retrieve,
+    rollback_strategy_authenticated,
 };
 use canon_model::approval::{
-    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
-    StrategyPromotionStatement, StrategyRollbackStatement, ED25519_ALGORITHM,
-    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    ApprovalKey, ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    STRATEGY_ROLLBACK_PAYLOAD_TYPE, StrategyPromotionStatement, StrategyRollbackStatement,
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::{DateTime, Utc};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
-use sha2::{Digest, Sha256};
 
 type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -97,10 +96,7 @@ fn trajectory(at: DateTime<Utc>) -> Trajectory {
 }
 
 fn result_digest(variant: &str, panel: usize, score: f64) -> String {
-    format!(
-        "{:x}",
-        Sha256::digest(format!("{variant}|panel={panel}|score={score:.3}").as_bytes())
-    )
+    canon_model::sha256_hex(format!("{variant}|panel={panel}|score={score:.3}").as_bytes())
 }
 
 fn paired_result_digests() -> (Vec<String>, Vec<String>) {
@@ -244,10 +240,14 @@ fn authenticated_activation_retrieval_rebuild_and_rollback_are_end_to_end() -> T
             .collect::<Vec<_>>(),
         vec![candidate.id]
     );
-    assert!(fs::read_to_string(&promotion.path)?
-        .contains(&format!("evaluation_digest: {}", evaluation.digest())));
-    assert!(fs::read_to_string(&promotion.path)?
-        .contains(&format!("approval_digest: {}", approval.integrity_digest)));
+    assert!(
+        fs::read_to_string(&promotion.path)?
+            .contains(&format!("evaluation_digest: {}", evaluation.digest()))
+    );
+    assert!(
+        fs::read_to_string(&promotion.path)?
+            .contains(&format!("approval_digest: {}", approval.integrity_digest))
+    );
 
     rebuild_namespace(&trajectories, &strategies, &regime())?;
     let rebuilt = strategies

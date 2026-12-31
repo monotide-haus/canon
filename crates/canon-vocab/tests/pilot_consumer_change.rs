@@ -67,7 +67,10 @@ fn the_pilot_atom_compiles_to_the_s1_task_model_and_round_trips() {
     let task = canon_vocab::compile_task(atom, &snapshot, envelope.clone())
         .expect("the pilot atom compiles to an S1 Task");
     assert_eq!(task.task_id.to_string(), "s10-vocab-pilot#1");
-    assert_eq!(task.title, "author canon/policy.yaml declaring the evidence-kind domain canon's typed authoring vocabulary resolves Type::Evidence against");
+    assert_eq!(
+        task.title,
+        "author canon/policy.yaml declaring the evidence-kind domain canon's typed authoring vocabulary resolves Type::Evidence against"
+    );
 
     let decompiled = canon_vocab::decompile_task(&task).expect("decompiles");
     assert_eq!(decompiled.id, atom.id);

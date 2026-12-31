@@ -64,21 +64,21 @@ mod selection;
 
 pub use bundle::resolve_source;
 pub use check::{check, has_full_projection, locked_files, stub_outdated};
-pub use claims::{competing_skills, CompetingSkill, BUILD_OBJECTS, BUILD_VERBS};
+pub use claims::{BUILD_OBJECTS, BUILD_VERBS, CompetingSkill, competing_skills};
 pub use directory_sources::discover_skills;
 pub use disk::content_hash;
 pub use doctor::{doctor, stray_projections};
 pub use error::SkillsError;
 pub use formatter::{owned_path_globs, owned_paths_lines, projection_glob};
 pub use install::{install, install_canonical, install_command};
-pub use layout::{provider_bundle_root, resolve_layout, Layout, SkillsLink};
+pub use layout::{Layout, SkillsLink, provider_bundle_root, resolve_layout};
 pub use outcome::{
-    CanonicalInstallReport, Orphan, OutdatedLock, SkillStatus, SkillsCheckOutcome,
-    FORMATTER_REWRITTEN,
+    CanonicalInstallReport, FORMATTER_REWRITTEN, Orphan, OutdatedLock, SkillStatus,
+    SkillsCheckOutcome,
 };
 pub use provider::{
-    harness_flags_text, provider_names, Provider, ProviderOrigin, ProviderSelection, ALL_PROVIDERS,
-    CHOOSE_PROVIDERS,
+    ALL_PROVIDERS, CHOOSE_PROVIDERS, Provider, ProviderOrigin, ProviderSelection,
+    harness_flags_text, provider_names,
 };
 pub use report::{
     BundleInstall, GuideCanon, GuideItem, GuideListReport, GuideReport, InstalledSkillEntry,
@@ -87,8 +87,8 @@ pub use report::{
 };
 pub(crate) use selection::rewrite_skills_section;
 pub use selection::{
-    configured_providers, detected_providers, harness_flags, harness_option_names,
-    select_providers, skills_config_block, SkillsConfigError, SKILLS_CONFIG_COMMENT,
+    SKILLS_CONFIG_COMMENT, SkillsConfigError, configured_providers, detected_providers,
+    harness_flags, harness_option_names, select_providers, skills_config_block,
 };
 
 use serde::Deserialize;

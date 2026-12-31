@@ -433,7 +433,9 @@ fn evidence_steps_10_evidence_about_a_commit_without_the_scenario_is_of_the_text
     write(
         repo,
         FEATURE,
-        &format!("{TEXT}\n  # canon: {{\"schema\":1,\"at\":\"2026-12-01T00:00:00Z\",\"actor\":{{\"agent_id\":\"plan\"}}}}\n  @subject:cart\n  @case:failure\n  @{scenario}\n  Scenario: Refuse\n    Given no goods\n    When none are added\n    Then the cart is empty\n"),
+        &format!(
+            "{TEXT}\n  # canon: {{\"schema\":1,\"at\":\"2026-12-01T00:00:00Z\",\"actor\":{{\"agent_id\":\"plan\"}}}}\n  @subject:cart\n  @case:failure\n  @{scenario}\n  Scenario: Refuse\n    Given no goods\n    When none are added\n    Then the cart is empty\n"
+        ),
     );
     let good = std::fs::read(repo.join(FEATURE)).unwrap();
     let mut latin = b"# caf\xe9\n".to_vec();
@@ -447,7 +449,9 @@ fn evidence_steps_10_evidence_about_a_commit_without_the_scenario_is_of_the_text
     write(
         repo,
         "junit.xml",
-        &format!("<testsuite name=\"s\" tests=\"1\"><testcase classname=\"c\" name=\"{scenario} refuses\"/></testsuite>"),
+        &format!(
+            "<testsuite name=\"s\" tests=\"1\"><testcase classname=\"c\" name=\"{scenario} refuses\"/></testsuite>"
+        ),
     );
     let one = [
         "--scenario",

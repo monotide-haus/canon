@@ -420,7 +420,7 @@ mod tests {
     use super::*;
     use crate::context::GateCtx;
     use crate::policy::PolicyResolution;
-    use crate::{set_aside::SetAside, Derived};
+    use crate::{Derived, set_aside::SetAside};
     use std::collections::BTreeSet;
 
     fn record_at(
@@ -637,20 +637,24 @@ mod tests {
 
         let verdicts = latest_verdicts(&ctx);
         assert_eq!(verdicts.len(), 2);
-        assert!(verdicts
-            .get(&(
-                "s5-trust-spine-gate#1.3".to_string(),
-                Some("implementer".to_string())
-            ))
-            .unwrap()
-            .is_green());
-        assert!(!verdicts
-            .get(&(
-                "s5-trust-spine-gate#1.3".to_string(),
-                Some("reviewer".to_string())
-            ))
-            .unwrap()
-            .is_green());
+        assert!(
+            verdicts
+                .get(&(
+                    "s5-trust-spine-gate#1.3".to_string(),
+                    Some("implementer".to_string())
+                ))
+                .unwrap()
+                .is_green()
+        );
+        assert!(
+            !verdicts
+                .get(&(
+                    "s5-trust-spine-gate#1.3".to_string(),
+                    Some("reviewer".to_string())
+                ))
+                .unwrap()
+                .is_green()
+        );
     }
 
     #[test]

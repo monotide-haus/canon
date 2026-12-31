@@ -82,7 +82,9 @@ pub fn reverify_remedy(ctx: &GateContext, scenarios: &[(&str, &str)], multi_root
         [one] => format!("record the evidence again with `{one}`"),
         many => format!("record the evidence again, once per spec root: {}", many.iter().map(|c| format!("`{c}`")).collect::<Vec<_>>().join("; ")),
     };
-    format!("{how}; a scenario review stays current when the verdict and the checks are the same, and a changed verdict or check stales it")
+    format!(
+        "{how}; a scenario review stays current when the verdict and the checks are the same, and a changed verdict or check stales it"
+    )
 }
 
 /// The re-verification remedy of a finding that names its scenarios: the

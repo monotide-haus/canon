@@ -523,12 +523,16 @@ fn skills_install_72_a_write_failure_keeps_earlier_ids_and_skips_the_rest() {
         .map(|a| a["outcome"].as_str().unwrap())
         .collect();
     assert_eq!(outcomes, ["written", "failed", "skipped"], "{doc}");
-    assert!(std::fs::read_to_string(brief_path(repo, "a"))
-        .unwrap()
-        .contains("Approved: Ana "));
-    assert!(!std::fs::read_to_string(brief_path(repo, "c"))
-        .unwrap()
-        .contains("Approved:"));
+    assert!(
+        std::fs::read_to_string(brief_path(repo, "a"))
+            .unwrap()
+            .contains("Approved: Ana ")
+    );
+    assert!(
+        !std::fs::read_to_string(brief_path(repo, "c"))
+            .unwrap()
+            .contains("Approved:")
+    );
     std::fs::set_permissions(locked_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
     let again = ok(
         repo,
@@ -544,7 +548,9 @@ fn skills_install_72_a_write_failure_keeps_earlier_ids_and_skips_the_rest() {
     // 0.58b op-journal crash recovery finishes `b`'s pending display-line write automatically
     // on retry, so both `a` and `b` report `unchanged` and `c` is newly `written`.
     assert_eq!(outcomes, ["unchanged", "unchanged", "written"], "{doc}");
-    assert!(std::fs::read_to_string(brief_path(repo, "b"))
-        .unwrap()
-        .contains("Approved: Ana "));
+    assert!(
+        std::fs::read_to_string(brief_path(repo, "b"))
+            .unwrap()
+            .contains("Approved: Ana ")
+    );
 }

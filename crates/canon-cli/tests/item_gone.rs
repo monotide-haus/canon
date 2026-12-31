@@ -8,8 +8,8 @@ mod hermetic;
 mod works_shop;
 
 use canon_model::paths;
-use serde_json::{json, Value};
-use works_shop::{git, said, shop, write, Shop};
+use serde_json::{Value, json};
+use works_shop::{Shop, git, said, shop, write};
 
 /// The design of the shop without `lockout`, with a sign-in beside the login.
 const CUT: &str =
@@ -212,8 +212,8 @@ fn milestones_gone_02_a_gone_id_is_refused_on_another_item_and_is_said_to_be_bac
 }
 
 #[test]
-fn milestones_gone_03_a_source_that_leaves_the_settings_needs_one_line_which_does_not_speak_for_a_later_loss(
-) {
+fn milestones_gone_03_a_source_that_leaves_the_settings_needs_one_line_which_does_not_speak_for_a_later_loss()
+ {
     let shop = shop();
     let without = "storage: { mode: local }\n";
     changed(&shop, &[("canon.yaml", without)]);
@@ -425,7 +425,9 @@ fn milestones_gone_05_lost_sentences_and_unnamed_milestone_items_are_told_and_re
     assert!(told(&data, "item_text_lost").is_empty(), "{data}");
     assert_eq!(
         notice(&data),
-        format!("0 sentence(s) or table row(s) of 0 section(s) that stayed and lost more than a tenth of theirs are in no item file any more{not_listed}")
+        format!(
+            "0 sentence(s) or table row(s) of 0 section(s) that stayed and lost more than a tenth of theirs are in no item file any more{not_listed}"
+        )
     );
     changed_on(&shop, &[("docs/design.md", &design(2..=10, 2..=9))]);
     let data = passes(&shop);
@@ -435,7 +437,9 @@ fn milestones_gone_05_lost_sentences_and_unnamed_milestone_items_are_told_and_re
     );
     assert_eq!(
         notice(&data),
-        format!("1 sentence(s) or table row(s) of 1 section(s) that stayed and lost more than a tenth of theirs are in no item file any more{not_listed}")
+        format!(
+            "1 sentence(s) or table row(s) of 1 section(s) that stayed and lost more than a tenth of theirs are in no item file any more{not_listed}"
+        )
     );
 }
 

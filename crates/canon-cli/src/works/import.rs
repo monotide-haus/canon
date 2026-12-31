@@ -13,16 +13,16 @@ use std::path::Path;
 use canon_model::work_event::WorkImport;
 use canon_model::{SessionId, WorkContent, WorkEvent, WorkId};
 use chrono::DateTime;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::close::is_elsewhere;
 use super::compare::is_repository;
 use super::find;
-use super::place::{writer, Place};
+use super::place::{Place, writer};
 use super::record::{self, Ids, Recorder};
 use super::report::{ImportProblem, WorksImportReport};
 use crate::cli::works::WorksImportArgs;
-use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, failed, refused};
 use crate::context::resolve_repo_root;
 
 /// What the value of a field is.
@@ -197,7 +197,7 @@ fn read(value: &Value, is: Is, path: &str, wrong: &mut Wrong) -> Value {
         (Is::Word, Value::String(text)) if !text.trim().is_empty() => return value.clone(),
         (Is::Text, Value::String(_)) => return value.clone(),
         (Is::Time, Value::String(text)) if DateTime::parse_from_rfc3339(text).is_ok() => {
-            return value.clone()
+            return value.clone();
         }
         (Is::Date, Value::String(text)) => match canon_model::timestamp::parse(text) {
             Ok(at) => return json!(at),
@@ -208,10 +208,10 @@ fn read(value: &Value, is: Is, path: &str, wrong: &mut Wrong) -> Value {
                 .as_u64()
                 .is_some_and(|number| u32::try_from(number).is_ok()) =>
         {
-            return value.clone()
+            return value.clone();
         }
         (Is::End, Value::String(how)) if matches!(how.as_str(), "closed" | "withdrawn") => {
-            return value.clone()
+            return value.clone();
         }
         (Is::Words, Value::Array(words)) => {
             for (at, word) in words.iter().enumerate() {
@@ -220,7 +220,7 @@ fn read(value: &Value, is: Is, path: &str, wrong: &mut Wrong) -> Value {
             return value.clone();
         }
         (Is::One(fields), Value::Object(object)) => {
-            return Value::Object(members(object, fields, path, wrong))
+            return Value::Object(members(object, fields, path, wrong));
         }
         (Is::Many(fields), Value::Array(all)) => {
             let mut read = Vec::with_capacity(all.len());

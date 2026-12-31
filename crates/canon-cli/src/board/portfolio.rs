@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 
 use chrono::{SecondsFormat, Utc};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::board::types::{
     PortfolioArray, PortfolioBoardReport, PortfolioError, PortfolioHotSheet, PortfolioObject,
@@ -475,16 +475,15 @@ fn merge_hot_sheet(
             }
         }
     }
-    if !completed_added {
-        if let Some(summary) = sheet
+    if !completed_added
+        && let Some(summary) = sheet
             .and_then(|s| s.get("completed"))
             .and_then(Value::as_str)
             .filter(|s| !s.trim().is_empty())
-        {
-            hot_sheet
-                .completed
-                .push(PortfolioObject(json!({"repo": repo, "summary": summary})));
-        }
+    {
+        hot_sheet
+            .completed
+            .push(PortfolioObject(json!({"repo": repo, "summary": summary})));
     }
 
     if let Some(items) = sheet
@@ -525,16 +524,15 @@ fn merge_hot_sheet(
             }
         }
     }
-    if !risk_added {
-        if let Some(summary) = sheet
+    if !risk_added
+        && let Some(summary) = sheet
             .and_then(|s| s.get("atRiskOrBlocked"))
             .and_then(Value::as_str)
             .filter(|s| !s.trim().is_empty())
-        {
-            hot_sheet
-                .at_risk_or_blocked
-                .push(PortfolioObject(json!({"repo": repo, "summary": summary})));
-        }
+    {
+        hot_sheet
+            .at_risk_or_blocked
+            .push(PortfolioObject(json!({"repo": repo, "summary": summary})));
     }
 
     if let Some(items) = sheet
@@ -553,16 +551,15 @@ fn merge_hot_sheet(
             .extend(repo_waiting.iter().cloned().map(PortfolioObject));
         decision_added = true;
     }
-    if !decision_added {
-        if let Some(summary) = sheet
+    if !decision_added
+        && let Some(summary) = sheet
             .and_then(|s| s.get("needsDecision"))
             .and_then(Value::as_str)
             .filter(|s| !s.trim().is_empty())
-        {
-            hot_sheet
-                .needs_decision
-                .push(PortfolioObject(json!({"repo": repo, "summary": summary})));
-        }
+    {
+        hot_sheet
+            .needs_decision
+            .push(PortfolioObject(json!({"repo": repo, "summary": summary})));
     }
 }
 

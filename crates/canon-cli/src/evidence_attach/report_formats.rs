@@ -416,11 +416,7 @@ fn worse(a: ReportOutcome, b: ReportOutcome) -> ReportOutcome {
         ReportOutcome::Skipped => 1,
         ReportOutcome::Failed => 2,
     };
-    if rank(a) >= rank(b) {
-        a
-    } else {
-        b
-    }
+    if rank(a) >= rank(b) { a } else { b }
 }
 
 /// Parse Swift Testing's JSON-lines event stream (`swift test
@@ -598,8 +594,8 @@ fn issue_is_failure(issue: &serde_json::Value) -> bool {
 mod tests {
     use super::*;
     use crate::evidence_attach::case_match::match_cases;
-    use crate::evidence_attach::tests::names;
     use crate::evidence_attach::tests::JUNIT;
+    use crate::evidence_attach::tests::names;
 
     #[test]
     fn report_parse_failures_are_errors() {
@@ -774,7 +770,14 @@ mod tests {
         let explained = format!("{stream}\n{suite_end_fail}");
         assert_eq!(
             parse_swift_testing(&explained).unwrap()[0],
-            ReportCase { name: "a_b_01()".to_string(), group: String::new(), tags: Vec::new(), outcome: ReportOutcome::Passed, attachments: Vec::new(), source_file: None },
+            ReportCase {
+                name: "a_b_01()".to_string(),
+                group: String::new(),
+                tags: Vec::new(),
+                outcome: ReportOutcome::Passed,
+                attachments: Vec::new(),
+                source_file: None
+            },
             "a suite's end that reports a failing test inside it leaves that test's siblings as they ended"
         );
         let ended_failed = [
@@ -899,9 +902,21 @@ at cart.rs:10 <1> != <2> && more
                 })
                 .collect()
         };
-        assert_eq!(paths(&cases[1]), ["shots/a&b.png", "shots/x&lt;y.png", "shots/<raw>&amp;.png", "shots/c/d.png"], "text and references decode, CDATA stays literal, and `&amp;lt;` is decoded once, to `&lt;`");
+        assert_eq!(
+            paths(&cases[1]),
+            [
+                "shots/a&b.png",
+                "shots/x&lt;y.png",
+                "shots/<raw>&amp;.png",
+                "shots/c/d.png"
+            ],
+            "text and references decode, CDATA stays literal, and `&amp;lt;` is decoded once, to `&lt;`"
+        );
         for (i, case) in cases.iter().enumerate().filter(|(i, _)| *i != 1) {
-            assert!(case.attachments.is_empty(), "case {i} owns no attachment: the suite's and a failure body's lines are not its own");
+            assert!(
+                case.attachments.is_empty(),
+                "case {i} owns no attachment: the suite's and a failure body's lines are not its own"
+            );
         }
     }
 }

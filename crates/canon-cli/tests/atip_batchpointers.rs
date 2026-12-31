@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn canon(dir: &Path, args: &[&str]) -> Output {
@@ -195,8 +195,8 @@ fn statuses(body: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn atip_batchpointers_01_a_preflight_refusal_is_the_items_code_at_its_index_with_no_data_and_nothing_ran(
-) {
+fn atip_batchpointers_01_a_preflight_refusal_is_the_items_code_at_its_index_with_no_data_and_nothing_ran()
+ {
     let dir = fixture();
     let repo = dir.path();
     let before = tree(repo);
@@ -422,8 +422,8 @@ fn atip_batchpointers_03_an_item_that_fails_when_it_runs_is_batch_incomplete_at_
 }
 
 #[test]
-fn atip_batchpointers_04_the_first_item_failing_is_exit_one_at_index_zero_and_the_field_is_only_the_index(
-) {
+fn atip_batchpointers_04_the_first_item_failing_is_exit_one_at_index_zero_and_the_field_is_only_the_index()
+ {
     let dir = fixture();
     let repo = dir.path();
     let (exit, body) = run_batch(
@@ -468,8 +468,8 @@ fn atip_batchpointers_04_the_first_item_failing_is_exit_one_at_index_zero_and_th
 }
 
 #[test]
-fn atip_batchpointers_05_preflight_does_not_run_the_dry_run_so_a_missing_object_fails_the_item_not_the_batch(
-) {
+fn atip_batchpointers_05_preflight_does_not_run_the_dry_run_so_a_missing_object_fails_the_item_not_the_batch()
+ {
     let dir = fixture();
     let repo = dir.path();
     // `subject adopt` has `--dry-run`; take the change out of the subject first so that adopting it changes something
@@ -523,8 +523,8 @@ fn atip_batchpointers_05_preflight_does_not_run_the_dry_run_so_a_missing_object_
 }
 
 #[test]
-fn atip_batchpointers_06_an_item_that_needs_what_an_earlier_item_writes_passes_preflight_and_runs_in_order(
-) {
+fn atip_batchpointers_06_an_item_that_needs_what_an_earlier_item_writes_passes_preflight_and_runs_in_order()
+ {
     let dir = fixture();
     let repo = dir.path();
     // `proposed → specced → building` is the chain a subject moves along: the second item is valid only once the first has run, so no

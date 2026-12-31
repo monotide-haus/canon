@@ -55,7 +55,7 @@ use canon_model::records::{Change, Task, TaskStatus};
 use chrono::{DateTime, TimeZone, Utc};
 
 use crate::plan_adapter::{
-    resolve_path_source, PlanAdapter, PlanParseOutcome, PlanSourceConfig, PlanSourceHandle,
+    PlanAdapter, PlanParseOutcome, PlanSourceConfig, PlanSourceHandle, resolve_path_source,
 };
 use crate::plan_adapters::change_dir::derive_status;
 use crate::plan_writeback::{FlipDocOutcome, PlanTaskLocation, PlanWriteBack, WriteBackError};
@@ -515,10 +515,10 @@ fn scan_plan_doc(text: &str) -> (Option<String>, bool, Vec<AttemptedSection>) {
 
     for line in text.lines() {
         let trimmed = line.trim();
-        if goal.is_none() {
-            if let Some(g) = goal_line(trimmed) {
-                goal = Some(g);
-            }
+        if goal.is_none()
+            && let Some(g) = goal_line(trimmed)
+        {
+            goal = Some(g);
         }
 
         if is_heading_line(line) {
@@ -539,21 +539,21 @@ fn scan_plan_doc(text: &str) -> (Option<String>, bool, Vec<AttemptedSection>) {
         }
 
         if let Some(consumes) = consumes_line(line) {
-            if let Some(section) = current.as_mut() {
-                if section.consumes.is_none() {
-                    section.consumes = Some(consumes.to_string());
-                }
+            if let Some(section) = current.as_mut()
+                && section.consumes.is_none()
+            {
+                section.consumes = Some(consumes.to_string());
             }
             continue;
         }
 
-        if let Some(checked) = checkbox_state(line) {
-            if let Some(section) = current.as_mut() {
-                if checked {
-                    section.done += 1;
-                } else {
-                    section.open += 1;
-                }
+        if let Some(checked) = checkbox_state(line)
+            && let Some(section) = current.as_mut()
+        {
+            if checked {
+                section.done += 1;
+            } else {
+                section.open += 1;
             }
         }
     }
@@ -758,9 +758,11 @@ mod tests {
 
     #[test]
     fn resolve_source_is_none_when_unconfigured() {
-        assert!(SuperpowersPlanAdapter
-            .resolve_source(&PlanSourceConfig::default())
-            .is_none());
+        assert!(
+            SuperpowersPlanAdapter
+                .resolve_source(&PlanSourceConfig::default())
+                .is_none()
+        );
     }
 
     /// Spec `A writing-plans-shaped doc becomes a Change keyed by its
@@ -924,7 +926,11 @@ mod tests {
             "2026-07-14-real-plan.md",
             "# Real Plan\n\n**Goal:** A real plan doc.\n\n### Task 1: Adapter\n- [x] step\n",
         );
-        write_plan(tmp.path(), "README.md", "# Plans Directory\n\nJust an ordinary docs README with no Goal and no Task headings.\n");
+        write_plan(
+            tmp.path(),
+            "README.md",
+            "# Plans Directory\n\nJust an ordinary docs README with no Goal and no Task headings.\n",
+        );
 
         let outcome = parse_root(tmp.path());
         assert_eq!(outcome.changes.len(), 1, "exactly one Change imports");
@@ -955,7 +961,11 @@ mod tests {
     #[test]
     fn the_task_join_key_is_byte_identical_to_task_rows_task_id_for() {
         let tmp = tempfile::tempdir().unwrap();
-        write_plan(tmp.path(), "join-key-parity.md", "# Join Key Parity\n\n**Goal:** Prove join-key parity.\n\n### Task 3: Parity\n- [x] step\n");
+        write_plan(
+            tmp.path(),
+            "join-key-parity.md",
+            "# Join Key Parity\n\n**Goal:** Prove join-key parity.\n\n### Task 3: Parity\n- [x] step\n",
+        );
 
         let outcome = parse_root(tmp.path());
         let task = find_task(&outcome, "join-key-parity#3");
@@ -989,7 +999,11 @@ mod tests {
     #[test]
     fn an_all_punctuation_stem_slugs_to_empty_and_is_named_malformed() {
         let tmp = tempfile::tempdir().unwrap();
-        write_plan(tmp.path(), "!!!.md", "# Punctuation Only\n\n**Goal:** Prove empty-slug rejection.\n\n### Task 1: Adapter\n- [x] step\n");
+        write_plan(
+            tmp.path(),
+            "!!!.md",
+            "# Punctuation Only\n\n**Goal:** Prove empty-slug rejection.\n\n### Task 1: Adapter\n- [x] step\n",
+        );
 
         let outcome = parse_root(tmp.path());
         assert!(outcome.changes.is_empty());
@@ -1023,14 +1037,18 @@ mod tests {
         );
 
         let outcome = parse_root(tmp.path());
-        assert!(outcome
-            .changes
-            .iter()
-            .any(|c| c.change_id.as_str() == "2026-07-14-nested"));
-        assert!(outcome
-            .changes
-            .iter()
-            .all(|c| c.change_id.as_str() != "2026-07-14-decoy"));
+        assert!(
+            outcome
+                .changes
+                .iter()
+                .any(|c| c.change_id.as_str() == "2026-07-14-nested")
+        );
+        assert!(
+            outcome
+                .changes
+                .iter()
+                .all(|c| c.change_id.as_str() != "2026-07-14-decoy")
+        );
     }
 
     // ── `- Consumes:` -> Task.depends_on (s37 execution-graph-topology) ──
@@ -1137,7 +1155,10 @@ mod tests {
 
         let outcome = parse_root(tmp.path());
         let task = find_task(&outcome, "2026-07-14-bad-consumes#1");
-        assert!(dep_ids(task).is_empty(), "`Task 1` is this section's own number (dropped silently) and `Task 9` names no section");
+        assert!(
+            dep_ids(task).is_empty(),
+            "`Task 1` is this section's own number (dropped silently) and `Task 9` names no section"
+        );
         assert_eq!(
             task.status,
             TaskStatus::Done,
@@ -1150,7 +1171,11 @@ mod tests {
             Some(&1),
             "exactly ONE diagnostic: the self-reference is not a mistake, only `Task 9` is"
         );
-        assert!(outcome.malformed.is_empty(), "an unresolvable reference is an `unmapped` diagnostic, never a `malformed` construct: {:?}", outcome.malformed);
+        assert!(
+            outcome.malformed.is_empty(),
+            "an unresolvable reference is an `unmapped` diagnostic, never a `malformed` construct: {:?}",
+            outcome.malformed
+        );
     }
 
     // ── consumes_line / consumes_refs: the bullet grammar itself ──
@@ -1210,7 +1235,11 @@ mod tests {
             consumes_refs("the fully assembled app from Tasks 1-5. Produces nothing new."),
             vec!["1", "2", "3", "4", "5"]
         );
-        assert_eq!(consumes_refs("Tasks 1-9999 is a mis-read number"), vec!["1"], "a span wider than MAX_RANGE_SPAN degrades to its left endpoint, never thousands of phantom refs");
+        assert_eq!(
+            consumes_refs("Tasks 1-9999 is a mis-read number"),
+            vec!["1"],
+            "a span wider than MAX_RANGE_SPAN degrades to its left endpoint, never thousands of phantom refs"
+        );
         assert_eq!(
             consumes_refs("Tasks 4-2 is descending"),
             vec!["4"],

@@ -243,10 +243,12 @@ mod tests {
                 }
             })
             .collect();
-        assert!(read(env(&false_ci))
-            .unwrap_err()
-            .message()
-            .contains("GITHUB_ACTIONS"));
+        assert!(
+            read(env(&false_ci))
+                .unwrap_err()
+                .message()
+                .contains("GITHUB_ACTIONS")
+        );
         for bad in ["0", "two", "-1", "1.5"] {
             let attempt: Vec<(&str, &str)> = FULL
                 .iter()

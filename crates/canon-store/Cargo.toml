@@ -22,7 +22,7 @@ sha2.workspace = true
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "chrono", "json"] }
 tempfile.workspace = true
 thiserror.workspace = true
-tokio = { version = "1.52.3", features = ["rt", "rt-multi-thread", "macros"] }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros"] }
 walkdir.workspace = true
 
 [lints]

@@ -16,10 +16,10 @@ use super::layout::read_layout;
 use super::legacy_codex::LEGACY_CODEX_SKILLS;
 use super::manifest::manifest_path;
 use super::outcome::FORMATTER_REWRITTEN;
-use super::provider::Provider;
-use super::provider::ProviderOrigin;
 use super::provider::ALL_PROVIDERS;
 use super::provider::CHOOSE_PROVIDERS;
+use super::provider::Provider;
+use super::provider::ProviderOrigin;
 use super::selection::select_providers;
 
 /// The canon projection directories (`<root>/skills/canon`) present for a
@@ -155,10 +155,10 @@ pub fn doctor(
             }
         }
     }
-    if target_dir.join("canon.yaml").is_file() {
-        if let Some(gap) = crate::init::gitignore_gap(target_dir) {
-            lines.push(format!("gitignore: {gap}"));
-        }
+    if target_dir.join("canon.yaml").is_file()
+        && let Some(gap) = crate::init::gitignore_gap(target_dir)
+    {
+        lines.push(format!("gitignore: {gap}"));
     }
     if lines.len() == lines_before_report
         && !lines.iter().any(|line| line.starts_with("no-providers:"))

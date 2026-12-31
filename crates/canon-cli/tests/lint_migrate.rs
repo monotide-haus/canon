@@ -12,10 +12,10 @@ use canon_model::paths::{POLICY_APPROVAL_FILE, POLICY_FILE};
 use canon_model::{EvidenceVerdict, FindingSeverity, RawRecord, RecordKind, SpecDigest};
 use canon_store::tier::{RawWrite, Tier};
 use lint_repo::{
-    commit, copy_dir, drop_evidence, evidence, ledger, plant_evidence, plant_finding, replace,
-    write, BY, CHANGE, FEATURE, PAID,
+    BY, CHANGE, FEATURE, PAID, commit, copy_dir, drop_evidence, evidence, ledger, plant_evidence,
+    plant_finding, replace, write,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 
@@ -201,7 +201,7 @@ fn approve_old(repo: &Path) {
     let digest = Sha256::digest(policy(repo));
     let approval = json!({
         "format": 2,
-        "policy_digest": format!("sha256:{digest:x}"),
+        "policy_digest": format!("sha256:{}", canon_model::hex_lower(digest)),
         "approved_by": "owner",
         "approved_at": LATER_STILL,
         "meaning": "approval",
@@ -314,7 +314,9 @@ const BROKEN: [Broken; 16] = [
         "spec_coverage: { disallow_unowned: true }\n",
         |repo| {
             let feature = lint_repo::read(repo, FEATURE);
-            let more = format!("{feature}\n{BY}  @case:failure\n  @checkout.pay.03\n  Scenario: Nobody's\n    Given a cart\n");
+            let more = format!(
+                "{feature}\n{BY}  @case:failure\n  @checkout.pay.03\n  Scenario: Nobody's\n    Given a cart\n"
+            );
             write(repo, FEATURE, &more);
         },
         "scenario-unowned",
@@ -589,8 +591,8 @@ fn migrate_lint_03_only_a_person_or_the_answer_of_one_moves_the_policy() {
 
 /// migrate.lint.04
 #[test]
-fn migrate_lint_04_the_preview_shows_both_sides_and_the_move_keeps_comments_and_the_start_of_the_cap(
-) {
+fn migrate_lint_04_the_preview_shows_both_sides_and_the_move_keeps_comments_and_the_start_of_the_cap()
+ {
     let dir = repo_with(EVERY_KEY);
     let repo = dir.path();
     approve_old(repo);
@@ -1017,7 +1019,7 @@ fn on_a_server_the_policy_waits_for_the_answer_of_a_person() {
 /// The brief of the change `login`, which says `intent`, with the `Approved:` line of `at` a canon of before 0.58 wrote for it.
 fn approved_brief(intent: &str, at: &str) -> (String, String) {
     let body = format!("# Login\n\n## Intent\n\n{intent}\n");
-    let digest = format!("sha256:{:x}", Sha256::digest(body.as_bytes()));
+    let digest = canon_model::sha256_digest(body.as_bytes());
     let brief = format!("{body}\nApproved: owner {at} — \"go\" (brief {digest})\n");
     (brief, digest)
 }

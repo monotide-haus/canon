@@ -104,21 +104,21 @@ mod report;
 mod task;
 mod text;
 
-pub use check::{check, parse_commit, run_check, Answer, CheckAsked, Reads};
-pub(crate) use collect::{collect_violations, Asked};
-pub use hooks::{run_install_hooks, GateInstallHooksReport};
+pub use check::{Answer, CheckAsked, Reads, check, parse_commit, run_check};
+pub(crate) use collect::{Asked, collect_violations};
+pub use hooks::{GateInstallHooksReport, run_install_hooks};
+pub use promote::{GatePromoteReport, PromotedEntry, RefusedEntry, run_promote};
 pub(crate) use promote::{
-    evidence_staging_dir, promote_after_stage, promote_after_stage_into, try_promote,
-    try_promote_into, StagedOutcome,
+    StagedOutcome, evidence_staging_dir, promote_after_stage, promote_after_stage_into,
+    try_promote, try_promote_into,
 };
-pub use promote::{run_promote, GatePromoteReport, PromotedEntry, RefusedEntry};
 pub use report::{
     GateAddedAssumption, GateAdvisory, GateAdvisoryMode, GateAlcoaComplete, GateAlcoaOriginal,
     GateAlcoaSummary, GateAsked, GateCheckReport, GateLowered, GatePassedOver, GatePullRequest,
     GateRemovedProperty, GateTriggerClaim, GateViolation, GateWaivedRequirement,
 };
 pub(crate) use task::typed_evidence_contract_for_task;
-pub use task::{parse_task_number, run_task, TaskDoneReport};
+pub use task::{TaskDoneReport, parse_task_number, run_task};
 
 /// The gate context of the repo at `repo`, after `canon.yaml`'s `storage:` setting has been checked: a removed placement key or an
 /// unusable setting refuses the command (`CONFIG_INVALID`/`STORAGE`) before it reads anything. A repo with no `canon.yaml` is the default.

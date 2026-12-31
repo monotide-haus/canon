@@ -18,7 +18,7 @@ use canon_cli::retrieve::derive_candidates;
 use canon_learn::{
     ParquetStrategyStore, StrategyId, StrategyItem, StrategyItemFields, StrategyStore, TrajectoryId,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId, SubjectId};
+use canon_model::ids::{RegimeKey, RoleId, SubjectId, regime_key};
 use chrono::Utc;
 
 fn run_canon(args: &[&str], cwd: &Path) -> Output {

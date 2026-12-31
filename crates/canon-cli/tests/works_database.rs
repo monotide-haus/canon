@@ -6,16 +6,16 @@ use std::path::Path;
 use std::process::Command;
 
 use canon_cli::works::compare::{
-    compare, note_opening, target, works_with, Asked, Comparison, Covered, ItemRef, Shared, Target,
+    Asked, Comparison, Covered, ItemRef, Shared, Target, compare, note_opening, target, works_with,
 };
 use canon_cli::works::db::Db;
-use canon_cli::works::index::{index, Indexed};
+use canon_cli::works::index::{Indexed, index};
 use canon_cli::works::items::Items;
 use canon_cli::works::record::refuse_ignored;
 use canon_model::work_event::Deliverable;
-use canon_model::{paths, WorkEvent};
+use canon_model::{WorkEvent, paths};
 use chrono::{DateTime, Duration, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const SHOP: &str = "acme/shop";
@@ -324,9 +324,11 @@ fn a_record_that_does_not_read_hides_no_other() {
         ],
         "each could be the one that overlaps"
     );
-    assert!(found.not_compared[2]
-        .reason
-        .contains("work=w3/w3_x_00000000.json"));
+    assert!(
+        found.not_compared[2]
+            .reason
+            .contains("work=w3/w3_x_00000000.json")
+    );
     let closed = compare(
         db.conn(),
         &about(&["design#login"], &[]),
@@ -375,9 +377,11 @@ fn half_of_the_shorter_list_asks_and_one_row_less_does_not() {
     // the shorter list counts, whichever it is
     let found = compared(&db, &about(&["standing#issues"], &rows(148, 152)));
     assert!(found.overlaps[0].asks());
-    assert!(compared(&db, &about(&["standing#issues"], &rows(150, 300)))
-        .overlaps
-        .is_empty());
+    assert!(
+        compared(&db, &about(&["standing#issues"], &rows(150, 300)))
+            .overlaps
+            .is_empty()
+    );
 }
 
 #[test]
@@ -519,9 +523,11 @@ fn a_source_that_does_not_read_is_named_and_the_others_are_compared() {
 
     write(repo, "docs/screens.json", r#"[{"id": "home"}]"#);
     index(&mut db, SHOP, repo, None).unwrap();
-    assert!(compared(&db, &about(&["design#login"], &[]))
-        .not_compared
-        .is_empty());
+    assert!(
+        compared(&db, &about(&["design#login"], &[]))
+            .not_compared
+            .is_empty()
+    );
 }
 
 #[test]

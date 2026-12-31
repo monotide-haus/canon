@@ -394,7 +394,9 @@ mod tests {
         for path in all {
             assert!(
                 path.strip_prefix(CANON_DIR)
-                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/') || rest.starts_with('.')),
+                    .is_some_and(|rest| rest.is_empty()
+                        || rest.starts_with('/')
+                        || rest.starts_with('.')),
                 "{path} escapes {CANON_DIR}/ — the opt-out contract (delete canon.yaml + .canon/) would break"
             );
         }

@@ -12,8 +12,7 @@ use std::process::Output;
 use serde_json::Value;
 use tempfile::TempDir;
 
-const POLICY_WITH_REVIEW: &str =
-    "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    case-missing: { level: error, options: { cases: [failure] } }\n";
+const POLICY_WITH_REVIEW: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    case-missing: { level: error, options: { cases: [failure] } }\n";
 const POLICY_WEAKENED: &str = "lint: {}\n";
 
 fn canon(repo: &Path, args: &[&str]) -> Output {

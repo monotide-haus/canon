@@ -64,7 +64,9 @@ fn run_plugin_sync(
                     crate::cli_error::failed("WRITE_FAILED", first_error).hint(atip::Hint::text("data.roots names each error; nothing was written, so run `canon plugins sync` again once they are fixed"))
                 } else {
                     // Some candidates were written and others were not: stopped part-way, what was written stays.
-                    crate::incomplete::read_status("read what `plugins sync` wrote before it stopped: the candidates it wrote stay, `data.roots` names each one it could not write");
+                    crate::incomplete::read_status(
+                        "read what `plugins sync` wrote before it stopped: the candidates it wrote stay, `data.roots` names each one it could not write",
+                    );
                     crate::cli_error::failed(
                         "PLUGIN_SYNC_INCOMPLETE",
                         "some candidates could not be written",

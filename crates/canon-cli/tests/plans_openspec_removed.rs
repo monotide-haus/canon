@@ -404,7 +404,7 @@ const ALLOWLIST: &[(&str, &str)] = &[
         "the value row of the removed-spellings table",
     ),
     (
-        "crates/canon-cli/src/cli_error.rs",
+        "crates/canon-cli/src/cli_error/reasons.rs",
         "the `PLANS` and `ARTIFACTS` reasons of CONFIG_INVALID",
     ),
     (

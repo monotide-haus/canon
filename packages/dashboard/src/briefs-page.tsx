@@ -207,7 +207,7 @@ export function BriefsPage({ data }: { data: BriefsData }) {
         <div className="grid">
           <Presence
             kind="fade"
-            collapse={false}
+            shouldCollapse={false}
             isVisible={waiting.length === 0}
             className={IN_ONE_CELL}
           >
@@ -215,7 +215,7 @@ export function BriefsPage({ data }: { data: BriefsData }) {
               <EmptyState title={EMPTY_MESSAGE} />
             </div>
           </Presence>
-          <Presence collapse={false} isVisible={waiting.length > 0} className={IN_ONE_CELL}>
+          <Presence shouldCollapse={false} isVisible={waiting.length > 0} className={IN_ONE_CELL}>
             {/* One brief needs no list. */}
             <Leaving hasLeft={waiting.length < 2}>
               <div className="p-2">

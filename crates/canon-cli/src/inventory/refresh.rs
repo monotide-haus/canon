@@ -9,12 +9,12 @@ use canon_model::{Actor, ProjectId, RecordKind, Scenario, ScenarioId};
 use canon_store::git_tier::GitTier;
 use canon_store::snapshot::Snapshot;
 
-use super::corpus::{scan_feature_corpus_detailed, ScannedScenario};
+use super::InventoryError;
+use super::corpus::{ScannedScenario, scan_feature_corpus_detailed};
 use super::index::{fold_index, latest_index, lock_index, removed_from_corpus};
 use super::plan::{plan_checked_root, plan_one_root, root_refusal, subject_of};
 use super::roots::SpecRoot;
-use super::sync::{corpus_ids, sync_one_root, SyncCtx};
-use super::InventoryError;
+use super::sync::{SyncCtx, corpus_ids, sync_one_root};
 use crate::context::resolve_repo_root;
 
 /// Lay the scenario index a refresh would write over `ctx`, in memory:
@@ -482,7 +482,9 @@ pub fn pre_0_17_detail(repo: &Path, root: &SpecRoot) -> Option<String> {
     let first = canon_fmt::util::pre_0_17_feature_file(&root.root)?;
     let id = root.id.as_str();
     if crate::served::served() {
-        return Some(format!("spec root `{id}` of canon.yaml is on a layout canon no longer reads (whoever runs the server upgrades the repository)"));
+        return Some(format!(
+            "spec root `{id}` of canon.yaml is on a layout canon no longer reads (whoever runs the server upgrades the repository)"
+        ));
     }
     let shown = root.root.strip_prefix(repo).unwrap_or(&root.root);
     Some(canon_fmt::util::pre_0_17_layout_detail(

@@ -4,8 +4,8 @@ use super::{Rule, Validator};
 use atip::domain::Domain;
 
 use super::{
-    DomainRow, Scope, Tables, ACTOR_DESCRIPTION, ANSWER_RELAYED, CALENDAR, NOT_BLANK,
-    ROLE_DESCRIPTION, VIA_DESCRIPTION,
+    ACTOR_DESCRIPTION, ANSWER_RELAYED, CALENDAR, DomainRow, NOT_BLANK, ROLE_DESCRIPTION, Scope,
+    Tables, VIA_DESCRIPTION,
 };
 
 /// `init --language`: trimmed and lowercased (ASCII), then a primary subtag of two or three letters and `-` subtags of one to

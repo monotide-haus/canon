@@ -20,8 +20,8 @@
 
 use std::path::Path;
 
-use canon_model::files::canon_yaml::{ApprovalSection, RelayMode};
 use canon_model::ApprovalRelay;
+use canon_model::files::canon_yaml::{ApprovalSection, RelayMode};
 
 /// The option that declares a relayed approval.
 pub const FLAG: &str = "--relayed-via";

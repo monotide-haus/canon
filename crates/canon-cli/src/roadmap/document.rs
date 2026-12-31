@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::membership::Roadmaps;
-use super::{is_slug, milestones, schema_violation, RoadmapUnchecked, RoadmapViolation};
+use super::{RoadmapUnchecked, RoadmapViolation, is_slug, milestones, schema_violation};
 use crate::works::compare::is_repository;
 use crate::works::place::Place;
 use crate::works::stops::open_block_edges;
@@ -158,38 +158,37 @@ pub(crate) fn check_cross_repo_deps(
                 });
                 continue;
             }
-            if let Some(rm) = roadmaps.as_mut() {
-                if rm
+            if let Some(rm) = roadmaps.as_mut()
+                && rm
                     .validate_direct(&place_ref.here, std::slice::from_ref(dep))
                     .is_err()
-                {
-                    // Distinguish unreadable remote roadmap from genuinely missing milestone.
-                    let mem = rm.judge_with_direct(
-                        &place_ref.here,
-                        None,
-                        "",
-                        &[],
-                        &[],
-                        std::slice::from_ref(dep),
-                    );
-                    let unreadable = mem
-                        .ok()
-                        .and_then(|m| m.milestones_unknown)
-                        .is_some_and(|u| !u.not_read.is_empty() || u.closed_repositories.is_some());
-                    if unreadable {
-                        not_checked.push(RoadmapUnchecked {
+            {
+                // Distinguish unreadable remote roadmap from genuinely missing milestone.
+                let mem = rm.judge_with_direct(
+                    &place_ref.here,
+                    None,
+                    "",
+                    &[],
+                    &[],
+                    std::slice::from_ref(dep),
+                );
+                let unreadable = mem
+                    .ok()
+                    .and_then(|m| m.milestones_unknown)
+                    .is_some_and(|u| !u.not_read.is_empty() || u.closed_repositories.is_some());
+                if unreadable {
+                    not_checked.push(RoadmapUnchecked {
                             path: ptr.clone(),
                             message: format!(
                                 "cross-repository dependency `{dep}`: not checked, roadmap of `{target_repo}` was not read"
                             ),
                         });
-                    } else {
-                        violations.push(schema_violation(
-                            "ROADMAP_UNKNOWN_DEPENDENCY",
-                            ptr.clone(),
-                            format!("milestone `{mid}` depends on unknown milestone `{dep}`"),
-                        ));
-                    }
+                } else {
+                    violations.push(schema_violation(
+                        "ROADMAP_UNKNOWN_DEPENDENCY",
+                        ptr.clone(),
+                        format!("milestone `{mid}` depends on unknown milestone `{dep}`"),
+                    ));
                 }
             }
         }
@@ -226,58 +225,57 @@ pub(crate) fn detect_unified_cycles(
     });
 
     // 2. Standing open work.block edges (when the works DB is readable).
-    if let Ok(place) = Place::enter_without_items(repo, None) {
-        if let Ok(edges) = open_block_edges(&place) {
-            if !edges.is_empty() {
-                let mut work_graph: BTreeMap<String, Vec<String>> = BTreeMap::new();
-                for ((from_repo, from_id), (to_repo, to_id)) in edges {
-                    let from = if from_repo == place.here {
-                        from_id
-                    } else {
-                        format!("{from_repo}:{from_id}")
-                    };
-                    let to = if to_repo == place.here {
-                        to_id
-                    } else {
-                        format!("{to_repo}:{to_id}")
-                    };
-                    work_graph.entry(from).or_default().push(to);
-                }
-                report_cycles(&work_graph, violations, |_node, path_str| {
-                    schema_violation(
-                        "ROADMAP_DEPENDENCY_CYCLE",
-                        format!("{rel_label}#/works"),
-                        format!("work block dependency cycle detected: {path_str}"),
-                    )
-                });
-            }
+    if let Ok(place) = Place::enter_without_items(repo, None)
+        && let Ok(edges) = open_block_edges(&place)
+        && !edges.is_empty()
+    {
+        let mut work_graph: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for ((from_repo, from_id), (to_repo, to_id)) in edges {
+            let from = if from_repo == place.here {
+                from_id
+            } else {
+                format!("{from_repo}:{from_id}")
+            };
+            let to = if to_repo == place.here {
+                to_id
+            } else {
+                format!("{to_repo}:{to_id}")
+            };
+            work_graph.entry(from).or_default().push(to);
         }
+        report_cycles(&work_graph, violations, |_node, path_str| {
+            schema_violation(
+                "ROADMAP_DEPENDENCY_CYCLE",
+                format!("{rel_label}#/works"),
+                format!("work block dependency cycle detected: {path_str}"),
+            )
+        });
     }
 
     // 3. Workflow step `requires` edges (when workflows are configured).
     // Read `defs.versions` directly because `defs.effective` drops workflows with invalid `requires` cycles.
-    if let Ok(defs) = crate::workflow::define::Definitions::load(repo) {
-        if defs.configured {
-            for (wf_key, version) in &defs.versions {
-                let Some(wf) = &version.def else {
-                    continue;
-                };
-                let mut wf_graph: BTreeMap<String, Vec<String>> = BTreeMap::new();
-                for step in &wf.steps {
-                    if let Some(reqs) = &step.requires {
-                        if !reqs.is_empty() {
-                            wf_graph.insert(step.id.clone(), reqs.clone());
-                        }
-                    }
+    if let Ok(defs) = crate::workflow::define::Definitions::load(repo)
+        && defs.configured
+    {
+        for (wf_key, version) in &defs.versions {
+            let Some(wf) = &version.def else {
+                continue;
+            };
+            let mut wf_graph: BTreeMap<String, Vec<String>> = BTreeMap::new();
+            for step in &wf.steps {
+                if let Some(reqs) = &step.requires
+                    && !reqs.is_empty()
+                {
+                    wf_graph.insert(step.id.clone(), reqs.clone());
                 }
-                report_cycles(&wf_graph, violations, |_node, path_str| {
-                    schema_violation(
-                        "ROADMAP_DEPENDENCY_CYCLE",
-                        format!("{rel_label}#/workflows/{wf_key}"),
-                        format!("workflow `{wf_key}` dependency cycle detected: {path_str}"),
-                    )
-                });
             }
+            report_cycles(&wf_graph, violations, |_node, path_str| {
+                schema_violation(
+                    "ROADMAP_DEPENDENCY_CYCLE",
+                    format!("{rel_label}#/workflows/{wf_key}"),
+                    format!("workflow `{wf_key}` dependency cycle detected: {path_str}"),
+                )
+            });
         }
     }
 }
@@ -408,7 +406,9 @@ pub(crate) fn check_required_fields(
             violations.push(schema_violation(
                 "ROADMAP_TARGET_REQUIRED",
                 format!("{base_ptr}/target"),
-                format!("milestone `{id}` is missing required `target` (`roadmap.require_target: true`)"),
+                format!(
+                    "milestone `{id}` is missing required `target` (`roadmap.require_target: true`)"
+                ),
             ));
         }
     }

@@ -143,7 +143,10 @@ pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
             }
             for source in &report.sources {
                 if let Some(without @ 1..) = source.headings_without_id {
-                    println!("{without} heading(s) of `{}` have no id and are no items: `## Title {{#name}}` makes one", source.id);
+                    println!(
+                        "{without} heading(s) of `{}` have no id and are no items: `## Title {{#name}}` makes one",
+                        source.id
+                    );
                 }
                 if let Some(retired @ 1..) = source.retired {
                     println!(

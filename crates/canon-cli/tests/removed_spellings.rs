@@ -5,7 +5,7 @@
 #[path = "support/hermetic.rs"]
 mod hermetic;
 
-use canon_cli::removed_028::{Kind, Row, NONE, ROWS};
+use canon_cli::removed_028::{Kind, NONE, ROWS, Row};
 use serde_json::Value;
 
 fn tree() -> clap::Command {
@@ -471,12 +471,36 @@ fn no_option_of_the_tree_ends_in_id() {
 #[test]
 fn the_hint_of_a_line_with_several_removed_spellings_parses() {
     let cases = [
-        ("evidence add --scenario-id a.b.01 --project-id root --actor-id x --session-id s --class test-run --ref r", Some("/scenarioId"), "evidence.add"),
-        ("finding add --change-id c --round 1 --seq 1 --severity note --actor-id x --scenario-id a.b.01 --scenario-id a.b.02 --review-id 01ARZ3NDEKTSV4RRFFQ69G5FAV --summary s --introduced-unknown", None, "findings.create"),
-        ("scenario new a.b.01 --title T --subject-id s --change-id=c --flow F1 --actor-id x", None, "scenarios.create"),
-        ("review scenario --scenario-id a.b.01 --project-id root --actor-id x --session-id s --upstream-ref u", None, "reviews.scenario"),
-        ("subject adopt --subject-id cart --change-id add-cart", None, "subjects.adopt"),
-        ("evidence audit a.b.01 --ref r --evaluator-id e --evaluator-version 1 --evaluator-digest 0000000000000000000000000000000000000000000000000000000000000000 --audit-result confirmed --run-id 01ARZ3NDEKTSV4RRFFQ69G5FAV", Some("/evaluatorId"), "evidence.audit"),
+        (
+            "evidence add --scenario-id a.b.01 --project-id root --actor-id x --session-id s --class test-run --ref r",
+            Some("/scenarioId"),
+            "evidence.add",
+        ),
+        (
+            "finding add --change-id c --round 1 --seq 1 --severity note --actor-id x --scenario-id a.b.01 --scenario-id a.b.02 --review-id 01ARZ3NDEKTSV4RRFFQ69G5FAV --summary s --introduced-unknown",
+            None,
+            "findings.create",
+        ),
+        (
+            "scenario new a.b.01 --title T --subject-id s --change-id=c --flow F1 --actor-id x",
+            None,
+            "scenarios.create",
+        ),
+        (
+            "review scenario --scenario-id a.b.01 --project-id root --actor-id x --session-id s --upstream-ref u",
+            None,
+            "reviews.scenario",
+        ),
+        (
+            "subject adopt --subject-id cart --change-id add-cart",
+            None,
+            "subjects.adopt",
+        ),
+        (
+            "evidence audit a.b.01 --ref r --evaluator-id e --evaluator-version 1 --evaluator-digest 0000000000000000000000000000000000000000000000000000000000000000 --audit-result confirmed --run-id 01ARZ3NDEKTSV4RRFFQ69G5FAV",
+            Some("/evaluatorId"),
+            "evidence.audit",
+        ),
     ];
     let dir = tempfile::tempdir().unwrap();
     for (typed, first, operation) in cases {

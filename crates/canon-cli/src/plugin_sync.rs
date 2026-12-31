@@ -77,15 +77,15 @@ use canon_model::family::inventory::InventoryFile;
 use canon_model::ids::ScenarioId;
 use canon_model::{Actor, RawRecord};
 use canon_plugin::{
-    check_overlay, compose_overlay_body, resolve_plugin_snapshot, write_overlays, OverlayDecl,
-    OverlayEnvelope, OverlayWriteError,
+    OverlayDecl, OverlayEnvelope, OverlayWriteError, check_overlay, compose_overlay_body,
+    resolve_plugin_snapshot, write_overlays,
 };
 use canon_store::git_tier::GitTier;
 use chrono::DateTime;
 use serde_json::json;
 
 use crate::context::resolve_repo_root;
-use crate::inventory::{scan_feature_corpus, InventoryError, SpecRoot, SyncCtx};
+use crate::inventory::{InventoryError, SpecRoot, SyncCtx, scan_feature_corpus};
 
 /// [`PortingOverlaySource`]'s own unattributed actor -- a fixed
 /// `agent_id`, never a per-run/per-session value, so an unchanged
@@ -619,7 +619,10 @@ mod tests {
         let source = PortingOverlaySource::new();
         let first = source.overlay_candidates(&spec_root, &decl()).unwrap();
         let second = source.overlay_candidates(&spec_root, &decl()).unwrap();
-        assert_eq!(first, second, "deterministic `at`/`actor` must make repeated derivations byte-identical (idempotence precondition)");
+        assert_eq!(
+            first, second,
+            "deterministic `at`/`actor` must make repeated derivations byte-identical (idempotence precondition)"
+        );
     }
 
     #[test]

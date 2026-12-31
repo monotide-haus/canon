@@ -62,12 +62,14 @@ fn refused(repo: &Path, args: &[&str]) -> String {
 fn setup() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(repo)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success()
+    );
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     commit_all(repo);
     dir
@@ -327,7 +329,7 @@ fn evidence_add_41_a_rebound_screenshot_binds_its_new_digest_and_nothing_else() 
         ["reports/shot.png"],
         "the screenshot alone, the log is not carried: {latest}"
     );
-    let expected = format!("{:x}", Sha256::digest(b"second frame, retaken"));
+    let expected = canon_model::sha256_hex(b"second frame, retaken");
     let new_digest = sha_of(&latest, "reports/shot.png").unwrap();
     assert_eq!(new_digest, serde_json::Value::String(expected), "{latest}");
     assert_ne!(new_digest, old_digest, "new bytes, new digest");
@@ -450,13 +452,13 @@ fn a_refuted_audit_is_false_success_until_a_newer_audit_confirms() {
         audit["audit"],
         serde_json::json!({"evaluator_id": "testjack", "evaluator_version": "1.4.0", "evaluator_digest": DIGEST, "result": "refuted"})
     );
-    assert!(repo
-        .join(".canon/artifacts/sha256")
-        .join(format!(
-            "{:x}",
-            Sha256::digest(std::fs::read(repo.join("reports/counter.xml")).unwrap())
-        ))
-        .is_file());
+    assert!(
+        repo.join(".canon/artifacts/sha256")
+            .join(canon_model::sha256_hex(
+                std::fs::read(repo.join("reports/counter.xml")).unwrap()
+            ))
+            .is_file()
+    );
 
     let gate = canon(repo, &["gate", "check"]);
     assert_eq!(gate.status.code(), Some(1), "{}", text(&gate));
@@ -663,10 +665,12 @@ fn a_sampled_audit_picks_deterministically_and_owes_until_confirmed() {
         Some(expected.len() as u64),
         "{report}"
     );
-    assert!(report["data"]["audits"]["owed"]
-        .as_array()
-        .unwrap()
-        .is_empty());
+    assert!(
+        report["data"]["audits"]["owed"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// gate.check.63: `scope` defaults to `[verifying, shipped]`, and `rate`
@@ -794,11 +798,13 @@ fn commit_all(repo: &std::path::Path) {
         &["add", "-A"],
         &["commit", "-q", "-m", "x"],
     ] {
-        assert!(std::process::Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
 }

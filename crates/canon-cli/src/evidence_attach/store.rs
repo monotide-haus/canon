@@ -75,7 +75,7 @@ pub fn store_files_held<'f>(
     ),
 > {
     use canon_gate::artifact_store::{
-        ensure_lfs_attributes, require_lfs, ArtifactStoreError, StoreLock,
+        ArtifactStoreError, StoreLock, ensure_lfs_attributes, require_lfs,
     };
 
     let Attached { files, attachments } = attached;
@@ -157,8 +157,7 @@ mod tests {
     use crate::evidence_attach::bind_artifacts;
     use crate::evidence_attach::report_files::read_report;
     use canon_model::ReportFormat;
-    use sha2::Digest;
-    use sha2::Sha256;
+
     use tempfile::TempDir;
 
     /// A file that changed after it was bound refuses the whole store:
@@ -242,7 +241,7 @@ mod tests {
         std::fs::write(&path, report("box", "a_b_01")).unwrap();
         let parsed = read_report(repo.path(), ReportFormat::Junit, &path, 4096).unwrap();
         let stored = "<testsuite><testcase name=\"a_b_01\"/></testsuite>";
-        assert_eq!(parsed.sha256, format!("{:x}", Sha256::digest(stored)));
+        assert_eq!(parsed.sha256, canon_model::sha256_hex(stored));
         let files = [parsed.file()];
         let attached = Attached {
             files: &files,

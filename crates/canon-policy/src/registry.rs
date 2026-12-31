@@ -338,7 +338,10 @@ mod tests {
     fn every_record_kind_has_a_schema() {
         let registry = SchemaRegistry::load();
         for kind in RecordKind::ALL {
-            assert!(registry.get(kind).is_some(), "{kind:?} missing from SchemaRegistry — canon_model::schema_export::record_schemas() drifted from RecordKind::ALL");
+            assert!(
+                registry.get(kind).is_some(),
+                "{kind:?} missing from SchemaRegistry — canon_model::schema_export::record_schemas() drifted from RecordKind::ALL"
+            );
         }
     }
 
@@ -411,9 +414,11 @@ mod tests {
     #[test]
     fn enum_domain_is_empty_for_an_undeclared_field() {
         let registry = SchemaRegistry::load();
-        assert!(registry
-            .enum_domain(RecordKind::Change, "not-a-real-field")
-            .is_empty());
+        assert!(
+            registry
+                .enum_domain(RecordKind::Change, "not-a-real-field")
+                .is_empty()
+        );
     }
 
     #[test]

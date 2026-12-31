@@ -12,25 +12,24 @@ use std::fs;
 use std::path::Path;
 use std::process::Output;
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
-    promote_strategy_approved, rebuild_namespace, ParquetStrategyStore, ParquetTrajectoryStore,
-    PromotionApproval, PromotionEvaluation, PromotionEvaluationFields, StrategyItem, Trajectory,
-    TrajectoryId, TrajectoryStore,
+    ParquetStrategyStore, ParquetTrajectoryStore, PromotionApproval, PromotionEvaluation,
+    PromotionEvaluationFields, StrategyItem, Trajectory, TrajectoryId, TrajectoryStore,
+    promote_strategy_approved, rebuild_namespace,
 };
 use canon_model::approval::{
-    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
-    StrategyPromotionStatement, StrategyRollbackStatement, ED25519_ALGORITHM,
-    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    ApprovalKey, ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    STRATEGY_ROLLBACK_PAYLOAD_TYPE, StrategyPromotionStatement, StrategyRollbackStatement,
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::{DateTime, SecondsFormat, Utc};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
     hermetic::canon()
@@ -207,10 +206,7 @@ fn candidate_and_evaluation(repo: &Path) -> (StrategyItem, PromotionEvaluation) 
         .next()
         .expect("one candidate");
     let digest = |variant: &str, panel: usize, score: f64| {
-        format!(
-            "{:x}",
-            Sha256::digest(format!("{variant}|panel={panel}|score={score:.3}").as_bytes())
-        )
+        canon_model::sha256_hex(format!("{variant}|panel={panel}|score={score:.3}").as_bytes())
     };
     let evaluation = PromotionEvaluation::new(
         &candidate,

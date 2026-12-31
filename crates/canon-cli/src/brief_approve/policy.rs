@@ -44,7 +44,7 @@ pub(crate) fn policy_plan(repo: &Path, delegated: bool) -> PolicyPlan {
                     "canon briefs approve",
                 )),
                 ..PolicyPlan::default()
-            }
+            };
         }
         ApprovalState::NoPolicy | ApprovalState::Changed { .. } => None,
         ApprovalState::Approved(_) => Some(false),
@@ -91,10 +91,16 @@ pub(crate) fn held_note(keys: &[String], relayed: bool) -> String {
         .map(|k| format!("`{k}`"))
         .collect::<Vec<_>>()
         .join(", ");
-    format!("; the policy needs its own approval: its `code_scopes`, `delegation` or `advisory` differs from the last approved policy ({named}), so it stays unapproved until a human reads it and `{}` records the approval", policy_command(relayed))
+    format!(
+        "; the policy needs its own approval: its `code_scopes`, `delegation` or `advisory` differs from the last approved policy ({named}), so it stays unapproved until a human reads it and `{}` records the approval",
+        policy_command(relayed)
+    )
 }
 
 /// What the output says of a policy that changed since its approval.
 pub(crate) fn changed_note(relayed: bool) -> String {
-    format!("; the policy needs its own approval: it changed since it was approved, so the gate stays closed until a human reads it and `{}` records the approval", policy_command(relayed))
+    format!(
+        "; the policy needs its own approval: it changed since it was approved, so the gate stays closed until a human reads it and `{}` records the approval",
+        policy_command(relayed)
+    )
 }

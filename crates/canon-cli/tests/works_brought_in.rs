@@ -6,7 +6,7 @@ mod hermetic;
 mod works_shop;
 
 use canon_model::paths;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use works_shop::*;
 
 const WORK: &str = "acme/work";
@@ -84,9 +84,11 @@ fn problems(shop: &Shop, more: &[&str], lines: &[Value]) -> Vec<(u64, String)> {
     assert_eq!(answer["data"]["added"], 0);
     assert_eq!(shop.records(), before);
     let problems = answer["data"]["problems"].as_array().unwrap();
-    assert!(problems
-        .iter()
-        .all(|one| !one["reason"].as_str().unwrap().is_empty()));
+    assert!(
+        problems
+            .iter()
+            .all(|one| !one["reason"].as_str().unwrap().is_empty())
+    );
     problems
         .iter()
         .map(|one| {
@@ -325,11 +327,13 @@ fn works_movein_04_a_former_id_names_the_work_and_what_it_waits_for_can_be_settl
         );
     }
     let work = shop.ok("bo", &["works", "get", "w1"]);
-    assert!(work["waits"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|wait| wait["settled"]["by"] == "bo"));
+    assert!(
+        work["waits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|wait| wait["settled"]["by"] == "bo")
+    );
     assert_eq!(
         shop.ok("bo", &["works", "list", "--receiver", "bo"])["works"][0]["overdue"],
         Value::Null
@@ -374,10 +378,12 @@ fn works_movein_05_a_work_that_nobody_described_is_neither_handed_over_nor_close
     for refused in [&hand[..], &close] {
         let answer = run("bo", refused);
         assert_eq!(code(&answer), "WORK_DESCRIPTION_REQUIRED", "{answer:#}");
-        assert!(answer["error"]["hint"]["text"]
-            .as_str()
-            .unwrap()
-            .contains("canon works describe w1"));
+        assert!(
+            answer["error"]["hint"]["text"]
+                .as_str()
+                .unwrap()
+                .contains("canon works describe w1")
+        );
     }
     let describe = ["works", "describe", "w1", "design#login"];
     assert_eq!(
@@ -455,8 +461,8 @@ fn works_movein_06_a_finished_work_is_found_by_its_words_and_asks_for_nothing() 
 }
 
 #[test]
-fn works_movein_07_a_repository_without_code_compares_the_works_of_repositories_the_server_does_not_have(
-) {
+fn works_movein_07_a_repository_without_code_compares_the_works_of_repositories_the_server_does_not_have()
+ {
     let mut server = Server::of([WORK, "acme/shop"].map(str::to_string));
     server.without_code = Some(WORK);
     let run = |who: &str, args: &[&str]| server.run(WORK, who, args);

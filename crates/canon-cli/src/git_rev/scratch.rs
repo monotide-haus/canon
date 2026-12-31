@@ -6,8 +6,8 @@ use canon_model::path_glob::{Anchor, Glob};
 use canon_store::git::ScratchIndex;
 
 use crate::cli_error::CliError;
-use crate::git_rev::files::{spec_root_prefixes, TempIndex};
-use crate::git_rev::seed::{on_index, seed_index, Entry, Seed, GITLINK};
+use crate::git_rev::files::{TempIndex, spec_root_prefixes};
+use crate::git_rev::seed::{Entry, GITLINK, Seed, on_index, seed_index};
 use crate::git_rev::{code_exclude, git, is_code, no_commit, text, why, work_tree_prefix};
 
 /// Where the code trees of one repository are computed: what is not code in it, and a temporary index and object directory.

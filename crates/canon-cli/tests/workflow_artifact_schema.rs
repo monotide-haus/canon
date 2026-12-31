@@ -15,8 +15,7 @@ use canon_model::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::Utc;
-use serde_json::{json, Value};
-use sha2::{Digest as _, Sha256};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// Asks for `rubric.version` 1.4.0 or later.
@@ -554,7 +553,7 @@ fn workflow_artifact_schema_09_the_gate_reports_a_recorded_mismatch() {
     event.workflow = Some(WF.to_string());
     event.step = Some("receipt".to_string());
     event.evidence = Some("old.json".to_string());
-    event.evidence_digest = Some(format!("sha256:{:x}", Sha256::digest(OLD.as_bytes())));
+    event.evidence_digest = Some(canon_model::sha256_digest(OLD.as_bytes()));
     let mut value = serde_json::to_value(&event).unwrap();
     canon_store::seal_record(RecordKind::WorkflowEvent, &mut value).unwrap();
     let sealed: WorkflowEvent = serde_json::from_value(value).unwrap();

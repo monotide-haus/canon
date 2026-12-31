@@ -23,9 +23,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::{ChangeId, ScenarioId};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::github::{is_sha, App, Head, Posted, Trouble};
+use crate::github::{App, Head, Posted, Trouble, is_sha};
 use crate::run::{Code, Found, Operations, Records, Repository, StoreError, Written};
 use crate::store::CANON_YAML;
 
@@ -261,10 +261,10 @@ impl Checks {
                 worker.look_around();
                 look = Instant::now() + LOOK;
             }
-            if let Some((task, mut waiting)) = self.next(look) {
-                if let Err(trouble) = worker.work(&task, &mut waiting.again) {
-                    self.failed(task, waiting, &trouble);
-                }
+            if let Some((task, mut waiting)) = self.next(look)
+                && let Err(trouble) = worker.work(&task, &mut waiting.again)
+            {
+                self.failed(task, waiting, &trouble);
             }
         }
     }

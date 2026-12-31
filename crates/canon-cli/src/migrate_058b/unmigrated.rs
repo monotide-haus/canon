@@ -209,11 +209,11 @@ fn has_unretired_ssh_signature(obj: &Map<String, Value>) -> bool {
 pub(crate) fn collect_legacy_strategy_ssh_files(repo: &Path) -> Result<Vec<PathBuf>, CliError> {
     let mut dirs = Vec::new();
     let canon_yaml = repo.join("canon.yaml");
-    if let Ok(text) = canon_store::eio::read_to_string(&canon_yaml) {
-        if let Ok(cfg) = canon_learn::LearnConfig::from_manifest(&text) {
-            dirs.push(repo.join(&cfg.strategies_root));
-            dirs.push(repo.join(&cfg.root).join("strategies"));
-        }
+    if let Ok(text) = canon_store::eio::read_to_string(&canon_yaml)
+        && let Ok(cfg) = canon_learn::LearnConfig::from_manifest(&text)
+    {
+        dirs.push(repo.join(&cfg.strategies_root));
+        dirs.push(repo.join(&cfg.root).join("strategies"));
     }
     if dirs.is_empty() {
         dirs.push(repo.join(paths::STRATEGIES_DIR));

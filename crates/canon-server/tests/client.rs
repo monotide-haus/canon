@@ -19,11 +19,11 @@ use std::sync::{Arc, Mutex};
 
 use canon_model::paths;
 use canon_server::code::{Code, Source, Sources};
-use canon_server::import::{import, Request};
+use canon_server::import::{Request, import};
 use canon_server::run::{Records as _, Repository, Writer};
 use canon_server::store::Store;
-use fixture::{canon, canon_binary, files, git, Fixture, CHANGE, FINDINGS, REPOSITORY};
-use serde_json::{json, Value};
+use fixture::{CHANGE, FINDINGS, Fixture, REPOSITORY, canon, canon_binary, files, git};
+use serde_json::{Value, json};
 
 /// `canon-server serve` over the fixture's repository, stopped when it is dropped.
 struct Server {
@@ -482,8 +482,13 @@ fn a_delegated_approval_is_judged_on_the_server_as_in_local_mode() {
                 part("field")
             )
         };
-        println!("## {step}: canon {} (as {role} {actor}, session {session})\n   server: {}\n   local:  {}\n   says:   {}",
-            args.join(" "), told(&theirs), told(&ours), theirs.1["error"]["message"].as_str().unwrap_or("done"));
+        println!(
+            "## {step}: canon {} (as {role} {actor}, session {session})\n   server: {}\n   local:  {}\n   says:   {}",
+            args.join(" "),
+            told(&theirs),
+            told(&ours),
+            theirs.1["error"]["message"].as_str().unwrap_or("done")
+        );
         if told(&theirs) != told(&ours) {
             wrong.push(format!("{step}: the server and local mode differ"));
         }
@@ -569,10 +574,12 @@ fn a_delegated_approval_is_judged_on_the_server_as_in_local_mode() {
     );
     let show = show(DELEGATED);
     let shown = both("the brief", APPROVER, &show, "exit 0");
-    assert!(!shown["data"]["body"]
-        .as_str()
-        .unwrap()
-        .contains("Approved:"));
+    assert!(
+        !shown["data"]["body"]
+            .as_str()
+            .unwrap()
+            .contains("Approved:")
+    );
     let digest = shown["data"]["digest"].as_str().unwrap();
     let digest = format!("{DELEGATED}={digest}");
     both(
@@ -658,9 +665,11 @@ fn a_delegated_approval_is_judged_on_the_server_as_in_local_mode() {
         "{}",
         said(&nobody)
     );
-    assert!(logged()
-        .iter()
-        .all(|line| line.contains("\"caller\":\"host-a\"")));
+    assert!(
+        logged()
+            .iter()
+            .all(|line| line.contains("\"caller\":\"host-a\""))
+    );
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
 }
 
@@ -1101,10 +1110,12 @@ fn a_kept_opening_that_meets_an_open_work_waits_for_its_answer() {
     let kept = &list["data"]["kept"];
     assert_eq!(kept[0]["id"], id.as_str(), "{list:#}");
     assert_eq!(kept[0]["refused"]["code"], "WORK_ANSWER_REQUIRED");
-    assert!(kept[0]["again"]
-        .as_str()
-        .unwrap()
-        .contains(&format!("--work={id}")));
+    assert!(
+        kept[0]["again"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("--work={id}"))
+    );
     // the draft waits for the opening, and is no refused one
     assert_eq!(kept[1]["operation"], "works.save", "{list:#}");
     assert_eq!(kept[1].get("refused"), None, "{list:#}");

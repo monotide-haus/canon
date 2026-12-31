@@ -95,7 +95,7 @@ use canon_report::roots::Roots;
 use canon_store::fold_latest_by_key;
 use canon_store::git_tier::GitTier;
 use canon_store::partition::{content_digest, resolve_partition};
-use canon_store::tier::{raw_record_at, raw_record_schema, Tier, TierQuery};
+use canon_store::tier::{Tier, TierQuery, raw_record_at, raw_record_schema};
 use chrono::{DateTime, TimeDelta, TimeZone, Utc};
 use serde_json::json;
 
@@ -1065,7 +1065,10 @@ impl AtRungCorpus {
         }
 
         let (stored, violations) = tier.scan_namespaced_kind("porting.coverage").unwrap();
-        assert!(violations.is_empty(), "every `at` spelling under test is a LEGAL stored overlay, not a violation: {violations:?}");
+        assert!(
+            violations.is_empty(),
+            "every `at` spelling under test is a LEGAL stored overlay, not a violation: {violations:?}"
+        );
         assert_eq!(
             stored.len(),
             2,
@@ -1260,7 +1263,10 @@ fn scope_status_ranks_a_one_nanosecond_version_bump_as_the_later_version() {
     );
 
     let expected = corpus.rust_winner_covered();
-    assert!(expected, "`fold_latest_by_key` compares nanoseconds, so the CLOSED version wins on `at` before `schema` is consulted");
+    assert!(
+        expected,
+        "`fold_latest_by_key` compares nanoseconds, so the CLOSED version wins on `at` before `schema` is consulted"
+    );
     assert_eq!(
         corpus.sql_winner_covered(),
         json!(expected),

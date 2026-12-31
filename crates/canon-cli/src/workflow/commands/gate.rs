@@ -8,9 +8,9 @@ use canon_gate::lint::At;
 use canon_model::{ChangeId, SubjectStatus, WorkflowEvent, WorkflowEventKind};
 use chrono::{DateTime, Utc};
 
-use super::completion::{change_completion_violations, leveled, WaivedRequirement};
+use super::completion::{WaivedRequirement, change_completion_violations, leveled};
 use super::define::Definitions;
-use super::demands::{change_exists_in_repo, diff_demands, DiffDemands};
+use super::demands::{DiffDemands, change_exists_in_repo, diff_demands};
 use super::record::{Context, TAGGED_KINDS};
 use super::violations::{definition_and_lock_violations, event_violations};
 use super::waivers::counted;
@@ -88,7 +88,7 @@ pub(crate) fn gate_violations_with_scope(
                 )],
                 Vec::new(),
                 Vec::new(),
-            )
+            );
         }
     };
     let tags = TAGGED_KINDS

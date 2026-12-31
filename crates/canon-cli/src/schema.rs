@@ -14,7 +14,7 @@
 
 use clap::Command;
 use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::cli_error::CliErrorExt as _;
 use crate::role::Role;
@@ -545,13 +545,15 @@ mod tests {
         let problems = check_metadata(&tree(), &meta);
         assert!(problems.iter().any(|p| p.contains("`evidence add`")));
         assert!(problems.iter().any(|p| p.contains("`ghost`")));
-        assert!(check_metadata(
-            &tree(),
-            &[
-                row("format", Read, EVERYONE),
-                row("evidence add", Write, &[I])
-            ]
-        )
-        .is_empty());
+        assert!(
+            check_metadata(
+                &tree(),
+                &[
+                    row("format", Read, EVERYONE),
+                    row("evidence add", Write, &[I])
+                ]
+            )
+            .is_empty()
+        );
     }
 }

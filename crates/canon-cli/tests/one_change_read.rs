@@ -16,7 +16,7 @@ use canon_model::{
     Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, RoleId, Scenario,
     ScenarioId, Sha, SpecDigest, TaskId,
 };
-use canon_store::git_tier::{reads_under, FileStamp, GitTier};
+use canon_store::git_tier::{FileStamp, GitTier, reads_under};
 use canon_store::tier::{RawWrite, Tier as _};
 use clap::Parser as _;
 use serde_json::Value;
@@ -342,9 +342,11 @@ fn reviewing_a_change_opens_no_other_subjects_record() {
         reads_under(&r.join(".canon/ledger/kind=finding/change=cart-tax")).files,
         0
     );
-    assert!(records::files_below(&r.join(".canon/ledger/kind=review"))
-        .iter()
-        .any(|file| std::fs::read_to_string(file).unwrap().contains(SAVE)));
+    assert!(
+        records::files_below(&r.join(".canon/ledger/kind=review"))
+            .iter()
+            .any(|file| std::fs::read_to_string(file).unwrap().contains(SAVE))
+    );
 }
 
 /// Two records of `scenario` from January and February 2020, the first superseded by the second and so archived.
@@ -1139,7 +1141,7 @@ fn a_write_about_one_change_opens_no_record_outside_its_subjects() {
 /// The next steps worked out from the records of a change's subjects are those worked out from every record.
 #[test]
 fn next_steps_from_the_subjects_records_are_those_from_every_record() {
-    use canon_cli::next::{scoped, Scope};
+    use canon_cli::next::{Scope, scoped};
     use canon_cli::status::resolve_for_next;
 
     let dir = with_another_subject();
@@ -1531,7 +1533,7 @@ fn a_write_refused_before_it_reads_a_record_leaves_no_index() {
 /// one `status` offers.
 #[test]
 fn the_number_offered_for_a_new_scenario_counts_other_subjects_scenarios() {
-    use canon_cli::next::{scoped, Scope};
+    use canon_cli::next::{Scope, scoped};
     use canon_cli::status::resolve_for_next;
 
     let dir = with_another_subject();

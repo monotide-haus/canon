@@ -229,7 +229,10 @@ fn delegated(
                     unmet.reason,
                     None,
                     format!("`{}`: {}", change.as_str(), unmet.message),
-                    format!("a person retires it (--approver <name>), or the owner edits the entry's scope{} and approves the policy again (`canon policy approve`)", crate::served::within(canon_model::paths::POLICY_FILE)),
+                    format!(
+                        "a person retires it (--approver <name>), or the owner edits the entry's scope{} and approves the policy again (`canon policy approve`)",
+                        crate::served::within(canon_model::paths::POLICY_FILE)
+                    ),
                 ));
             }
         }

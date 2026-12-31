@@ -28,9 +28,9 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use canon_model::envelope::RecordKind;
 use canon_model::evidence::{EvidenceViolation, RawRecord};
-pub use canon_model::evidence_file::{identity, EXTENSION};
+pub use canon_model::evidence_file::{EXTENSION, identity};
 use canon_model::evidence_file::{is_as_named, is_summary, place};
-use canon_model::{paths, EvidenceRecord, FailureClass};
+use canon_model::{EvidenceRecord, FailureClass, paths};
 use chrono::{DateTime, Utc};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -1288,9 +1288,9 @@ pub fn file_of(records: &[Value]) -> Result<(PathBuf, Vec<u8>), EvidenceViolatio
 
 #[cfg(test)]
 mod tests {
+    use canon_model::EvidenceVerdict;
     use canon_model::envelope::{Actor, Envelope};
     use canon_model::ids::{ProjectId, RoleId, ScenarioId};
-    use canon_model::EvidenceVerdict;
     use chrono::{Duration, TimeZone};
 
     use super::*;

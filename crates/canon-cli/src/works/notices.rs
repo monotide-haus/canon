@@ -8,9 +8,9 @@ use std::path::Path;
 
 use canon_model::envelope::RecordKind;
 use canon_model::layout::{escape, split_stem};
-use canon_model::{paths, ItemContent, ItemEvent};
+use canon_model::{ItemContent, ItemEvent, paths};
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Connection, Params};
+use rusqlite::{Connection, Params, params};
 
 use super::db::DbError;
 use super::find::Found;
@@ -57,7 +57,7 @@ fn moved(lines: &Lines, target: &str, work: &str, opened_at: Option<DateTime<Utc
                 item: target.to_string(),
                 dropped_for: Some(by),
                 line: lines.dropped(target).cloned(),
-            }]
+            }];
         }
         Fate::Here => vec![target.to_string()],
         Fate::Same(to) | Fate::Became(to) => vec![to],
@@ -180,7 +180,9 @@ fn said(here: &str, about: &About, moved: &Moved) -> String {
             } else {
                 format!(" for {}", by.join(", "))
             };
-            format!("{SAID}{item}`{of}, which your work {work} is about{was}, is dropped{instead}{decision}")
+            format!(
+                "{SAID}{item}`{of}, which your work {work} is about{was}, is dropped{instead}{decision}"
+            )
         }
         None => format!(
             "{SAID}{item}`{of}, which your work {work} is about{was}, means something else now{decision}. When you have looked at it: `canon items mark {item} looked --for {work}`{there}"

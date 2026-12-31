@@ -618,8 +618,8 @@ fn gate_approval_tree_04_a_chore_over_unchanged_code_asks_for_no_evidence_only_i
 /// gate.approval-tree.05: without the change review the move is refused with
 /// exit 2 and the review command leads; a brief edited after the approval needs a new review.
 #[test]
-fn gate_approval_tree_05_without_the_change_review_the_move_is_refused_with_exit_2_and_the_review_command(
-) {
+fn gate_approval_tree_05_without_the_change_review_the_move_is_refused_with_exit_2_and_the_review_command()
+ {
     let dir = repo();
     let r = dir.path();
     other_change_edits_code(r);
@@ -682,8 +682,8 @@ fn gate_approval_tree_05_without_the_change_review_the_move_is_refused_with_exit
 /// that code: the approval records the new tree and asks for no evidence, but the
 /// review saw the code before and no longer counts.
 #[test]
-fn gate_approval_tree_14_a_chore_approved_again_over_code_that_came_after_its_review_asks_for_its_review_again(
-) {
+fn gate_approval_tree_14_a_chore_approved_again_over_code_that_came_after_its_review_asks_for_its_review_again()
+ {
     let dir = repo();
     let r = dir.path();
     approve(r);
@@ -777,8 +777,8 @@ fn gate_approval_tree_14_a_chore_approved_again_over_code_that_came_after_its_re
 /// gate.approval-tree.06: code changed after the approval: the scenarios and
 /// one batch command; the command closes the gap.
 #[test]
-fn gate_approval_tree_06_a_code_change_after_the_approval_asks_for_the_scenarios_with_one_batch_command(
-) {
+fn gate_approval_tree_06_a_code_change_after_the_approval_asks_for_the_scenarios_with_one_batch_command()
+ {
     let dir = repo();
     let r = dir.path();
     approve(r);

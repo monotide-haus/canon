@@ -39,9 +39,9 @@ mod tree;
 pub use applying::{apply, backup_dir, revert, rewrite_gitignore};
 pub use planning::plan;
 pub(crate) use planning::roots;
-pub use preview::{scratch, Scratch};
+pub use preview::{Scratch, scratch};
 pub use reverting::{
-    find_backup, revert_apply, revert_plan, run_revert, RevertPlan, RevertRefusal,
+    RevertPlan, RevertRefusal, find_backup, revert_apply, revert_plan, run_revert,
 };
 pub use tree::{scope, seal, snapshot};
 

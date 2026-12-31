@@ -5,11 +5,11 @@ use canon_ingest::brief::{Brief, Frontmatter, Line};
 
 use crate::brief_check::flow::FlowIndex;
 use crate::brief_check::{
-    default_level, finding_of, is_draft_rule, is_none_answer, Finding, Hit, Levels, Waiver,
-    UNATTRIBUTED_RULE,
+    Finding, Hit, Levels, UNATTRIBUTED_RULE, Waiver, default_level, finding_of, is_draft_rule,
+    is_none_answer,
 };
 use crate::brief_refs::RefFinding;
-use crate::brief_template::{guidance, heading_of, ChangeKind, Role, CHORE_CATEGORIES};
+use crate::brief_template::{CHORE_CATEGORIES, ChangeKind, Role, guidance, heading_of};
 use crate::brief_words;
 use crate::brief_words::Words;
 use crate::language::Language;

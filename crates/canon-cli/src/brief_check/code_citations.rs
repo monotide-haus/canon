@@ -14,8 +14,8 @@ use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS};
 use canon_model::paths;
 
 use crate::brief_check::prose::{is_list_item, listed};
-use crate::brief_check::structure::{excerpt, Out};
-use crate::brief_check::{rule_names, Hit, CODE_CITATION_RULE};
+use crate::brief_check::structure::{Out, excerpt};
+use crate::brief_check::{CODE_CITATION_RULE, Hit, rule_names};
 
 /// Programming-language extensions: a path with a directory and one of these is source code, which no `User names:`
 /// line lists. Data files, such as an exported report, are not.
@@ -106,9 +106,15 @@ pub(crate) fn code_citations(out: &mut Out, text: &str, brief: &Brief, layout: &
                 continue;
             }
             let hint = if in_reference {
-                format!("matched {}; omit code files, functions, line numbers and table or code identifiers even in `Source:` and `## Materials`; cite design documents by chapter or section anchor (`path.md#section`), research reports, tickets or directives without line numbers", listed(&cited))
+                format!(
+                    "matched {}; omit code files, functions, line numbers and table or code identifiers even in `Source:` and `## Materials`; cite design documents by chapter or section anchor (`path.md#section`), research reports, tickets or directives without line numbers",
+                    listed(&cited)
+                )
             } else {
-                format!("matched {}; a brief describes behavior: say what the user sees, and put design chapters or research reports (without code names or line numbers) on the `Source:` line or in `## Materials`. A name the user types or reads passes when the one `User names:` line of a contract section lists it, never a path with a line number or with a directory and a source extension", listed(&cited))
+                format!(
+                    "matched {}; a brief describes behavior: say what the user sees, and put design chapters or research reports (without code names or line numbers) on the `Source:` line or in `## Materials`. A name the user types or reads passes when the one `User names:` line of a contract section lists it, never a path with a line number or with a directory and a source extension",
+                    listed(&cited)
+                )
             };
             out.push_hit(
                 Hit {
@@ -526,19 +532,19 @@ fn scan_line_number_refs(line: &str, found: &mut Vec<Name>) {
             });
             continue;
         }
-        if next.eq_ignore_ascii_case("line") || next.eq_ignore_ascii_case("lines") {
-            if let Some(&after_raw) = words.get(idx + 2) {
-                let after = trim_ref_punct(after_raw);
-                if is_digit_range(after) {
-                    found.push(Name {
-                        shown: format!("{file_token} {next} {after}"),
-                        tail: 0,
-                        numbered: true,
-                        source: false,
-                        doc_path: false,
-                        repo_ref: false,
-                    });
-                }
+        if (next.eq_ignore_ascii_case("line") || next.eq_ignore_ascii_case("lines"))
+            && let Some(&after_raw) = words.get(idx + 2)
+        {
+            let after = trim_ref_punct(after_raw);
+            if is_digit_range(after) {
+                found.push(Name {
+                    shown: format!("{file_token} {next} {after}"),
+                    tail: 0,
+                    numbered: true,
+                    source: false,
+                    doc_path: false,
+                    repo_ref: false,
+                });
             }
         }
     }
@@ -627,21 +633,20 @@ fn is_standalone_line_range(s: &str) -> bool {
         return rest.bytes().next().is_some_and(|b| b.is_ascii_digit())
             && uppercase_l_ref(s).is_some();
     }
-    if let Some(rest) = s.strip_prefix('L') {
-        if let Some((a, b)) = rest
+    if let Some(rest) = s.strip_prefix('L')
+        && let Some((a, b)) = rest
             .split_once('-')
             .or_else(|| rest.split_once('~'))
             .or_else(|| rest.split_once('\u{2013}'))
-        {
-            let b = b
-                .strip_prefix('L')
-                .or_else(|| b.strip_prefix('l'))
-                .unwrap_or(b);
-            return !a.is_empty()
-                && !b.is_empty()
-                && a.bytes().all(|c| c.is_ascii_digit())
-                && b.bytes().all(|c| c.is_ascii_digit());
-        }
+    {
+        let b = b
+            .strip_prefix('L')
+            .or_else(|| b.strip_prefix('l'))
+            .unwrap_or(b);
+        return !a.is_empty()
+            && !b.is_empty()
+            && a.bytes().all(|c| c.is_ascii_digit())
+            && b.bytes().all(|c| c.is_ascii_digit());
     }
     false
 }

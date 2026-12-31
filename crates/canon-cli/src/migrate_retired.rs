@@ -217,7 +217,10 @@ impl Plan {
     /// The step's line of the committed run.
     pub fn done_line(&self) -> String {
         let rows: usize = self.row_counts().iter().map(|(_, n)| n).sum();
-        format!("canon migrate: deleted {} file(s) and {rows} row(s) of the retired `session` and `event` kinds", self.files.len())
+        format!(
+            "canon migrate: deleted {} file(s) and {rows} row(s) of the retired `session` and `event` kinds",
+            self.files.len()
+        )
     }
 }
 

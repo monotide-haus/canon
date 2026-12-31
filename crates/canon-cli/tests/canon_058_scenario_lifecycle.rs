@@ -169,7 +169,9 @@ fn write_sealed_scenario_state(
 /// is deleted), and returns `unchanged: true` on identical repeat.
 #[test]
 fn scenario_retire_01_commits_state_excludes_from_gate_and_moves_out_of_dangling() {
-    let dir = init_repo("lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
+    let dir = init_repo(
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n",
+    );
     let repo = dir.path();
 
     create_scenario(repo, "demo.one.01", "happy");
@@ -327,7 +329,9 @@ fn scenario_retire_01_commits_state_excludes_from_gate_and_moves_out_of_dangling
 /// excludes retired scenarios even while `.feature` lines remain.
 #[test]
 fn scenario_retire_02_refuses_last_failure_unknown_unrelayed_reuse_and_flow_bypass() {
-    let dir = init_repo("lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
+    let dir = init_repo(
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n",
+    );
     let repo = dir.path();
 
     create_scenario(repo, "demo.one.01", "happy");
@@ -578,7 +582,9 @@ fn scenario_retire_02_refuses_last_failure_unknown_unrelayed_reuse_and_flow_bypa
 /// `canon query --kind scenario_state --status superseded`, and links old and new in `canon trace`.
 #[test]
 fn scenario_supersede_01_validates_replacements_and_exposes_query_and_trace() {
-    let dir = init_repo("lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
+    let dir = init_repo(
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n",
+    );
     let repo = dir.path();
 
     create_scenario(repo, "demo.old.01", "happy");
@@ -886,7 +892,9 @@ fn scenario_supersede_02_refuses_self_undeclared_closed_forked_and_cycles() {
 /// clean while intact or after closing the scenario and deleting its test.
 #[test]
 fn evidence_test_target_01_binds_report_and_explicit_test_file_with_specific_symbol() {
-    let dir = init_repo("lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    evidence-stale: off\n    case-missing: { level: error, options: { cases: [failure] } }\n");
+    let dir = init_repo(
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    evidence-stale: off\n    case-missing: { level: error, options: { cases: [failure] } }\n",
+    );
     let repo = dir.path();
 
     create_scenario(repo, "demo.one.01", "happy");

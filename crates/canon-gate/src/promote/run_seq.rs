@@ -5,19 +5,19 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use canon_model::{EvidenceRecord, RawRecord, RecordKind, RoleId, ScenarioId};
-use canon_store::evidence_files::{file_of, FieldText};
+use canon_store::evidence_files::{FieldText, file_of};
 use canon_store::git_tier::GitTier;
 use canon_store::partition::content_digest;
 use canon_store::tier::{RawWrite, StoreError, StoredRecord, Tier};
 
 #[cfg(doc)]
-use super::verbatim::promote_verbatim;
-#[cfg(doc)]
 use super::StagedAssignment;
+#[cfg(doc)]
+use super::verbatim::promote_verbatim;
 use super::{
+    PromoteReport, Promoted, RecoveredCommit, Refused, RunSeqAssignment, STAGING_ID_KEY, Scope,
     committed_body, numbered_partition, partition_key, refuse, staged_in_scope,
-    staging_candidate_id, subject_of, PromoteReport, Promoted, RecoveredCommit, Refused,
-    RunSeqAssignment, Scope, STAGING_ID_KEY,
+    staging_candidate_id, subject_of,
 };
 
 /// Promote the staged `EvidenceRecord`s in `scope`, assigning each the
@@ -138,7 +138,12 @@ fn candidate_of(raw: RawRecord) -> Result<Candidate, Refused> {
             // Unreachable in practice — the staging read already
             // validated this exact JSON as an EvidenceRecord — but §7
             // forbids assuming that instead of handling it.
-            refuse("<staging>", format!("candidate re-parse failed after passing the staging read's own validation: {e}"))
+            refuse(
+                "<staging>",
+                format!(
+                    "candidate re-parse failed after passing the staging read's own validation: {e}"
+                ),
+            )
         })?;
     let Some(partition) = partition_key(&record) else {
         return Err(refuse(subject_of(&record), NO_PARTITION));

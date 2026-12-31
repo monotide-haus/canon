@@ -44,8 +44,8 @@ fn repo() -> TempDir {
 }
 
 #[test]
-fn atip_contract11_01_every_envelope_declares_the_contract_and_its_version_and_a_registry_answer_names_its_kind(
-) {
+fn atip_contract11_01_every_envelope_declares_the_contract_and_its_version_and_a_registry_answer_names_its_kind()
+ {
     let dir = repo();
     for args in [
         vec!["status", "--json"],
@@ -216,8 +216,8 @@ fn atip_contract11_08_a_value_the_caller_sent_empty_or_not_is_never_repeated() {
 }
 
 #[test]
-fn atip_contract11_09_an_input_invalid_that_cannot_name_its_argument_has_no_field_and_points_at_the_schema_of_the_command(
-) {
+fn atip_contract11_09_an_input_invalid_that_cannot_name_its_argument_has_no_field_and_points_at_the_schema_of_the_command()
+ {
     let hint = |envelope: &Value| {
         envelope["error"]["hint"]["text"]
             .as_str()
@@ -270,8 +270,8 @@ fn atip_contract11_09_an_input_invalid_that_cannot_name_its_argument_has_no_fiel
 }
 
 #[test]
-fn atip_contract11_10_a_retrieve_with_no_scope_hints_a_template_and_not_prose_that_starts_with_canon(
-) {
+fn atip_contract11_10_a_retrieve_with_no_scope_hints_a_template_and_not_prose_that_starts_with_canon()
+ {
     let dir = repo();
     let document = json(&canon(
         dir.path(),
@@ -293,8 +293,8 @@ fn atip_contract11_10_a_retrieve_with_no_scope_hints_a_template_and_not_prose_th
 }
 
 #[test]
-fn atip_contract11_11_a_tool_wide_option_after_a_group_word_is_command_required_and_an_unknown_one_is_usage(
-) {
+fn atip_contract11_11_a_tool_wide_option_after_a_group_word_is_command_required_and_an_unknown_one_is_usage()
+ {
     let dir = repo();
     for args in [
         vec!["findings", "--repo", ".", "--json"],
@@ -419,8 +419,8 @@ fn atip_contract11_16_a_group_given_an_option_and_no_command_is_asked_for_the_co
 /// fails the test, and the version every shipped envelope names is the one canon declares; the shipped envelopes
 /// of each kind pass.
 #[test]
-fn atip_contract11_17_an_envelope_without_the_contract_or_with_version_1_0_or_another_contract_fails_the_envelope_schema(
-) {
+fn atip_contract11_17_an_envelope_without_the_contract_or_with_version_1_0_or_another_contract_fails_the_envelope_schema()
+ {
     let dir = repo();
     for args in [
         vec!["status", "--json"],

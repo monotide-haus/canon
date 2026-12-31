@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use crate::config::Archive;
-use crate::run::{finish, Repository};
+use crate::run::{Repository, finish};
 
 /// What DuckDB may use beside its own code: all that [`crate::archive::PART`] needs.
 const MEMORY: &str = "256MB";
@@ -191,7 +191,7 @@ impl Lake {
                 Ok(()) => return Ok(file),
                 Err(TryLockError::Error(cause)) => return Err(wrong(cause)),
                 Err(TryLockError::WouldBlock) if Instant::now() >= deadline => {
-                    return Err(LakeError::Busy)
+                    return Err(LakeError::Busy);
                 }
                 Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(20)),
             }
@@ -291,8 +291,7 @@ impl Lake {
 }
 
 /// The columns of the table, which are the members of a [`crate::archive::Row`].
-const COLUMNS: &str =
-    "{repository: 'VARCHAR', scenario: 'VARCHAR', recorded_at: 'TIMESTAMPTZ', result: 'VARCHAR', \
+const COLUMNS: &str = "{repository: 'VARCHAR', scenario: 'VARCHAR', recorded_at: 'TIMESTAMPTZ', result: 'VARCHAR', \
 actor: 'VARCHAR', commit_sha: 'VARCHAR', digest: 'VARCHAR', record: 'VARCHAR'}";
 
 impl OldEvidence for Lake {

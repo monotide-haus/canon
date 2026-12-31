@@ -12,8 +12,6 @@ mod support;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use sha2::{Digest, Sha256};
-
 fn canon(repo: &Path, args: &[&str]) -> Output {
     hermetic::canon()
         .args(args)
@@ -38,7 +36,7 @@ fn ok(repo: &Path, args: &[&str]) -> Output {
 }
 
 fn sha(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 fn blob(repo: &Path, bytes: &[u8]) -> std::path::PathBuf {
@@ -54,12 +52,14 @@ fn blob(repo: &Path, bytes: &[u8]) -> std::path::PathBuf {
 fn setup(plan: bool) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(repo)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success()
+    );
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     commit_all(repo);
     if plan {
@@ -253,9 +253,11 @@ fn an_unstored_binding_is_an_advisory_until_canon_evidence_vault_stores_it() {
     std::fs::create_dir_all(repo.join("reports")).unwrap();
     let bytes = b"<testsuite><testcase name=\"game.run.01 ends the run\"/></testsuite>";
     std::fs::write(repo.join("reports/junit.xml"), bytes).unwrap();
-    assert!(attest(repo, &["--report", "junit:reports/junit.xml"])
-        .status
-        .success());
+    assert!(
+        attest(repo, &["--report", "junit:reports/junit.xml"])
+            .status
+            .success()
+    );
     std::fs::remove_dir_all(repo.join(".canon/artifacts")).unwrap();
 
     let advisory = canon(repo, &["gate", "check"]);
@@ -362,8 +364,8 @@ fn a_summary_is_kept_on_scenario_only_evidence_and_still_scanned_for_fabrication
 /// eval's `pack.json/atlas` summary is kept; the same marker standing on
 /// its own is still refused.
 #[test]
-fn evidence_add_90_a_marker_inside_a_path_a_file_name_a_url_or_a_longer_word_is_not_a_fabrication_marker(
-) {
+fn evidence_add_90_a_marker_inside_a_path_a_file_name_a_url_or_a_longer_word_is_not_a_fabrication_marker()
+ {
     let dir = setup(false);
     let repo = dir.path();
     scenario(repo, "game.run.01", None);
@@ -761,12 +763,14 @@ fn commit_all(repo: &std::path::Path) {
         &["add", "-A"],
         &["commit", "-q", "-m", "x"],
     ] {
-        assert!(std::process::Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
 }
 

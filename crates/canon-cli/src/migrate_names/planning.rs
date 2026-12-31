@@ -1,8 +1,8 @@
 //! Computing the renaming: the files to move, the rows to re-key and what refuses it.
 
-use canon_model::layout;
 use canon_model::EvidenceRecord;
 use canon_model::RecordKind;
+use canon_model::layout;
 use canon_store::git::GitCall;
 use canon_store::sqlite_tier::SqliteTier;
 use canon_store::tier::RowRekey;
@@ -14,11 +14,11 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::path::PathBuf;
 
-use super::v029;
 use super::FileMove;
 use super::OldEvidence;
 use super::Plan;
 use super::RowPlan;
+use super::v029;
 use sha2::Digest as _;
 
 // ---------------------------------------------------------------- planning
@@ -115,7 +115,10 @@ fn rename_one(
             kind.as_str()
         };
         if body.get("kind").and_then(Value::as_str) != Some(old_kind) {
-            return Err(format!("`{shown}` sits under `kind={kind_dir}/` but its body's `kind` is {:?}; fix or remove it, then run `canon migrate` again", body.get("kind")));
+            return Err(format!(
+                "`{shown}` sits under `kind={kind_dir}/` but its body's `kind` is {:?}; fix or remove it, then run `canon migrate` again",
+                body.get("kind")
+            ));
         }
         let mut new_body = body.clone();
         let mut evidence = None;
@@ -206,14 +209,22 @@ fn plan_files(repo: &Path, ledger: &Path, plan: &mut Plan) -> Result<(), String>
                 let new_bytes = renamed.bytes.clone().unwrap_or_else(|| old_bytes.clone());
                 match destinations.get(&renamed.to) {
                     Some(held) if *held != new_bytes => {
-                        return Err(format!("`{}` and another file would both be named `{}` with different content (an 8-hex digest collision); nothing was moved", rel(repo, &file), rel(repo, &renamed.to)));
+                        return Err(format!(
+                            "`{}` and another file would both be named `{}` with different content (an 8-hex digest collision); nothing was moved",
+                            rel(repo, &file),
+                            rel(repo, &renamed.to)
+                        ));
                     }
                     _ => {}
                 }
                 if renamed.to.exists()
                     && std::fs::read(&renamed.to).ok().as_deref() != Some(new_bytes.as_slice())
                 {
-                    return Err(format!("`{}` would move to `{}`, which already exists with other content; nothing was moved", rel(repo, &file), rel(repo, &renamed.to)));
+                    return Err(format!(
+                        "`{}` would move to `{}`, which already exists with other content; nothing was moved",
+                        rel(repo, &file),
+                        rel(repo, &renamed.to)
+                    ));
                 }
                 destinations.insert(renamed.to.clone(), new_bytes);
                 if let Ok(body) = serde_json::from_slice::<Value>(&old_bytes) {
@@ -325,13 +336,13 @@ fn plan_rows(rows: Vec<StoredRow>) -> Result<Option<RowPlan>, String> {
             continue;
         };
         if rekey.from != rekey.to {
-            if let Some(held) = taken.get(&rekey.to) {
-                if *held != rekey.body {
-                    return Err(format!(
-                        "row {}:{}:{} would take the key of another row with different content",
-                        row.kind, row.id, row.digest
-                    ));
-                }
+            if let Some(held) = taken.get(&rekey.to)
+                && *held != rekey.body
+            {
+                return Err(format!(
+                    "row {}:{}:{} would take the key of another row with different content",
+                    row.kind, row.id, row.digest
+                ));
             }
             taken.remove(&rekey.from);
             taken.insert(rekey.to.clone(), rekey.body.clone());

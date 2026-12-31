@@ -23,13 +23,13 @@ use arrow::array::{Array, ArrayRef, StringArray};
 use arrow::datatypes::{DataType, Field, Schema};
 use arrow::record_batch::RecordBatch;
 use canon_model::ids::RegimeKey;
-use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::arrow::ArrowWriter;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 use crate::error::LearnError;
 use crate::ids::StrategyId;
-use crate::store::path::namespace_dir;
 use crate::store::StrategyStore;
+use crate::store::path::namespace_dir;
 use crate::strategy::{DemotionEvidence, StrategyItem};
 
 fn arrow_schema() -> Arc<Schema> {
@@ -47,10 +47,9 @@ fn encode_strategy(item: &StrategyItem) -> Result<Vec<u8>, LearnError> {
     let body = serde_json::to_string(item).map_err(|e| LearnError::Parquet(e.to_string()))?;
     let columns: Vec<ArrayRef> = vec![
         Arc::new(StringArray::from(vec![item.id.to_string()])),
-        Arc::new(StringArray::from(vec![item
-            .regime_key
-            .as_str()
-            .to_string()])),
+        Arc::new(StringArray::from(vec![
+            item.regime_key.as_str().to_string(),
+        ])),
         Arc::new(StringArray::from(vec![item.regime_key.role().to_string()])),
         Arc::new(StringArray::from(vec![item.recorded_at.to_rfc3339()])),
         Arc::new(StringArray::from(vec![body])),
@@ -309,10 +308,12 @@ mod tests {
 
         let deleted = store.delete_for_regime_key(&regime("dev")).unwrap();
         assert_eq!(deleted, 1);
-        assert!(store
-            .query_by_regime_key(&regime("dev"))
-            .unwrap()
-            .is_empty());
+        assert!(
+            store
+                .query_by_regime_key(&regime("dev"))
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(
             store.query_by_regime_key(&regime("content")).unwrap().len(),
             1,

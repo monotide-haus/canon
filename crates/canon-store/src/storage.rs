@@ -213,7 +213,7 @@ impl StorageConfig {
                         return Err(invalid(
                             &format!("storage.{other}"),
                             "only `mode` and `attachments` are known",
-                        ))
+                        ));
                     }
                     None => return Err(invalid("storage", "keys are strings")),
                 }

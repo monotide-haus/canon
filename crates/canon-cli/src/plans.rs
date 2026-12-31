@@ -117,12 +117,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
 use canon_ingest::plan_adapter::{MalformedEntry, PlanParseOutcome, PlanSourceConfig};
-use canon_ingest::plan_adapters::canon::{left_to_external_plans, LeftBrief};
+use canon_ingest::plan_adapters::canon::{LeftBrief, left_to_external_plans};
 use canon_ingest::plan_registry;
 use canon_model::envelope::{CanonRecord, RecordKind};
 use canon_model::ids::{ChangeId, SubjectId};
 use canon_model::records::{Change, Task};
-use canon_store::cursor::{file_digest, CursorStore, SourceCursor};
+use canon_store::cursor::{CursorStore, SourceCursor, file_digest};
 use canon_store::store::Store;
 use canon_store::tier::StoreError;
 use schemars::JsonSchema;
@@ -447,13 +447,12 @@ fn run_pass_for(
     let mut adoptions = Adoptions::default();
 
     // The pass that only judges the sources reports nothing.
-    if !judge_only {
-        if let Some(native) = sources
+    if !judge_only
+        && let Some(native) = sources
             .iter()
             .find(|src| src.dialect == canon_ingest::NATIVE_DIALECT)
-        {
-            outcome.left_to_external_plans = left_to_external_plans(&native.root);
-        }
+    {
+        outcome.left_to_external_plans = left_to_external_plans(&native.root);
     }
 
     for src in &sources {
@@ -1065,7 +1064,7 @@ fn configured_plan_sources(
             return Err(PlansError::CanonYamlRead {
                 path: canon_yaml_path.display().to_string(),
                 source,
-            })
+            });
         }
     };
     // A PRESENT but non-YAML canon.yaml fails LOUD -- a syntax typo in
@@ -1325,7 +1324,10 @@ mod tests {
         let root = Path::new("/tmp/plans/superpowers");
         let before = plan_source_cursor_id("superpowers", 1, root);
         let after = plan_source_cursor_id("superpowers", 2, root);
-        assert_ne!(before, after, "a parse-version bump must not reuse the prior cursor id, or the source is reported `skipped unchanged`");
+        assert_ne!(
+            before, after,
+            "a parse-version bump must not reuse the prior cursor id, or the source is reported `skipped unchanged`"
+        );
     }
 
     /// The pre-existing collision guarantee (task 3.4), unweakened by

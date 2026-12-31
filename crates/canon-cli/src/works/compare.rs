@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::work_event::{Deliverable, NotCompared};
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Connection, OptionalExtension as _};
+use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 
 use super::db::DbError;

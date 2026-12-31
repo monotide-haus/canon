@@ -17,7 +17,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use canon_report::{check_report, write_report, ReportInputs, Roots};
+use canon_report::{ReportInputs, Roots, check_report, write_report};
 
 struct Args {
     check: bool,

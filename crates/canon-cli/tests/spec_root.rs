@@ -77,12 +77,14 @@ fn repo(roots: &[&str]) -> TempDir {
             "seed",
         ],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     let sync = canon(repo, &["inventory", "sync"]);
     assert!(sync.status.success(), "{}{}", stdout(&sync), stderr(&sync));

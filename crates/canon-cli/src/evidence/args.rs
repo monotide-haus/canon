@@ -78,7 +78,10 @@ pub(crate) fn warn_unmatched_surface_refs(repo: &Path, values: &[String]) {
             crate::json_out::warn_at(
                 "SURFACE_REF_UNMATCHED",
                 Some("/surfaceRef"),
-                format!("--surface-ref `{value}` matches no file of {}, so this evidence never goes stale for it; it is a path pattern from the repository root (`src/` or `src` the directory, `src/**`, `src/*.rs`; `*` and `?` stop at `/`, `**` does not), recorded as given", crate::served::or("the working tree", "the repository")),
+                format!(
+                    "--surface-ref `{value}` matches no file of {}, so this evidence never goes stale for it; it is a path pattern from the repository root (`src/` or `src` the directory, `src/**`, `src/*.rs`; `*` and `?` stop at `/`, `**` does not), recorded as given",
+                    crate::served::or("the working tree", "the repository")
+                ),
             );
         }
     }
@@ -148,7 +151,7 @@ pub(crate) fn resolve_evidence_check(
     commit: &crate::git_rev::Bound,
     input: &EvidenceCheckInput,
 ) -> Result<Option<EvidenceCheck>, CliError> {
-    use super::argument_checks::{validate_formal_check, ValidatedCheckInput};
+    use super::argument_checks::{ValidatedCheckInput, validate_formal_check};
 
     match validate_formal_check(false, input)? {
         ValidatedCheckInput::None => Ok(None),
@@ -426,7 +429,9 @@ fn parse_audit_result(s: &str) -> Result<AuditResult, String> {
         "confirmed" => Ok(AuditResult::Confirmed),
         "refuted" => Ok(AuditResult::Refuted),
         "indeterminate" => Ok(AuditResult::Indeterminate),
-        other => Err(format!("--audit-result `{other}` is not an audit result — expected one of: confirmed, refuted, indeterminate")),
+        other => Err(format!(
+            "--audit-result `{other}` is not an audit result — expected one of: confirmed, refuted, indeterminate"
+        )),
     }
 }
 
@@ -581,7 +586,12 @@ pub(crate) fn audit_of(args: &EvidenceArgs) -> Result<Option<EvidenceAudit>, Arg
         ));
     }
     if args.scenario_id.is_none() {
-        return Err(ArgRefusal::required("--scenario", format!("`--class {AUDIT_KIND}` needs --scenario and --project: an audit re-checks one scenario's declared success")));
+        return Err(ArgRefusal::required(
+            "--scenario",
+            format!(
+                "`--class {AUDIT_KIND}` needs --scenario and --project: an audit re-checks one scenario's declared success"
+            ),
+        ));
     }
     let (Some(evaluator_id), Some(evaluator_version), Some(evaluator_digest), Some(result)) = (
         &args.evaluator_id,

@@ -21,17 +21,17 @@ use std::time::{Duration, Instant};
 use canon_model::works_place::WorksPlace;
 use canon_server::code::{Code, Credential, Credentials, Source, Sources};
 use canon_server::host::Host as RecordsHost;
-use canon_server::import::{import, Request};
+use canon_server::import::{Request, import};
 use canon_server::moving::{self, Brought};
 use canon_server::run::{
     Acting, Answer, Caller, Code as _, Found, Invocation, Kind, Operations, Output, Placed,
-    Repositories, Repository, RECORDS_REF,
+    RECORDS_REF, Repositories, Repository,
 };
 use canon_server::store::Store;
 use canon_server::{backup, works};
-use fixture::{canon_binary, finding, git, Fixture, REPOSITORY};
+use fixture::{Fixture, REPOSITORY, canon_binary, finding, git};
 use git_host::{Host, Push};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const OTHER: &str = "acme/gadget";
 /// A repository without code, on the servers whose test brings works in ([`World::bring_in`]).
@@ -475,8 +475,8 @@ fn search(folder: &Path, text: &str, found: &mut BTreeSet<String>) {
 }
 
 #[test]
-fn a_write_about_a_work_leaves_no_answer_and_no_name_beside_the_records_and_a_repeat_is_answered_again(
-) {
+fn a_write_about_a_work_leaves_no_answer_and_no_name_beside_the_records_and_a_repeat_is_answered_again()
+ {
     let world = World::new();
     let call = || Call {
         key: Some("k1"),
@@ -542,7 +542,7 @@ fn works_hold_01_of_two_claims_at_once_one_holds() {
     assert_eq!((won.len(), lost.len()), (1, 1), "{won:?} {lost:?}");
     let error = &lost[0].1["error"];
     assert_eq!(error["code"], "WORK_HOLD_CONFLICT", "{error:#}");
-    assert!(error.to_string().contains(won[0].0 .0), "{error:#}");
+    assert!(error.to_string().contains(won[0].0.0), "{error:#}");
 }
 
 #[test]
@@ -1609,11 +1609,13 @@ fn an_opening_killed(point: Killed) {
             _ => world.until_held(),
         }
         let pid = server.child.id().to_string();
-        assert!(Command::new("kill")
-            .args(["-9", &pid])
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("kill")
+                .args(["-9", &pid])
+                .status()
+                .unwrap()
+                .success()
+        );
         call.join().unwrap()
     });
     drop(server);
@@ -1730,8 +1732,8 @@ fn directives_server_06_what_another_repository_settled_is_read_before_the_answe
 }
 
 #[test]
-fn directives_server_07_only_a_repository_with_a_settled_line_is_read_again_after_a_record_of_another_kind(
-) {
+fn directives_server_07_only_a_repository_with_a_settled_line_is_read_again_after_a_record_of_another_kind()
+ {
     let world = World::new();
     let subject = |id: &str| {
         let input = json!({"id": id, "domain": "dev", "title": "A subject"});

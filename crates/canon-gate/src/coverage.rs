@@ -245,7 +245,7 @@ mod tests {
     use super::*;
     use crate::context::GateCtx;
     use crate::policy::{PolicyField, PolicyResolution};
-    use crate::{set_aside::SetAside, Derived};
+    use crate::{Derived, set_aside::SetAside};
     use std::collections::BTreeSet;
 
     fn record(task: &str, role: &str, verdict: EvidenceVerdict) -> EvidenceRecord {

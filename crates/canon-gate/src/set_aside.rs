@@ -100,21 +100,21 @@ impl SetAside {
         }
         let mut closed = BTreeMap::new();
         for (change_id, group) in by_change {
-            if let Ok(Some(head)) = resolve_chain_head(&change_id, &group) {
-                if head.state.is_closed() {
-                    closed.insert(
-                        change_id.clone(),
-                        ClosedChange {
-                            change_id,
-                            state: head.state,
-                            reason: head.reason.clone(),
-                            refs: head.refs.clone(),
-                            approver: head.approver.clone(),
-                            at: head.envelope.at,
-                            relay: head.relay.clone(),
-                        },
-                    );
-                }
+            if let Ok(Some(head)) = resolve_chain_head(&change_id, &group)
+                && head.state.is_closed()
+            {
+                closed.insert(
+                    change_id.clone(),
+                    ClosedChange {
+                        change_id,
+                        state: head.state,
+                        reason: head.reason.clone(),
+                        refs: head.refs.clone(),
+                        approver: head.approver.clone(),
+                        at: head.envelope.at,
+                        relay: head.relay.clone(),
+                    },
+                );
             }
         }
         Self {
@@ -305,10 +305,9 @@ pub fn latest_states(states: &[ChangeState]) -> Vec<&ChangeState> {
                 let owned: Vec<ChangeState> = group.iter().copied().cloned().collect();
                 if let Some(winner) =
                     crate::spec_coverage::latest_by_key(&owned, |s| s.change_id.clone()).first()
+                    && let Some(found) = group.iter().copied().find(|g| *g == *winner)
                 {
-                    if let Some(found) = group.iter().copied().find(|g| *g == *winner) {
-                        out.push(found);
-                    }
+                    out.push(found);
                 }
             }
         }

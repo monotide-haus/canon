@@ -3,8 +3,8 @@
 use std::fs;
 use std::path::Path;
 
-use super::preview::rel;
 use super::Plan;
+use super::preview::rel;
 use crate::migrate_names;
 use crate::migrate_pins;
 use crate::migrate_progress;

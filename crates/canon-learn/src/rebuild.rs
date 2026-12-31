@@ -192,7 +192,10 @@ mod tests {
             .map(|i| i.id)
             .collect();
         for id in &injected {
-            assert!(current.contains(id), "recorded StrategyRef {id} no longer resolves after a rebuild — `retrieved`/`applied` would fall to 0");
+            assert!(
+                current.contains(id),
+                "recorded StrategyRef {id} no longer resolves after a rebuild — `retrieved`/`applied` would fall to 0"
+            );
         }
     }
 

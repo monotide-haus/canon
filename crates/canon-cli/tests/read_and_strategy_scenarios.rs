@@ -5,25 +5,24 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
-    promote_strategy_approved, rebuild_namespace, ParquetStrategyStore, ParquetTrajectoryStore,
-    PromotionApproval, PromotionEvaluation, PromotionEvaluationFields, StrategyItem, Trajectory,
-    TrajectoryId, TrajectoryStore,
+    ParquetStrategyStore, ParquetTrajectoryStore, PromotionApproval, PromotionEvaluation,
+    PromotionEvaluationFields, StrategyItem, Trajectory, TrajectoryId, TrajectoryStore,
+    promote_strategy_approved, rebuild_namespace,
 };
 use canon_model::approval::{
-    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
-    StrategyPromotionStatement, StrategyRollbackStatement, ED25519_ALGORITHM,
-    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    ApprovalKey, ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    STRATEGY_ROLLBACK_PAYLOAD_TYPE, StrategyPromotionStatement, StrategyRollbackStatement,
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::{DateTime, SecondsFormat, Utc};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
     hermetic::canon()
@@ -90,15 +89,21 @@ fn repo_with_subject() -> tempfile::TempDir {
             .unwrap();
         assert!(out.status.success());
     }
-    assert!(canon(dir.path(), &["init", "--no-harness"])
+    assert!(
+        canon(dir.path(), &["init", "--no-harness"])
+            .status
+            .success()
+    );
+    assert!(
+        canon(
+            dir.path(),
+            &[
+                "subjects", "create", "--id", "demo", "--domain", "dev", "--title", "Demo"
+            ]
+        )
         .status
-        .success());
-    assert!(canon(
-        dir.path(),
-        &["subjects", "create", "--id", "demo", "--domain", "dev", "--title", "Demo"]
-    )
-    .status
-    .success());
+        .success()
+    );
     dir
 }
 
@@ -180,10 +185,7 @@ fn candidate_and_evaluation(repo: &Path) -> (StrategyItem, PromotionEvaluation) 
         .next()
         .expect("one candidate");
     let digest = |variant: &str, panel: usize, score: f64| {
-        format!(
-            "{:x}",
-            Sha256::digest(format!("{variant}|panel={panel}|score={score:.3}").as_bytes())
-        )
+        canon_model::sha256_hex(format!("{variant}|panel={panel}|score={score:.3}").as_bytes())
     };
     let evaluation = PromotionEvaluation::new(
         &candidate,
@@ -244,17 +246,19 @@ fn subject_lifecycle_40_show_prints_one_subjects_record_status_and_owner_and_wri
 }
 
 #[test]
-fn subject_lifecycle_41_show_of_an_unknown_or_missing_subject_id_is_refused_with_exit_2_and_writes_nothing(
-) {
+fn subject_lifecycle_41_show_of_an_unknown_or_missing_subject_id_is_refused_with_exit_2_and_writes_nothing()
+ {
     let repo = repo_with_subject();
     let before = tree(repo.path());
     let unknown = canon(repo.path(), &["subjects", "get", "nope", "--json"]);
     assert_eq!(unknown.status.code(), Some(2));
     assert_eq!(error_code(&unknown), "SUBJECT_NOT_FOUND");
-    assert!(json(&unknown)["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("nope"));
+    assert!(
+        json(&unknown)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("nope")
+    );
     let missing = canon(repo.path(), &["subjects", "get", "--json"]);
     assert_eq!(missing.status.code(), Some(2));
     assert_eq!(error_code(&missing), "INPUT_INVALID");
@@ -262,8 +266,8 @@ fn subject_lifecycle_41_show_of_an_unknown_or_missing_subject_id_is_refused_with
 }
 
 #[test]
-fn learn_promotion_10_the_approval_payload_of_a_seeded_strategy_is_the_same_bytes_on_every_call_carrying_the_approver_time_and_subject(
-) {
+fn learn_promotion_10_the_approval_payload_of_a_seeded_strategy_is_the_same_bytes_on_every_call_carrying_the_approver_time_and_subject()
+ {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     let (candidate, evaluation) = candidate_and_evaluation(repo);
@@ -309,8 +313,8 @@ fn learn_promotion_10_the_approval_payload_of_a_seeded_strategy_is_the_same_byte
 }
 
 #[test]
-fn learn_promotion_11_the_approval_payload_of_an_unknown_strategy_or_a_malformed_id_is_refused_and_writes_nothing(
-) {
+fn learn_promotion_11_the_approval_payload_of_an_unknown_strategy_or_a_malformed_id_is_refused_and_writes_nothing()
+ {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     fs::write(repo.join("evaluation.json"), "{}").unwrap();
@@ -359,8 +363,8 @@ fn learn_promotion_11_the_approval_payload_of_an_unknown_strategy_or_a_malformed
 }
 
 #[test]
-fn learn_promotion_12_a_rollback_of_a_promoted_strategy_signed_by_the_pinned_approver_disables_it_and_prints_the_rollback_record(
-) {
+fn learn_promotion_12_a_rollback_of_a_promoted_strategy_signed_by_the_pinned_approver_disables_it_and_prints_the_rollback_record()
+ {
     let signing = Signing::new();
     let repo = signing.repo.path();
     let (candidate, evaluation) = candidate_and_evaluation(repo);
@@ -470,8 +474,8 @@ fn learn_promotion_12_a_rollback_of_a_promoted_strategy_signed_by_the_pinned_app
 }
 
 #[test]
-fn learn_promotion_13_a_rollback_with_an_unreadable_or_invalid_signature_or_a_malformed_timestamp_is_refused_and_writes_nothing(
-) {
+fn learn_promotion_13_a_rollback_with_an_unreadable_or_invalid_signature_or_a_malformed_timestamp_is_refused_and_writes_nothing()
+ {
     let signing = Signing::new();
     let repo = signing.repo.path();
     let (candidate, _) = candidate_and_evaluation(repo);
@@ -574,8 +578,8 @@ fn learn_promotion_13_a_verifier_that_ends_before_it_reads_the_payload_still_ref
 }
 
 #[test]
-fn retrieve_guidance_07_regime_show_refuses_a_missing_segment_or_a_hash_that_is_not_hex_with_exit_2(
-) {
+fn retrieve_guidance_07_regime_show_refuses_a_missing_segment_or_a_hash_that_is_not_hex_with_exit_2()
+ {
     let dir = tempfile::tempdir().unwrap();
     let regime_show = |extra: &[&str]| {
         let mut args = vec![
@@ -608,8 +612,8 @@ fn retrieve_guidance_07_regime_show_refuses_a_missing_segment_or_a_hash_that_is_
 }
 
 #[test]
-fn context_capability_45_brief_show_of_a_change_with_no_brief_or_in_a_repo_with_no_briefs_is_refused_with_exit_2(
-) {
+fn context_capability_45_brief_show_of_a_change_with_no_brief_or_in_a_repo_with_no_briefs_is_refused_with_exit_2()
+ {
     let repo = repo_with_subject();
     let bare = canon(repo.path(), &["briefs", "get", "--json"]);
     assert_eq!(bare.status.code(), Some(2));
@@ -630,52 +634,58 @@ fn context_capability_45_brief_show_of_a_change_with_no_brief_or_in_a_repo_with_
     assert_eq!(none.status.code(), Some(2));
     assert_eq!(error_code(&none), "BRIEF_REQUIRED");
 
-    assert!(canon(
-        repo.path(),
-        &[
-            "changes",
-            "create",
-            "--actor",
-            "test-author",
-            "--session",
-            "test-author-session",
-            "--id",
-            "a",
-            "--subject",
-            "demo",
-            "--title",
-            "A"
-        ]
-    )
-    .status
-    .success());
-    assert!(canon(
-        repo.path(),
-        &[
-            "changes",
-            "create",
-            "--actor",
-            "test-author",
-            "--session",
-            "test-author-session",
-            "--id",
-            "b",
-            "--subject",
-            "demo",
-            "--title",
-            "B"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        canon(
+            repo.path(),
+            &[
+                "changes",
+                "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
+                "--id",
+                "a",
+                "--subject",
+                "demo",
+                "--title",
+                "A"
+            ]
+        )
+        .status
+        .success()
+    );
+    assert!(
+        canon(
+            repo.path(),
+            &[
+                "changes",
+                "create",
+                "--actor",
+                "test-author",
+                "--session",
+                "test-author-session",
+                "--id",
+                "b",
+                "--subject",
+                "demo",
+                "--title",
+                "B"
+            ]
+        )
+        .status
+        .success()
+    );
     let before = tree(repo.path());
     let unknown = canon(repo.path(), &["briefs", "get", "nope", "--json"]);
     assert_eq!(unknown.status.code(), Some(2));
     assert_eq!(error_code(&unknown), "BRIEF_NOT_FOUND");
-    assert!(json(&unknown)["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains(".canon/changes/nope/brief.md"));
+    assert!(
+        json(&unknown)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains(".canon/changes/nope/brief.md")
+    );
     let ambiguous = canon(
         repo.path(),
         &[
@@ -694,8 +704,8 @@ fn context_capability_45_brief_show_of_a_change_with_no_brief_or_in_a_repo_with_
 }
 
 #[test]
-fn context_capability_46_schema_of_an_unknown_command_or_a_leaf_with_a_sub_path_is_refused_with_unknown_command_and_exit_2(
-) {
+fn context_capability_46_schema_of_an_unknown_command_or_a_leaf_with_a_sub_path_is_refused_with_unknown_command_and_exit_2()
+ {
     let repo = repo_with_subject();
     let before = tree(repo.path());
     let unknown = canon(repo.path(), &["schema", "nope", "--json"]);
@@ -716,8 +726,8 @@ fn context_capability_46_schema_of_an_unknown_command_or_a_leaf_with_a_sub_path_
 }
 
 #[test]
-fn divergence_lifecycle_13_list_refuses_an_invalid_timestamp_a_zero_limit_or_a_cursor_canon_did_not_issue_with_exit_2(
-) {
+fn divergence_lifecycle_13_list_refuses_an_invalid_timestamp_a_zero_limit_or_a_cursor_canon_did_not_issue_with_exit_2()
+ {
     let repo = repo_with_subject();
     let before = tree(repo.path());
     let ok = canon(repo.path(), &["divergences", "list", "--json"]);
@@ -759,8 +769,8 @@ fn divergence_lifecycle_13_list_refuses_an_invalid_timestamp_a_zero_limit_or_a_c
 }
 
 #[test]
-fn report_generation_14_snapshot_without_an_output_directory_is_refused_with_exit_2_and_writes_nothing(
-) {
+fn report_generation_14_snapshot_without_an_output_directory_is_refused_with_exit_2_and_writes_nothing()
+ {
     let repo = repo_with_subject();
     let before = tree(repo.path());
     let out = canon(repo.path(), &["report", "snapshot", "--json"]);
@@ -779,8 +789,8 @@ fn report_generation_14_snapshot_without_an_output_directory_is_refused_with_exi
 /// `STRATEGY_SIGNATURE_NOT_FOUND`; each exits 2, is not retryable and writes nothing (a test run as root, which ignores file modes, skips the
 /// refused read and says so).
 #[test]
-fn atip_codestored_02_a_detached_signature_that_cannot_be_read_is_denied_invalid_or_not_found_by_its_cause(
-) {
+fn atip_codestored_02_a_detached_signature_that_cannot_be_read_is_denied_invalid_or_not_found_by_its_cause()
+ {
     use std::os::unix::fs::PermissionsExt;
     let signing = Signing::new();
     let repo = signing.repo.path();
@@ -837,7 +847,9 @@ fn atip_codestored_02_a_detached_signature_that_cannot_be_read_is_denied_invalid
     if fs::read(&closed).is_err() {
         assert_eq!(rollback(&closed), "STRATEGY_SIGNATURE_DENIED");
     } else {
-        eprintln!("skipped: this process can read a file whose mode is 000 (running as root?), so a refused read cannot be shown");
+        eprintln!(
+            "skipped: this process can read a file whose mode is 000 (running as root?), so a refused read cannot be shown"
+        );
     }
     fs::set_permissions(&closed, fs::Permissions::from_mode(0o644)).unwrap();
     assert_eq!(tree(repo), before, "a refused rollback writes nothing");
@@ -932,7 +944,9 @@ fn atip_codesplit_06_a_rollback_the_signature_check_turns_away_says_which_condit
             None,
         );
     } else {
-        eprintln!("skipped: this process can read a file whose mode is 000 (running as root?), so a refused read cannot be shown");
+        eprintln!(
+            "skipped: this process can read a file whose mode is 000 (running as root?), so a refused read cannot be shown"
+        );
     }
     fs::set_permissions(&allowed, fs::Permissions::from_mode(0o644)).unwrap();
     fs::remove_file(&allowed).unwrap();
@@ -971,8 +985,8 @@ fn atip_codesplit_06_a_rollback_the_signature_check_turns_away_says_which_condit
 }
 
 #[test]
-fn learn_promotion_14_a_rollback_of_an_unknown_strategy_is_refused_before_any_signature_is_read_and_writes_nothing(
-) {
+fn learn_promotion_14_a_rollback_of_an_unknown_strategy_is_refused_before_any_signature_is_read_and_writes_nothing()
+ {
     let signing = Signing::new();
     let repo = signing.repo.path();
     let (candidate, _) = candidate_and_evaluation(repo);
@@ -998,10 +1012,12 @@ fn learn_promotion_14_a_rollback_of_an_unknown_strategy_is_refused_before_any_si
         );
         assert_eq!(out.status.code(), Some(2), "{sig}");
         assert_eq!(error_code(&out), "STRATEGY_NOT_FOUND", "{sig}");
-        assert!(json(&out)["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains(UNKNOWN_STRATEGY));
+        assert!(
+            json(&out)["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(UNKNOWN_STRATEGY)
+        );
     }
     let existing = canon(
         repo,
@@ -1050,8 +1066,8 @@ fn instant() -> DateTime<Utc> {
 }
 
 #[test]
-fn atip_optionforms_01_the_strategy_approval_payload_is_the_same_bytes_for_one_instant_in_any_spelling_and_reads_no_clock(
-) {
+fn atip_optionforms_01_the_strategy_approval_payload_is_the_same_bytes_for_one_instant_in_any_spelling_and_reads_no_clock()
+ {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     let (candidate, evaluation) = candidate_and_evaluation(repo);
@@ -1224,8 +1240,8 @@ fn promoted_and_signed(signing: &Signing, reason: &str, at: DateTime<Utc>) -> St
 }
 
 #[test]
-fn atip_optionforms_05_a_rollback_signed_over_an_instant_is_recorded_when_the_time_is_written_in_any_spelling_of_it(
-) {
+fn atip_optionforms_05_a_rollback_signed_over_an_instant_is_recorded_when_the_time_is_written_in_any_spelling_of_it()
+ {
     let reason = "paired fixture contradiction";
     for (index, at) in instant_spellings().iter().enumerate() {
         let signing = Signing::new();
@@ -1271,8 +1287,8 @@ fn atip_optionforms_05_a_rollback_signed_over_an_instant_is_recorded_when_the_ti
 }
 
 #[test]
-fn atip_optionforms_06_a_rollback_with_another_instant_or_a_refused_spelling_is_refused_and_records_nothing(
-) {
+fn atip_optionforms_06_a_rollback_with_another_instant_or_a_refused_spelling_is_refused_and_records_nothing()
+ {
     let reason = "paired fixture contradiction";
     let signing = Signing::new();
     let repo = signing.repo.path();

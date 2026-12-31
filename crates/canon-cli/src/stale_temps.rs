@@ -63,7 +63,7 @@ pub(crate) fn find(repo: &Path, now: SystemTime) -> std::io::Result<Vec<StaleTem
             return Err(std::io::Error::other(format!(
                 "{} is not a real directory",
                 dir.display()
-            )))
+            )));
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(e),

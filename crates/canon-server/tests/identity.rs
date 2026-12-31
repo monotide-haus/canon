@@ -13,19 +13,19 @@ use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use canon_server::code::{Code, Source};
 use canon_server::config::Config;
 use canon_server::identity::Identities;
-use canon_server::import::{import, Request};
+use canon_server::import::{Request, import};
 use canon_server::run::{Identify as _, Repository};
 use canon_server::store::Store;
-use fixture::{canon, canon_binary, git, junit, Fixture, REPOSITORY};
-use issuer::{b64, now, pod_claims, Key};
-use serde_json::{json, Value};
+use fixture::{Fixture, REPOSITORY, canon, canon_binary, git, junit};
+use issuer::{Key, b64, now, pod_claims};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// The server's own address in the settings: the `Origin` of an approval and the audience of CI tokens.

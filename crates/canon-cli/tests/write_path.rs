@@ -946,7 +946,10 @@ fn repo_with_a_deleted_scenario() -> tempfile::TempDir {
     let dir = init_repo();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     ok(
         repo,
         &[
@@ -1104,7 +1107,10 @@ fn inventory_sync_47_an_unrefreshable_root_fails_the_gate_the_ship_guard_and_sta
     let dir = init_repo();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     ok(
         repo,
         &[

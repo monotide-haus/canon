@@ -1,7 +1,7 @@
 //! What of an argument needs no repository, where its option has another meaning in another command and so no declared domain.
 
 use super::open::answer_kind;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// `error` about the argument `field`. A pointer names what is in the call, so an argument the call lacks is named by the hint alone.
 pub(crate) fn at(error: CliError, field: &str) -> CliError {

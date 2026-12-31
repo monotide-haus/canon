@@ -69,10 +69,8 @@ pub fn check(path: &Path) -> io::Result<()> {
 pub mod tap {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Mutex;
-
-    use sha2::{Digest, Sha256};
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     static ON: AtomicBool = AtomicBool::new(false);
     static SEEN: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
@@ -99,7 +97,7 @@ pub mod tap {
     pub fn record(path: &Path, bytes: &[u8]) {
         if ON.load(Ordering::Relaxed) {
             let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-            let digest = format!("{:x}", Sha256::digest(bytes));
+            let digest = canon_model::sha256_hex(bytes);
             SEEN.lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .insert(absolute, digest);

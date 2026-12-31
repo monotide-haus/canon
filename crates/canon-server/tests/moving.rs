@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use fixture::{canon_binary, git};
 use git_host::{Host, Push};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const WORK: &str = "acme/work";
@@ -672,8 +672,8 @@ fn works_movein_11_a_second_file_comes_in_beside_the_first_and_each_is_compared_
 }
 
 #[test]
-fn works_movein_21_a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened(
-) {
+fn works_movein_21_a_call_that_waits_while_the_repository_is_moved_in_is_recorded_once_after_it_is_opened()
+ {
     let place = Place::new();
     place.create_closed(WORK);
     let served = place.serve();
@@ -734,8 +734,8 @@ fn works_movein_22_a_call_that_waits_for_the_git_host_is_recorded_once() {
 }
 
 #[test]
-fn works_movein_12_a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed(
-) {
+fn works_movein_12_a_file_with_one_wrong_line_brings_in_nothing_and_a_backup_keeps_the_repository_closed()
+ {
     let place = Place::new();
     place.create_closed(WORK);
     let records = place.records(WORK);

@@ -14,8 +14,8 @@ use std::path::Path;
 
 use canon_model::MilestoneEvent;
 use chrono::{Duration, Utc};
-use serde_json::{json, Value};
-use works_shop::{git, said, served, shop, write, Shop, SETTINGS};
+use serde_json::{Value, json};
+use works_shop::{SETTINGS, Shop, git, said, served, shop, write};
 
 fn roadmap_settings(extra_roadmap_yaml: &str) -> String {
     format!(

@@ -116,7 +116,9 @@ pub enum WriteBackError {
     /// `writing-plans` dialect, whose `### Task N:` sections have no
     /// canonical per-row evidence-suffix convention to round-trip). Loud
     /// and documented — never a silent no-op.
-    #[error("plan dialect `{dialect}` does not support evidence-gated write-back (WriteBackUnsupported)")]
+    #[error(
+        "plan dialect `{dialect}` does not support evidence-gated write-back (WriteBackUnsupported)"
+    )]
     Unsupported { dialect: &'static str },
     /// The caller-supplied `evidence_note` carries a line separator, so
     /// appending it would not lengthen one row — it would emit a SECOND
@@ -130,7 +132,9 @@ pub enum WriteBackError {
     /// from an already-committed ledger record, so `canon tasks done` maps
     /// it to the gate-red exit `1` it uses for every other "this evidence
     /// cannot support a flip" outcome.
-    #[error("evidence note for task {task_id} carries the line separator {separator:?} at byte offset {offset} — a flipped row's evidence suffix must be a single line, since a separator there appends an unevidenced row instead (MultiLineEvidenceNote)")]
+    #[error(
+        "evidence note for task {task_id} carries the line separator {separator:?} at byte offset {offset} — a flipped row's evidence suffix must be a single line, since a separator there appends an unevidenced row instead (MultiLineEvidenceNote)"
+    )]
     MultiLineEvidenceNote {
         task_id: TaskId,
         offset: usize,

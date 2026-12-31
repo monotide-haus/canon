@@ -50,33 +50,111 @@ pub fn discover_repo_root() -> PathBuf {
 /// directory canon was never set up in).
 pub const CONFIG_EXEMPT: &[(&str, &str)] = &[
     ("init", "creates canon.yaml"),
-    ("migrate", "carries its own CONFIG_REQUIRED refusal, worded for the layout it moves"),
+    (
+        "migrate",
+        "carries its own CONFIG_REQUIRED refusal, worded for the layout it moves",
+    ),
     ("demo-init", "scaffolds a new repo, canon.yaml included"),
-    ("demo-review", "refuses with DEMO_REQUIRED when `demo-init` has not run"),
-    ("works-backup", "copies the database of the works, which a canon server keeps outside every repository"),
-    ("context", "a capability query that never fails: without a canon.yaml it describes the built-in surface"),
-    ("regime-show", "reads no repo: it only builds a key from its arguments"),
-    ("adapter-validate", "reads one response file; the context-pack join runs only when a canon.yaml is found"),
-    ("adapter-authorize", "reads .canon/policy.yaml only; an absent policy is default denial"),
-    ("context-packs create", "a context pack is made from the git tree and never reads canon.yaml"),
-    ("context-packs get", "a context pack is made from the git tree and never reads canon.yaml"),
-    ("context-packs verify", "a context pack is made from the git tree and never reads canon.yaml"),
-    ("prompts create", "a prompt bundle is stored beside the git tree and never reads canon.yaml"),
-    ("prompts get", "a prompt bundle is stored beside the git tree and never reads canon.yaml"),
-    ("retrieve", "run by agent hooks in any directory: with no repo state it finds no guidance and prints none"),
-    ("runs create", "run by agent hooks in any directory: the run manifest and the learn store default to `.canon/`"),
-    ("runs end", "closes a run `runs create` opened, found by id under `.canon/`"),
-    ("strategies approval-payload", "the strategy store defaults to `.canon/learn`; canon.yaml only tunes it"),
-    ("strategies promote", "the strategy store defaults to `.canon/learn`; canon.yaml only tunes it"),
-    ("strategies rollback", "the strategy store defaults to `.canon/learn`; canon.yaml only tunes it"),
-    ("skills-install", "projects the guides into the directory; canon.yaml only records the harness choice"),
-    ("skills-check", "inspects the directory's install; canon.yaml only supplies the harness choice"),
-    ("skills-doctor", "inspects the directory's install; canon.yaml only supplies the harness choice"),
-    ("tasks done", "run by agent hooks and pre-commit scripts: it flips a plan row on evidence it finds and refuses otherwise"),
-    ("gate promote", "run by agent hooks and pre-commit scripts: with nothing staged it reports so"),
-    ("gate install-hooks", "installs hook seams into a repo that may not be set up yet"),
-    ("completion", "writes a shell script from the command tree: no repo state"),
-    ("dashboard", "serves a built app and a snapshot; its canon.yaml section is optional and a missing repo or app is refused with its own code"),
+    (
+        "demo-review",
+        "refuses with DEMO_REQUIRED when `demo-init` has not run",
+    ),
+    (
+        "works-backup",
+        "copies the database of the works, which a canon server keeps outside every repository",
+    ),
+    (
+        "context",
+        "a capability query that never fails: without a canon.yaml it describes the built-in surface",
+    ),
+    (
+        "regime-show",
+        "reads no repo: it only builds a key from its arguments",
+    ),
+    (
+        "adapter-validate",
+        "reads one response file; the context-pack join runs only when a canon.yaml is found",
+    ),
+    (
+        "adapter-authorize",
+        "reads .canon/policy.yaml only; an absent policy is default denial",
+    ),
+    (
+        "context-packs create",
+        "a context pack is made from the git tree and never reads canon.yaml",
+    ),
+    (
+        "context-packs get",
+        "a context pack is made from the git tree and never reads canon.yaml",
+    ),
+    (
+        "context-packs verify",
+        "a context pack is made from the git tree and never reads canon.yaml",
+    ),
+    (
+        "prompts create",
+        "a prompt bundle is stored beside the git tree and never reads canon.yaml",
+    ),
+    (
+        "prompts get",
+        "a prompt bundle is stored beside the git tree and never reads canon.yaml",
+    ),
+    (
+        "retrieve",
+        "run by agent hooks in any directory: with no repo state it finds no guidance and prints none",
+    ),
+    (
+        "runs create",
+        "run by agent hooks in any directory: the run manifest and the learn store default to `.canon/`",
+    ),
+    (
+        "runs end",
+        "closes a run `runs create` opened, found by id under `.canon/`",
+    ),
+    (
+        "strategies approval-payload",
+        "the strategy store defaults to `.canon/learn`; canon.yaml only tunes it",
+    ),
+    (
+        "strategies promote",
+        "the strategy store defaults to `.canon/learn`; canon.yaml only tunes it",
+    ),
+    (
+        "strategies rollback",
+        "the strategy store defaults to `.canon/learn`; canon.yaml only tunes it",
+    ),
+    (
+        "skills-install",
+        "projects the guides into the directory; canon.yaml only records the harness choice",
+    ),
+    (
+        "skills-check",
+        "inspects the directory's install; canon.yaml only supplies the harness choice",
+    ),
+    (
+        "skills-doctor",
+        "inspects the directory's install; canon.yaml only supplies the harness choice",
+    ),
+    (
+        "tasks done",
+        "run by agent hooks and pre-commit scripts: it flips a plan row on evidence it finds and refuses otherwise",
+    ),
+    (
+        "gate promote",
+        "run by agent hooks and pre-commit scripts: with nothing staged it reports so",
+    ),
+    (
+        "gate install-hooks",
+        "installs hook seams into a repo that may not be set up yet",
+    ),
+    (
+        "completion",
+        "writes a shell script from the command tree: no repo state",
+    ),
+    (
+        "dashboard",
+        "serves a built app and a snapshot; its canon.yaml section is optional and a missing repo or app is refused with its own code",
+    ),
 ];
 
 /// Whether `command` (a canonical leaf path such as `gate check`) needs a
@@ -184,21 +262,18 @@ pub fn canon_yaml_problems(text: &str) -> Option<(&'static str, String)> {
         }
         return Some((reason, message));
     }
-    if let Some(workflows) = yaml.get("workflows").filter(|v| !v.is_null()) {
-        if let Ok(section) = serde_yaml::from_value::<
+    if let Some(workflows) = yaml.get("workflows").filter(|v| !v.is_null())
+        && let Ok(section) = serde_yaml::from_value::<
             canon_model::files::canon_yaml::WorkflowsSection,
         >(workflows.clone())
+    {
+        if let Err((pointer, msg)) = crate::workflow::define::validate_triggers(&section.triggers) {
+            return Some(("CANON_YAML", format!("canon.yaml `{pointer}`: {msg}")));
+        }
+        if let Err((pointer, msg)) =
+            crate::workflow::define::validate_min_versions(&section.min_versions)
         {
-            if let Err((pointer, msg)) =
-                crate::workflow::define::validate_triggers(&section.triggers)
-            {
-                return Some(("CANON_YAML", format!("canon.yaml `{pointer}`: {msg}")));
-            }
-            if let Err((pointer, msg)) =
-                crate::workflow::define::validate_min_versions(&section.min_versions)
-            {
-                return Some(("CANON_YAML", format!("canon.yaml `{pointer}`: {msg}")));
-            }
+            return Some(("CANON_YAML", format!("canon.yaml `{pointer}`: {msg}")));
         }
     }
     None

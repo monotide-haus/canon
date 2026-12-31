@@ -3,14 +3,14 @@
 use std::cell::OnceCell;
 use std::path::Path;
 
-use canon_gate::spec_coverage::{latest_scenario, latest_subjects, subject_change_ids};
 use canon_gate::GateContext;
+use canon_gate::spec_coverage::{latest_scenario, latest_subjects, subject_change_ids};
 use canon_model::{ChangeId, ProjectId, ScenarioId, Subject, TaskId};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::brief::{brief_of, canon_brief, BriefStatus};
+use crate::brief::{BriefStatus, brief_of, canon_brief};
 
 /// Why a subject answers for an adopted change ([`governing`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]

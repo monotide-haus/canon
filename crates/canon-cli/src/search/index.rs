@@ -23,7 +23,7 @@
 use std::path::Path;
 
 use canon_model::paths;
-use rusqlite::{params, Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, params};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -131,7 +131,7 @@ pub fn open(
             return Ok(Index {
                 conn,
                 info: info(nodes, edges, false, false),
-            })
+            });
         }
         Existing::Broken(reason) => broken = Some(reason),
         Existing::Missing | Existing::Stale => {}

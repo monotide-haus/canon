@@ -17,14 +17,14 @@ mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output};
 
-use canon_gate::{check_set, FailureClass, GateContext, GateCtx, Violation};
+use canon_gate::{FailureClass, GateContext, GateCtx, Violation, check_set};
 use canon_model::{
     Actor, ChangeId, Envelope, EvidenceRecord, EvidenceVerdict, Finding, FindingSeverity,
     PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordActivity, RecordKind, Review,
     ReviewId, RoleId, ScenarioId, SessionId,
 };
 use canon_policy::SchemaRegistry;
-use canon_store::git_tier::{reads_under, scans_on_this_thread, FileStamp, GitTier};
+use canon_store::git_tier::{FileStamp, GitTier, reads_under, scans_on_this_thread};
 use canon_store::tier::Tier as _;
 use chrono::{Duration, Utc};
 use clap::Parser as _;

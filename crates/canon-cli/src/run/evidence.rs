@@ -57,7 +57,7 @@ pub fn run(cmd: EvidenceCommand) -> ExitCode {
             let commit = match crate::git_rev::bind(&repo, &rev.rev) {
                 Ok(commit) => commit,
                 Err(error) => {
-                    return ExitCode::from(error.emit("canon evidence approval-payload", json))
+                    return ExitCode::from(error.emit("canon evidence approval-payload", json));
                 }
             };
             ExitCode::from(crate::evidence::run_approval_payload(

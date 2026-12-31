@@ -55,8 +55,8 @@ mod surface;
 
 pub(crate) use config::validate_places;
 pub use config::{
-    canon_yaml_problems, discover_repo_root, needs_config, require_config, resolve_canon_yaml,
-    resolve_repo_root, validate_config, CONFIG_EXEMPT,
+    CONFIG_EXEMPT, canon_yaml_problems, discover_repo_root, needs_config, require_config,
+    resolve_canon_yaml, resolve_repo_root, validate_config,
 };
 pub use outline::{render_json, render_outline, selftest};
 pub use resolve::resolve_surface;

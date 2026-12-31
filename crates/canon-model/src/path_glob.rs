@@ -288,8 +288,8 @@ mod tests {
     }
 
     #[test]
-    fn a_pattern_without_a_slash_is_anchored_at_the_root_by_the_root_anchor_and_at_any_depth_by_the_other(
-    ) {
+    fn a_pattern_without_a_slash_is_anchored_at_the_root_by_the_root_anchor_and_at_any_depth_by_the_other()
+     {
         assert!(matches_rooted("Cargo.toml", "Cargo.toml"));
         assert!(!matches_rooted("Cargo.toml", "crates/x/Cargo.toml"));
         assert!(!matches_rooted("*.md", "docs/a.md"));

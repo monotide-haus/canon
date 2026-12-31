@@ -371,8 +371,8 @@ mod tests {
     }
 
     #[test]
-    fn manifest_guidance_for_replay_returns_the_recorded_snapshot_verbatim_even_after_the_source_is_demoted(
-    ) {
+    fn manifest_guidance_for_replay_returns_the_recorded_snapshot_verbatim_even_after_the_source_is_demoted()
+     {
         let dir = tempfile::tempdir().unwrap();
         let store = ParquetStrategyStore::open(dir.path());
         let now = Utc::now();
@@ -411,7 +411,10 @@ mod tests {
         // The manifest's replay still reproduces the ORIGINAL snapshot,
         // byte-identically, unaffected by the demotion (replay half).
         let replayed = manifest_guidance_for_replay(&run);
-        assert_eq!(replayed, guidance_at_dispatch, "replay must reproduce the originally-recorded snapshot verbatim, demotion notwithstanding");
+        assert_eq!(
+            replayed, guidance_at_dispatch,
+            "replay must reproduce the originally-recorded snapshot verbatim, demotion notwithstanding"
+        );
     }
 
     #[test]

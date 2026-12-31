@@ -7,18 +7,18 @@ use std::time::Instant;
 
 use serde_json::json;
 
-use super::refs::{held_by, host_tips, outdated, push, refs, unconfirmed, whole, Pushed, Tips};
+use super::refs::{Pushed, Tips, held_by, host_tips, outdated, push, refs, unconfirmed, whole};
 use super::trouble::Trouble;
 use super::{
-    log, Host, ASK, BRANCH, CODE, HOSTED, LOOK, PINS, PINS_BRANCH, REPEAT, REPLACED, TAGS,
+    ASK, BRANCH, CODE, HOSTED, Host, LOOK, PINS, PINS_BRANCH, REPEAT, REPLACED, TAGS, log,
 };
-use crate::code::{ask, Code, FIRST_FETCH};
+use crate::code::{Code, FIRST_FETCH, ask};
 use crate::git::Git;
 use crate::import::unchanged;
-use crate::run::{log_problem, Repository, StoreError, RECORDS_REF};
+use crate::run::{RECORDS_REF, Repository, StoreError, log_problem};
 use crate::store::{
-    at, entries, history, init, is_closed, records_tip, revision, set_closed, settle, unavailable,
-    unlock, Store,
+    Store, at, entries, history, init, is_closed, records_tip, revision, set_closed, settle,
+    unavailable, unlock,
 };
 use crate::{code, lfs};
 
@@ -217,7 +217,7 @@ impl Store {
                 // the next look finds out what the host holds
                 Pushed::Moved => return Ok(()),
                 Pushed::Refused(why) | Pushed::Silent(why) => {
-                    return Err(unavailable(Trouble::Silent(why)))
+                    return Err(unavailable(Trouble::Silent(why)));
                 }
             }
         }

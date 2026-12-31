@@ -790,7 +790,7 @@ pub fn seed_strategy(repo: &Path, id: &str) {
         StrategyLifecycle, StrategyStore, Trajectory, TrajectoryId, TrajectoryStore,
         TrajectoryVerdict, VerdictOutcome,
     };
-    use canon_model::ids::{regime_key, RegimeKey, RoleId};
+    use canon_model::ids::{RegimeKey, RoleId, regime_key};
     use chrono::{Duration, Utc};
 
     let regime =

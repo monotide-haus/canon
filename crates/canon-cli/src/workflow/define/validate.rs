@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use canon_model::files::workflow::{EvidenceSpec, BUILT_IN_EVIDENCE_KINDS};
+use canon_model::files::workflow::{BUILT_IN_EVIDENCE_KINDS, EvidenceSpec};
 
 use super::lock::LockState;
 use super::{Definitions, Effective, Problem, Step};
@@ -578,10 +578,10 @@ fn waits_for<'a>(effective: &'a Effective, from: &'a Step) -> BTreeSet<&'a str> 
     let mut seen = BTreeSet::new();
     let mut todo: Vec<&str> = from.requires.iter().map(String::as_str).collect();
     while let Some(id) = todo.pop() {
-        if seen.insert(id) {
-            if let Some(step) = effective.step(id) {
-                todo.extend(step.requires.iter().map(String::as_str));
-            }
+        if seen.insert(id)
+            && let Some(step) = effective.step(id)
+        {
+            todo.extend(step.requires.iter().map(String::as_str));
         }
     }
     seen

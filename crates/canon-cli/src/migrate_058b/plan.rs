@@ -1,7 +1,7 @@
 //! The migration plan, how it is persisted for a resume, and the plan of the layout stage.
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_model::paths;
 use canon_store::atomic::write_atomic;
 use canon_store::tier::RowRekey;
@@ -16,8 +16,8 @@ use std::path::Path;
 
 use super::format_marker::read_format_marker;
 use super::journal::SqliteRowFingerprint;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 use crate::migrate_layout;
 use crate::safety::Effect;
 
@@ -311,7 +311,7 @@ pub(crate) fn layout_plan(repo: &Path) -> Result<Option<Plan058b>, CliError> {
         hash.update(format!("remove {removal}\n"));
     }
     Ok(Some(Plan058b {
-        plan_digest: format!("sha256:{:x}", hash.finalize()),
+        plan_digest: format!("sha256:{}", canon_model::hex_lower(hash.finalize())),
         needs_work: true,
         record_upgrades: 0,
         brief_approvals_folded: 0,

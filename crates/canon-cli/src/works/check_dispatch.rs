@@ -1,7 +1,7 @@
 //! `canon works check-dispatch`: check whether an actor is allowed to hold or receive a work's active (or named) stage.
 
 use super::found;
-use super::place::{reader, Place};
+use super::place::{Place, reader};
 use super::report::WorkCheckDispatchReport;
 use super::stages;
 use crate::cli::works::WorkCheckDispatchArgs;

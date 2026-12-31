@@ -6,8 +6,8 @@ mod hermetic;
 mod works_shop;
 
 use canon_model::{
-    paths, Actor, ChangeId, Envelope, RecordKind, RoleId, SessionId, WorkflowEvent,
-    WorkflowEventId, WorkflowEventKind,
+    Actor, ChangeId, Envelope, RecordKind, RoleId, SessionId, WorkflowEvent, WorkflowEventId,
+    WorkflowEventKind, paths,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -70,8 +70,7 @@ fn workflow_shop(works_since: Option<&str>) -> Shop {
     // Add a non-design item source so we can test non-design documentation works too.
     let cfg_with_notes = format!(
         "storage: {{ mode: local }}\nitems:\n  sources:\n    - {{id: design, headings: \"docs/design.md\"}}\n    - {{id: notes, headings: \"docs/notes.md\"}}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n{}",
-        works_since
-            .map_or_default(|since| format!("  works_since: \"{since}\"\n"))
+        works_since.map_or_default(|since| format!("  works_since: \"{since}\"\n"))
     );
     write(repo, "canon.yaml", &cfg_with_notes);
     shop.ok("ada", &["workflows", "lock"]);
@@ -176,9 +175,11 @@ fn works_open_without_work_kind_is_refused_when_workflows_required() {
         "WORKFLOW_REQUIRED",
     );
     assert!(err["field"].is_null());
-    assert!(err["hint"]["text"]
-        .as_str()
-        .is_some_and(|h| h.contains("--work-kind")));
+    assert!(
+        err["hint"]["text"]
+            .as_str()
+            .is_some_and(|h| h.contains("--work-kind"))
+    );
 }
 
 #[test]
@@ -202,9 +203,11 @@ fn works_close_build_without_workflow_is_refused() {
         "WORKFLOW_REQUIRED",
     );
     assert!(err["field"].is_null());
-    assert!(err["hint"]["text"]
-        .as_str()
-        .is_some_and(|h| h.contains("--change")));
+    assert!(
+        err["hint"]["text"]
+            .as_str()
+            .is_some_and(|h| h.contains("--change"))
+    );
 }
 
 #[test]
@@ -244,9 +247,11 @@ fn works_close_design_documentation_without_workflow_is_refused() {
         "WORKFLOW_REQUIRED",
     );
     assert!(err["field"].is_null());
-    assert!(err["hint"]["text"]
-        .as_str()
-        .is_some_and(|h| h.contains("--change")));
+    assert!(
+        err["hint"]["text"]
+            .as_str()
+            .is_some_and(|h| h.contains("--change"))
+    );
 }
 
 #[test]

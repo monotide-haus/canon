@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-use canon_cli::git_rev::{code_tree, keep_code_index, TreeDiffer};
+use canon_cli::git_rev::{TreeDiffer, code_tree, keep_code_index};
 use tempfile::TempDir;
 
 /// The name of a state and the step that makes it.

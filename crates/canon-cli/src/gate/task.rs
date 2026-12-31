@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use canon_gate::lint::{At, RuleId};
-use canon_gate::{evidence_note_of, gate_task, EvidenceNote, TaskFlipDecision};
+use canon_gate::{EvidenceNote, TaskFlipDecision, evidence_note_of, gate_task};
 use canon_ingest::{PlanWriteBack, WriteBackError};
 use canon_model::{
-    validate_evidence_batch, Actor, ChangeId, Envelope, RawRecord, RecordKind, TaskId,
+    Actor, ChangeId, Envelope, RawRecord, RecordKind, TaskId, validate_evidence_batch,
 };
 use canon_store::git_tier::GitTier;
 use chrono::Utc;
@@ -178,7 +178,10 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
         Err(LocateFailure::Corpus(error)) => return error.emit("canon tasks done", json),
         Err(LocateFailure::NotFound(e)) => {
             let hint = if crate::served::served() {
-                format!("task ids look like <change_id>#<n>; `canon files get tasks.md --parent {}` reads the change's task list", task_id.change_id().as_str())
+                format!(
+                    "task ids look like <change_id>#<n>; `canon files get tasks.md --parent {}` reads the change's task list",
+                    task_id.change_id().as_str()
+                )
             } else {
                 "task ids look like <change_id>#<n>; open the change's plan document to find the right number".to_string()
             };
@@ -445,8 +448,23 @@ fn canon_command_proof_warning(
 fn refresh_task_status(repo: &Path, change_id: &ChangeId) {
     match crate::plans::refresh_change(repo, change_id) {
         Ok(refresh) if refresh.changes_parsed > 0 && refresh.malformed == 0 => {}
-        Ok(_) => crate::warn_err!("TASK_REIMPORT_INCOMPLETE", "canon tasks done: WARN the change `{}` did not re-import cleanly; {}", change_id.as_str(), crate::served::or("run `canon ingest-plans` to see why", "whoever runs the server reads why")),
-        Err(e) => crate::warn_err!("TASK_STATUS_NOT_REFRESHED", "canon tasks done: WARN the task status record was not refreshed ({e}); {} so `canon query --kind task` matches the plan", crate::served::or("run `canon ingest-plans`", "whoever runs the server re-imports the change")),
+        Ok(_) => crate::warn_err!(
+            "TASK_REIMPORT_INCOMPLETE",
+            "canon tasks done: WARN the change `{}` did not re-import cleanly; {}",
+            change_id.as_str(),
+            crate::served::or(
+                "run `canon ingest-plans` to see why",
+                "whoever runs the server reads why"
+            )
+        ),
+        Err(e) => crate::warn_err!(
+            "TASK_STATUS_NOT_REFRESHED",
+            "canon tasks done: WARN the task status record was not refreshed ({e}); {} so `canon query --kind task` matches the plan",
+            crate::served::or(
+                "run `canon ingest-plans`",
+                "whoever runs the server re-imports the change"
+            )
+        ),
     }
 }
 
@@ -479,7 +497,9 @@ fn notes_of<'a>(
                 notes.push((at, note));
             }
             Some(Err(e)) => {
-                return Err(format!("{task_id}'s `evidence_note` companion is present but unparseable ({e}) — never silently treated as absent"));
+                return Err(format!(
+                    "{task_id}'s `evidence_note` companion is present but unparseable ({e}) — never silently treated as absent"
+                ));
             }
             None => {}
         }

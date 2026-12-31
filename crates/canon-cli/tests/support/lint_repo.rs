@@ -16,7 +16,7 @@ use canon_model::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::{DateTime, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 #[path = "hermetic.rs"]

@@ -79,8 +79,8 @@ use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
 use serde::Deserialize;
 
 use crate::artifact_adapter::{
-    resolve_path_source, ArtifactAdapter, ArtifactEvent, ArtifactEventKind, ArtifactJoinKey,
-    ArtifactParseOutcome, ArtifactSourceHandle,
+    ArtifactAdapter, ArtifactEvent, ArtifactEventKind, ArtifactJoinKey, ArtifactParseOutcome,
+    ArtifactSourceHandle, resolve_path_source,
 };
 use crate::scanner;
 use canon_model::files::canon_yaml::ArtifactSourceConfig;
@@ -333,10 +333,10 @@ fn parse_at(raw: &str) -> Option<DateTime<Utc>> {
 /// (`_RUN_REQUIRED` never lists it), so the filename is the fallback
 /// timestamp source, not a second required field.
 fn resolve_at(raw: Option<&str>, path: &Path) -> Option<DateTime<Utc>> {
-    if let Some(raw) = raw {
-        if let Some(at) = parse_at(raw) {
-            return Some(at);
-        }
+    if let Some(raw) = raw
+        && let Some(at) = parse_at(raw)
+    {
+        return Some(at);
     }
     filename_stamp(path)
 }
@@ -366,7 +366,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::verdict::{attach_regime_key, derive_verdict, Becomes, Polarity};
+    use crate::verdict::{Becomes, Polarity, attach_regime_key, derive_verdict};
 
     fn fixture_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ledger")
@@ -392,9 +392,11 @@ mod tests {
     #[test]
     fn resolve_source_is_none_when_unconfigured() {
         let adapter = LedgerAdapter;
-        assert!(adapter
-            .resolve_source(&ArtifactSourceConfig::default())
-            .is_none());
+        assert!(
+            adapter
+                .resolve_source(&ArtifactSourceConfig::default())
+                .is_none()
+        );
     }
 
     #[test]
@@ -404,9 +406,11 @@ mod tests {
         // no compiled-in donor-repo fallback to prove absent by
         // omission.
         let adapter = LedgerAdapter;
-        assert!(adapter
-            .resolve_source(&ArtifactSourceConfig::default())
-            .is_none());
+        assert!(
+            adapter
+                .resolve_source(&ArtifactSourceConfig::default())
+                .is_none()
+        );
     }
 
     #[test]

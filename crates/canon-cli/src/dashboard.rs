@@ -57,7 +57,7 @@ use canon_model::paths;
 use serde_json::Value;
 
 use crate::cli_error::CliError;
-use crate::dashboard_briefs::{bad_request, Reply};
+use crate::dashboard_briefs::{Reply, bad_request};
 use crate::report::resolve_inputs;
 
 /// Conventional default snapshot scratch dir (module doc).
@@ -104,7 +104,9 @@ pub enum DashboardError {
     /// A present but unusable `canon.yaml` (`crate::report`'s refusal).
     #[error(transparent)]
     Config(#[from] crate::report::ReportConfigError),
-    #[error("the dashboard app is not built: this canon binary embeds none, and `{DASHBOARD_DIST_DIR}` under {0} is not a build of canon's dashboard")]
+    #[error(
+        "the dashboard app is not built: this canon binary embeds none, and `{DASHBOARD_DIST_DIR}` under {0} is not a build of canon's dashboard"
+    )]
     NotBuilt(PathBuf),
     #[error("the repository {0} does not exist")]
     RepoMissing(PathBuf),
@@ -765,7 +767,11 @@ fn write_response(
     body: &[u8],
     extra: &[(&str, &str)],
 ) {
-    let mut header = format!("HTTP/1.1 {code} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n", reason(code), body.len());
+    let mut header = format!(
+        "HTTP/1.1 {code} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n",
+        reason(code),
+        body.len()
+    );
     for (name, value) in extra {
         header.push_str(&format!("{name}: {value}\r\n"));
     }
@@ -838,8 +844,8 @@ fn drain(reader: &mut impl Read, head: &Head) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flate2::write::GzEncoder;
     use flate2::Compression;
+    use flate2::write::GzEncoder;
 
     /// A synthetic embedded table: each `(path, content)` gzip-compressed
     /// and leaked, as `build.rs` would have written it.
@@ -1081,8 +1087,8 @@ mod tests {
 
     /// report.dashboard.01: the same app is served decompressed to a browser that does not accept gzip.
     #[test]
-    fn report_dashboard_01_an_embedded_app_is_served_decompressed_to_a_browser_that_does_not_accept_gzip(
-    ) {
+    fn report_dashboard_01_an_embedded_app_is_served_decompressed_to_a_browser_that_does_not_accept_gzip()
+     {
         let app = AppSource::Embedded(table(&[("index.html", "<html>embedded</html>")]));
         for headers in [
             "",
@@ -1128,8 +1134,8 @@ mod tests {
 
     /// report.dashboard.01: canon's own checkout build overrides the embedded app, and nobody else's `packages/dashboard` is ever served.
     #[test]
-    fn report_dashboard_01_resolve_app_serves_the_checkout_build_only_for_canons_own_dashboard_package(
-    ) {
+    fn report_dashboard_01_resolve_app_serves_the_checkout_build_only_for_canons_own_dashboard_package()
+     {
         let embedded = table(&[("index.html", "embedded")]);
         let repo = tempfile::tempdir().unwrap();
         let package = repo.path().join("packages/dashboard");

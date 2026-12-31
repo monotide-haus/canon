@@ -44,22 +44,22 @@ mod sync;
 use canon_store::tier::StoreError;
 
 pub use corpus::{
-    feature_file_scan, scan_feature_corpus, scan_feature_corpus_detailed, FeatureFileScan,
-    ScannedScenario,
+    FeatureFileScan, ScannedScenario, feature_file_scan, scan_feature_corpus,
+    scan_feature_corpus_detailed,
 };
 pub(crate) use corpus::{spec_sources, steps_digests};
 pub(crate) use index::{file_shapes, index_is_current, record_shape};
-pub(crate) use refresh::{overlay_migration_index, overlay_picked, scenario_owners};
 pub use refresh::{
-    overlay_stale_index, pre_0_17_detail, refresh_stale_index, unrefreshable_roots,
-    UnrefreshableRoot,
+    UnrefreshableRoot, overlay_stale_index, pre_0_17_detail, refresh_stale_index,
+    unrefreshable_roots,
 };
-pub use report::{format_human, format_json, InventoryRootReport, InventorySyncReport};
+pub(crate) use refresh::{overlay_migration_index, overlay_picked, scenario_owners};
+pub use report::{InventoryRootReport, InventorySyncReport, format_human, format_json};
 pub use roots::{
-    check_spec_root, load_spec_roots, require_spec_root, resolve_project_id, SpecRoot,
+    SpecRoot, check_spec_root, load_spec_roots, require_spec_root, resolve_project_id,
 };
 pub use sync::{
-    preview_sync, rebuild, run_sync, run_sync_with_ctx, RootSyncOutcome, SyncCtx, SyncOutcome,
+    RootSyncOutcome, SyncCtx, SyncOutcome, preview_sync, rebuild, run_sync, run_sync_with_ctx,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -86,6 +86,8 @@ pub enum InventoryError {
     #[error("{}", .0.message())]
     Unavailable(crate::cli_error::CliError),
     /// The record store failed after `indexed` records of earlier spec roots were written: the sync stopped part-way and they stay.
-    #[error("the store failed after {indexed} record(s) of the spec roots before this one were indexed: {cause}")]
+    #[error(
+        "the store failed after {indexed} record(s) of the spec roots before this one were indexed: {cause}"
+    )]
     Stopped { indexed: usize, cause: String },
 }

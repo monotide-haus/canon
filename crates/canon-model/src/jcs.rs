@@ -32,7 +32,7 @@ pub fn record_jcs_digest(value: &Value) -> Result<String, serde_json::Error> {
     };
     let canonical = canonicalize_value(&stripped)?;
     let hash = Sha256::digest(canonical.as_bytes());
-    Ok(format!("sha256:{hash:x}"))
+    Ok(format!("sha256:{}", crate::hex_lower(hash)))
 }
 
 /// Validate that `s` is `sha256:` followed by 64 lowercase hex digits.

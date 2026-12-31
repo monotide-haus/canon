@@ -1,8 +1,8 @@
 //! The reviews that newly written evidence leaves stale, and the command that re-pins each.
 
 use super::report::StaleReview;
-use canon_gate::review_gate::{in_effect_reviews, review_gap, ReviewGapKind};
 use canon_gate::GateContext;
+use canon_gate::review_gate::{ReviewGapKind, in_effect_reviews, review_gap};
 use canon_model::{EvidenceRecord, ProvenanceRef, Review, Scenario};
 
 /// The in-effect pinned reviews that `written` makes stale (0.18 D2),

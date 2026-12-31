@@ -64,11 +64,11 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_model::approval::{
-    ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, DsseEnvelope, DsseSignature,
-    RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+    ApprovalKey, DsseEnvelope, DsseSignature, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+    RiskApprovalStatement, ed25519_spki_der, ed25519_spki_fingerprint,
 };
 use canon_model::files::approval::PolicyApproval;
 use canon_model::paths::{POLICY_APPROVAL_FILE, POLICY_FILE};
@@ -84,13 +84,12 @@ use canon_store::git_tier::GitTier;
 use canon_store::storage::LEDGER_ROOT;
 use canon_store::tier::{RawWrite, Tier};
 use chrono::{DateTime, SecondsFormat, Utc};
-use sha2::{Digest as _, Sha256};
 
 use crate::checkbox::gate_task;
 use crate::context::{GateContext, GateCtx};
 use crate::dispatch::check_set;
 use crate::failure_class::FailureClass;
-use crate::lint::{next_history, Before};
+use crate::lint::{Before, next_history};
 use crate::markers::EvidenceNote;
 
 /// A scratch directory for one selftest fixture, deleted best-effort on
@@ -152,7 +151,7 @@ pub fn write_policy_always_in_force(dir: &Path, contents: &str) {
         .steps;
     let approval = PolicyApproval {
         format: Some(2),
-        policy_digest: format!("sha256:{:x}", Sha256::digest(contents)),
+        policy_digest: canon_model::sha256_digest(contents),
         approved_by: "owner".to_string(),
         approved_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
         meaning: None,
@@ -358,7 +357,10 @@ fn build_flagged(dir: &Path) {
 }
 
 fn build_open_blocker(dir: &Path) {
-    write_policy_yaml(dir, "lint: { rules: { review-missing: error, open-blocker: error, blocker-unverified: error } }\n");
+    write_policy_yaml(
+        dir,
+        "lint: { rules: { review-missing: error, open-blocker: error, blocker-unverified: error } }\n",
+    );
     let change_id = ChangeId::parse("selftest-open-blocker").expect("valid ChangeId");
     let subject = Subject::new(
         Envelope::new(

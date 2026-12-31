@@ -8,7 +8,7 @@
 
 use std::fs;
 
-use canon_ingest::{find_plan_adapter, native_plan_adapter, PlanWriteBack, WriteBackError};
+use canon_ingest::{PlanWriteBack, WriteBackError, find_plan_adapter, native_plan_adapter};
 use canon_model::ids::{ChangeId, TaskId};
 
 /// canon's own plan source, `.canon/changes/<change>/tasks.md`: the one dialect that flips.

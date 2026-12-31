@@ -6,9 +6,9 @@ use canon_model::files::lint::{Level, LintSection};
 use chrono::{DateTime, Utc};
 use serde_yaml::{Mapping, Value};
 
-use super::old_keys::{moved_with, Moved};
-use super::options::{field, field_json, shown, slugs, wrong, Options, Predicates, ROUTED};
-use super::rules::{RuleId, FIXED_BRIEF_RULES, RULES};
+use super::old_keys::{Moved, moved_with};
+use super::options::{Options, Predicates, ROUTED, field, field_json, shown, slugs, wrong};
+use super::rules::{FIXED_BRIEF_RULES, RULES, RuleId};
 use crate::policy::PolicyField;
 
 /// One entry of a `lint` section that is wrong. The policy is wrong with it: the gate fails, at no level, and no approval
@@ -164,7 +164,9 @@ pub(crate) fn rules(
         let entry = format!("lint.rules.{name}");
         let Some(rule) = RuleId::parse(name) else {
             let detail = if FIXED_BRIEF_RULES.contains(&name.as_str()) {
-                format!("`{name}` takes no level: it says that a record is false or that its writer had no right, so it always answers as it does; remove the entry")
+                format!(
+                    "`{name}` takes no level: it says that a record is false or that its writer had no right, so it always answers as it does; remove the entry"
+                )
             } else {
                 let names: Vec<&str> = RULES.iter().map(|spec| spec.id.as_str()).collect();
                 format!(

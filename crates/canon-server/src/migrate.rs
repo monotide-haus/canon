@@ -7,13 +7,13 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::code;
 use crate::run::{
-    canon_command, finish, own_environment, Folder, Records as _, Repository, StoreError, Writer,
+    Folder, Records as _, Repository, StoreError, Writer, canon_command, finish, own_environment,
 };
-use crate::store::{at, unavailable, Store};
+use crate::store::{Store, at, unavailable};
 
 /// The longest one run of canon may take: it reads and writes every record of the repository.
 const TIMEOUT: Duration = Duration::from_mins(15);

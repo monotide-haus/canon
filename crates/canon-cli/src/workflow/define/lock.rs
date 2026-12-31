@@ -3,15 +3,13 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use sha2::{Digest as _, Sha256};
-
 use super::config::restore;
-use super::{Definitions, Problem, Scale, Version, LOCK_FILE};
+use super::{Definitions, LOCK_FILE, Problem, Scale, Version};
 use crate::cli_error::CliError;
 
 /// `sha256:` and the hex digest of `bytes`: what a lock line holds.
 pub fn digest(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
+    canon_model::sha256_digest(bytes)
 }
 
 /// How a version stands against the lock: its state, and the file and digest the state is about, its own file or the
@@ -112,7 +110,7 @@ impl Definitions {
                         schema: line.key != version.key,
                         file: line.file,
                         digest: line.digest,
-                    }
+                    };
                 }
             }
         }
@@ -200,11 +198,10 @@ impl Definitions {
             digest,
             ..
         }) = &self.scale
+            && self.lock_state(key, digest) == LockState::Unlocked
         {
-            if self.lock_state(key, digest) == LockState::Unlocked {
-                missing.push((key.clone(), digest.clone()));
-                keys.push(key.clone());
-            }
+            missing.push((key.clone(), digest.clone()));
+            keys.push(key.clone());
         }
         if missing.is_empty() {
             return None;
@@ -229,7 +226,7 @@ pub(crate) fn read_lock(repo: &Path, problems: &mut Vec<Problem>) -> Result<Lock
         Err(e) => {
             return Err(crate::read_cause::repo_error(format!(
                 "{LOCK_FILE} could not be read: {e}"
-            )))
+            )));
         }
     };
     let mut entries = BTreeMap::new();

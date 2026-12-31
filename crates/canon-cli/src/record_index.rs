@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use canon_model::{paths, EvidenceViolation, RecordKind};
+use canon_model::{EvidenceViolation, RecordKind, paths};
 use canon_store::git_tier::{GitTier, Listed, RecordNames};
 use serde::{Deserialize, Serialize};
 

@@ -136,7 +136,7 @@ pub fn option_behind_operand(
             None => {
                 return (next.kind() == ErrorKind::UnknownArgument
                     && named_argument(&next).is_some_and(|name| name.starts_with('-')))
-                .then_some(next)
+                .then_some(next);
             }
         }
     }

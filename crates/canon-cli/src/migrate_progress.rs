@@ -20,11 +20,11 @@
 
 use std::path::{Path, PathBuf};
 
-use canon_model::paths::{LEGACY_PROGRESS_DB_GITIGNORE, PROGRESS_DB_GITIGNORE};
 use canon_model::RecordKind;
+use canon_model::paths::{LEGACY_PROGRESS_DB_GITIGNORE, PROGRESS_DB_GITIGNORE};
 use canon_store::sqlite_tier::{SqliteTier, TakeError};
 use canon_store::storage::{
-    progress_db_state, ProgressDbRefusal, ProgressDbState, LEGACY_PROGRESS_DB, PROGRESS_DB,
+    LEGACY_PROGRESS_DB, PROGRESS_DB, ProgressDbRefusal, ProgressDbState, progress_db_state,
 };
 use canon_store::tier::UNREAD_KIND;
 use serde::{Deserialize, Serialize};
@@ -96,13 +96,13 @@ pub fn plan(repo: &Path) -> Result<Step, CliError> {
             return Ok(Step {
                 moving: None,
                 gitignore,
-            })
+            });
         }
         ProgressDbState::Both => {
             return Err(crate::progress_db::refusal(&ProgressDbRefusal {
                 repo: repo.to_path_buf(),
                 state: ProgressDbState::Both,
-            }))
+            }));
         }
         ProgressDbState::Legacy => {}
     }
@@ -117,7 +117,7 @@ pub fn plan(repo: &Path) -> Result<Step, CliError> {
         Err(e) => {
             return Err(crate::read_cause::repo_error(format!(
                 "cannot read `{LEGACY_PROGRESS_DB}`: {e}"
-            )))
+            )));
         }
     }
     let rows = SqliteTier::connect_read_only(&legacy)
@@ -299,9 +299,17 @@ impl Step {
     /// The step's line of the committed run.
     pub fn done_line(&self) -> Option<String> {
         match (self.moving, self.gitignore) {
-            (Some(counts), true) => Some(format!("canon migrate: moved the progress database {LEGACY_PROGRESS_DB} to {PROGRESS_DB} ({}) and replaced its .gitignore line", counts.describe())),
-            (Some(counts), false) => Some(format!("canon migrate: moved the progress database {LEGACY_PROGRESS_DB} to {PROGRESS_DB} ({})", counts.describe())),
-            (None, true) => Some(format!("canon migrate: replaced the .gitignore line `{LEGACY_PROGRESS_DB_GITIGNORE}` with `{PROGRESS_DB_GITIGNORE}`")),
+            (Some(counts), true) => Some(format!(
+                "canon migrate: moved the progress database {LEGACY_PROGRESS_DB} to {PROGRESS_DB} ({}) and replaced its .gitignore line",
+                counts.describe()
+            )),
+            (Some(counts), false) => Some(format!(
+                "canon migrate: moved the progress database {LEGACY_PROGRESS_DB} to {PROGRESS_DB} ({})",
+                counts.describe()
+            )),
+            (None, true) => Some(format!(
+                "canon migrate: replaced the .gitignore line `{LEGACY_PROGRESS_DB_GITIGNORE}` with `{PROGRESS_DB_GITIGNORE}`"
+            )),
             (None, false) => None,
         }
     }
@@ -482,8 +490,10 @@ impl Revert {
         );
         match self.action {
             Action::RestoreCopy => {
-                let mut out = vec![Effect::path("restore", self.record.name.clone())
-                    .detail("from the copy taken before the migrate (no row was written since)")];
+                let mut out =
+                    vec![Effect::path("restore", self.record.name.clone()).detail(
+                        "from the copy taken before the migrate (no row was written since)",
+                    )];
                 if self.record.name != PROGRESS_DB {
                     out.push(
                         Effect::path("remove", PROGRESS_DB).detail("the file the migrate moved"),
@@ -491,8 +501,10 @@ impl Revert {
                 }
                 out
             }
-            Action::MoveBack => vec![Effect::path("move", PROGRESS_DB)
-                .detail(format!("back to {}; {lost}", self.record.name))],
+            Action::MoveBack => vec![
+                Effect::path("move", PROGRESS_DB)
+                    .detail(format!("back to {}; {lost}", self.record.name)),
+            ],
             Action::Keep if self.lost() > 0 => vec![Effect::path("keep", PROGRESS_DB).detail(lost)],
             Action::Keep => Vec::new(),
         }
@@ -501,7 +513,10 @@ impl Revert {
     /// The line of the committed revert.
     pub fn done_line(&self) -> String {
         match self.action {
-            Action::RestoreCopy => format!("canon migrate-revert: restored the progress database {} as it was before the migrate", self.record.name),
+            Action::RestoreCopy => format!(
+                "canon migrate-revert: restored the progress database {} as it was before the migrate",
+                self.record.name
+            ),
             Action::MoveBack => format!(
                 "canon migrate-revert: moved the progress database back to {} with the rows written since the migrate; {} retired row(s) and {} re-keyed row(s) are not restored",
                 self.record.name, self.record.retired_rows, self.record.rekeyed_rows
@@ -568,8 +583,15 @@ mod tests {
 
     #[test]
     fn only_the_old_line_changes_and_its_line_ending_stays() {
-        let text = format!("target/\r\n{LEGACY_PROGRESS_DB_GITIGNORE}\r\n# {LEGACY_PROGRESS_DB_GITIGNORE} in a comment\n.env");
-        assert_eq!(replace_line(&text), format!("target/\r\n{PROGRESS_DB_GITIGNORE}\r\n# {LEGACY_PROGRESS_DB_GITIGNORE} in a comment\n.env"));
+        let text = format!(
+            "target/\r\n{LEGACY_PROGRESS_DB_GITIGNORE}\r\n# {LEGACY_PROGRESS_DB_GITIGNORE} in a comment\n.env"
+        );
+        assert_eq!(
+            replace_line(&text),
+            format!(
+                "target/\r\n{PROGRESS_DB_GITIGNORE}\r\n# {LEGACY_PROGRESS_DB_GITIGNORE} in a comment\n.env"
+            )
+        );
     }
 
     #[test]

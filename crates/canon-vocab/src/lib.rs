@@ -73,7 +73,7 @@ pub mod span;
 
 pub use atom::{AtomRecord, ParseError};
 pub use checker::Diagnostic;
-pub use compile::{compile_task, decompile_task, DecompileError};
+pub use compile::{DecompileError, compile_task, decompile_task};
 pub use manifest::snapshot::CapabilitySnapshot;
 pub use resolve_snapshot::resolve_snapshot;
 pub use selftest::selftest;

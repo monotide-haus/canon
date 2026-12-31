@@ -1,9 +1,9 @@
 //! `canon works verify`: post-close revalidation with code-enforced session separation.
 
-use canon_model::work_event::{
-    compute_receipt_sha256, ObservationSurface, RevalidationVerdict, WorkRevalidation, WorkState,
-};
 use canon_model::WorkContent;
+use canon_model::work_event::{
+    ObservationSurface, RevalidationVerdict, WorkRevalidation, WorkState, compute_receipt_sha256,
+};
 use chrono::Utc;
 
 use super::act::{self, Call};
@@ -11,7 +11,7 @@ use super::arguments::at;
 use super::closing_report::{normalize_basis_rev, run_verify_command, validate_verified_at};
 use super::report::WorkVerifyReport;
 use crate::cli::works::WorkVerifyArgs;
-use crate::cli_error::{failed, refused, CliError};
+use crate::cli_error::{CliError, failed, refused};
 
 /// Stateless argument checks for `canon works verify` (called from `validators::run`).
 pub(crate) fn check(args: &WorkVerifyArgs) -> Result<(), CliError> {

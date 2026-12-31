@@ -24,7 +24,7 @@
 //! handle-based records-source adapters that emit the events these
 //! functions derive verdicts from.
 
-use canon_model::ids::{regime_key, JoinKeyError, RegimeKey, RoleId};
+use canon_model::ids::{JoinKeyError, RegimeKey, RoleId, regime_key};
 use canon_model::records::DivergenceStatus;
 
 use crate::artifact_adapter::{ArtifactEventKind, ArtifactJoinKey};
@@ -355,14 +355,18 @@ mod tests {
         .unwrap();
         let verdict_b = attach_regime_key(row, join_key, "canon", "world", "123456", None).unwrap();
         assert_eq!(verdict_a.regime_key.role(), "dev");
-        assert!(verdict_a
-            .regime_key
-            .as_str()
-            .starts_with("dev/canon/world/"));
-        assert!(verdict_b
-            .regime_key
-            .as_str()
-            .starts_with("dev/canon/world/"));
+        assert!(
+            verdict_a
+                .regime_key
+                .as_str()
+                .starts_with("dev/canon/world/")
+        );
+        assert!(
+            verdict_b
+                .regime_key
+                .as_str()
+                .starts_with("dev/canon/world/")
+        );
         assert_eq!(verdict_a.trust_level.as_deref(), Some("@reviewed"));
         assert_eq!(verdict_b.trust_level, None);
     }

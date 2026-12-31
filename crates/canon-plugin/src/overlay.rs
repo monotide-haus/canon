@@ -171,17 +171,17 @@ pub fn validate_overlay_body(decl: &OverlayDecl, body: &RawRecord) -> Result<(),
     // when `kind` is present as a string; a missing/wrong-typed `kind`
     // was already reported by `check_envelope_fields` above, and
     // reporting it again here as a spurious mismatch would be noise.
-    if let Some(Value::String(kind)) = obj.get("kind") {
-        if kind != &decl.identity {
-            diags.push(diag(
-                E_PLUGIN_BODY_KIND,
-                format!(
-                    "body kind `{kind}` does not match this overlay's identity `{}`",
-                    decl.identity
-                ),
-                decl.identity.clone(),
-            ));
-        }
+    if let Some(Value::String(kind)) = obj.get("kind")
+        && kind != &decl.identity
+    {
+        diags.push(diag(
+            E_PLUGIN_BODY_KIND,
+            format!(
+                "body kind `{kind}` does not match this overlay's identity `{}`",
+                decl.identity
+            ),
+            decl.identity.clone(),
+        ));
     }
 
     for key in &decl.join_key {
@@ -234,11 +234,7 @@ pub fn validate_overlay_body(decl: &OverlayDecl, body: &RawRecord) -> Result<(),
         }
     }
 
-    if diags.is_empty() {
-        Ok(())
-    } else {
-        Err(diags)
-    }
+    if diags.is_empty() { Ok(()) } else { Err(diags) }
 }
 
 /// Derive an overlay's `natural_key` from its OWN validated body -- the
@@ -605,7 +601,7 @@ mod tests {
         let (records, violations) = tier.scan_namespaced_kind("porting.coverage").unwrap();
         assert!(violations.is_empty(), "{violations:?}");
         assert_eq!(records.len(), 1);
-        assert_eq!(records[0].1 .0["scenario_id"], "world.hotdeal.01");
+        assert_eq!(records[0].1.0["scenario_id"], "world.hotdeal.01");
     }
 
     #[test]

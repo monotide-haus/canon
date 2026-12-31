@@ -97,7 +97,9 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
             let call = format!(
                 "canon briefs approve{ids} --approver <their name> --note \"<their own words>\""
             );
-            let relay_call = format!("canon briefs approve{ids} --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>");
+            let relay_call = format!(
+                "canon briefs approve{ids} --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>"
+            );
             let call_args = crate::relay::Call {
                 via: relayed_via.as_deref(),
                 actor: actor.as_deref(),
@@ -117,7 +119,7 @@ pub fn run(cmd: BriefCommand) -> ExitCode {
                     return ExitCode::from(
                         denied_with_delegation(e, &root, &change_ids)
                             .emit("canon briefs approve", json),
-                    )
+                    );
                 }
             };
             // The entries were checked by `validators::check` before this ran.
@@ -158,10 +160,16 @@ fn denied_with_delegation(
     ) {
         (Some((call, requires)), Some(hint)) => {
             let when = match requires {
-                crate::delegation::Requires::CleanPlanReview => "once an independent plan review of the brief is clean (`canon briefs get <change>` says where it stands)",
-                crate::delegation::Requires::ApproverReading => "and no plan review once you have read the brief (`canon briefs get <change> --body`)",
+                crate::delegation::Requires::CleanPlanReview => {
+                    "once an independent plan review of the brief is clean (`canon briefs get <change>` says where it stands)"
+                }
+                crate::delegation::Requires::ApproverReading => {
+                    "and no plan review once you have read the brief (`canon briefs get <change> --body`)"
+                }
             };
-            let hint = format!("the owner delegated this approval to your role in .canon/policy.yaml (delegation): run `{call}`, which needs no human's answer {when}; otherwise, {hint}");
+            let hint = format!(
+                "the owner delegated this approval to your role in .canon/policy.yaml (delegation): run `{call}`, which needs no human's answer {when}; otherwise, {hint}"
+            );
             error.hint(atip::Hint::text(hint))
         }
         _ => error,

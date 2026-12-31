@@ -2,7 +2,7 @@
 
 use super::find::{self, Found};
 use super::place::Place;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 fn none(argument: &str, given: &str, why: &str) -> CliError {
     refused("WORK_NOT_FOUND", format!("no work `{given}`{why}"))

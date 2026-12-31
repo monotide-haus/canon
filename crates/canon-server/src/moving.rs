@@ -12,14 +12,14 @@
 use std::path::Path;
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::code::{self, Code};
 use crate::git::Git;
 use crate::import::{check_out, index_scenarios, save};
-use crate::run::{Code as _, Folder, Records as _, Repository, StoreError, Writer, RECORDS_REF};
+use crate::run::{Code as _, Folder, RECORDS_REF, Records as _, Repository, StoreError, Writer};
 use crate::store::{
-    at, entries, init, is_closed, revision, set_closed, unavailable, Store, CANON_YAML,
+    CANON_YAML, Store, at, entries, init, is_closed, revision, set_closed, unavailable,
 };
 use crate::works;
 

@@ -6,8 +6,8 @@
 //! using Ed25519; `canon-gate` verifies the signature in process against the
 //! JSON signer list (`allowed-signers.schema.json`).
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -210,7 +210,7 @@ pub fn ed25519_raw_public_key(spki_der: &[u8]) -> Result<[u8; 32], &'static str>
 /// Compute the `sha256:<64-lower-hex>` fingerprint of an Ed25519 SPKI DER public key (D3).
 pub fn ed25519_spki_fingerprint(spki_der: &[u8]) -> Result<String, &'static str> {
     let _ = ed25519_raw_public_key(spki_der)?;
-    Ok(format!("sha256:{:x}", Sha256::digest(spki_der)))
+    Ok(sha256_digest(spki_der))
 }
 
 /// Encode a raw 32-byte Ed25519 public key as 44-byte RFC 8410 SPKI DER.
@@ -230,9 +230,26 @@ pub fn decode_spki_base64(b64: &str) -> Result<Vec<u8>, &'static str> {
     Ok(der)
 }
 
+/// Encode bytes as lowercase hex.
+pub fn hex_lower(bytes: impl AsRef<[u8]>) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let raw = bytes.as_ref();
+    let mut out = String::with_capacity(raw.len() * 2);
+    for &b in raw {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
+/// Compute lowercase 64-char SHA-256 hex over arbitrary bytes.
+pub fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
+    hex_lower(Sha256::digest(bytes.as_ref()))
+}
+
 /// Compute `sha256:<64-lower-hex>` over arbitrary UTF-8 text (e.g. rollback `--reason`).
-pub fn sha256_digest(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
+pub fn sha256_digest(bytes: impl AsRef<[u8]>) -> String {
+    format!("sha256:{}", sha256_hex(bytes))
 }
 
 /// Why an Ed25519 signature intake failed before cryptographic verification.
@@ -253,10 +270,10 @@ pub fn decode_ed25519_signature(input: &[u8]) -> Result<[u8; 64], SignatureDecod
     if input.is_empty() || input.iter().all(u8::is_ascii_whitespace) {
         return Err(SignatureDecodeError::Empty);
     }
-    if let Ok(text) = std::str::from_utf8(input) {
-        if text.contains("-----BEGIN SSH SIGNATURE-----") {
-            return Err(SignatureDecodeError::SshSignatureRetired);
-        }
+    if let Ok(text) = std::str::from_utf8(input)
+        && text.contains("-----BEGIN SSH SIGNATURE-----")
+    {
+        return Err(SignatureDecodeError::SshSignatureRetired);
     }
     if input.len() == 64 {
         let mut sig = [0u8; 64];
@@ -343,15 +360,17 @@ mod tests {
         };
         let promo_jcs = promo.jcs_bytes().unwrap();
         let promo_pae = dsse_pae(STRATEGY_PROMOTION_PAYLOAD_TYPE, &promo_jcs);
-        assert!(promo_pae.starts_with(
-            format!(
-                "DSSEv1 {} {} {} ",
-                STRATEGY_PROMOTION_PAYLOAD_TYPE.len(),
-                STRATEGY_PROMOTION_PAYLOAD_TYPE,
-                promo_jcs.len()
+        assert!(
+            promo_pae.starts_with(
+                format!(
+                    "DSSEv1 {} {} {} ",
+                    STRATEGY_PROMOTION_PAYLOAD_TYPE.len(),
+                    STRATEGY_PROMOTION_PAYLOAD_TYPE,
+                    promo_jcs.len()
+                )
+                .as_bytes()
             )
-            .as_bytes()
-        ));
+        );
 
         // 3. Strategy rollback
         let rollback = StrategyRollbackStatement {
@@ -364,15 +383,17 @@ mod tests {
         };
         let rollback_jcs = rollback.jcs_bytes().unwrap();
         let rollback_pae = dsse_pae(STRATEGY_ROLLBACK_PAYLOAD_TYPE, &rollback_jcs);
-        assert!(rollback_pae.starts_with(
-            format!(
-                "DSSEv1 {} {} {} ",
-                STRATEGY_ROLLBACK_PAYLOAD_TYPE.len(),
-                STRATEGY_ROLLBACK_PAYLOAD_TYPE,
-                rollback_jcs.len()
+        assert!(
+            rollback_pae.starts_with(
+                format!(
+                    "DSSEv1 {} {} {} ",
+                    STRATEGY_ROLLBACK_PAYLOAD_TYPE.len(),
+                    STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+                    rollback_jcs.len()
+                )
+                .as_bytes()
             )
-            .as_bytes()
-        ));
+        );
     }
 
     #[test]

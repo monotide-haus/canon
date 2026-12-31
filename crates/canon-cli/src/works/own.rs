@@ -4,7 +4,7 @@ use super::arguments::at;
 use super::find::Found;
 use super::hold::{self, Caller, Hold};
 use super::place::Place;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// The hold `caller` has on the work, which must be the one with `number` when the call names it.
 ///
@@ -18,10 +18,11 @@ pub(crate) fn require(
 ) -> Result<Hold, CliError> {
     let conn = place.db.conn();
     let held = hold::read(conn, &place.here, &found.id)?;
-    if let Some(held) = &held {
-        if held.is_of(caller) && number.is_none_or(|number| number == held.number) {
-            return Ok(held.clone());
-        }
+    if let Some(held) = &held
+        && held.is_of(caller)
+        && number.is_none_or(|number| number == held.number)
+    {
+        return Ok(held.clone());
     }
     let now = held.as_ref().map_or_else(
         || "nobody holds it".to_string(),

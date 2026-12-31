@@ -23,10 +23,10 @@ use canon_server::config::Config;
 use canon_server::github::{App, Clock};
 use canon_server::run::{Code, Folder, Found, Placed, Records, Repository, StoreError, Writer};
 use canon_server::works::Works;
-use fixture::{canon, canon_binary, files, finding, git, Fixture, CHANGE, REPOSITORY};
+use fixture::{CHANGE, Fixture, REPOSITORY, canon, canon_binary, files, finding, git};
 use git_host::Host;
 use ring::{hmac, signature};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 const SIGNING_KEY: &[u8] = include_bytes!("fixtures/oidc-test-key.pk8");
 const WEBHOOK_SECRET: &str = "the-webhook-secret-of-this-test";

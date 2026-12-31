@@ -23,10 +23,10 @@ use chrono::{DateTime, TimeZone, Utc};
 
 use crate::plan_adapter::PlanParseOutcome;
 use crate::plan_writeback::{
-    reject_multi_line_note, FlipDocOutcome, PlanTaskLocation, WriteBackError,
+    FlipDocOutcome, PlanTaskLocation, WriteBackError, reject_multi_line_note,
 };
 use crate::scanner::scan_dir;
-use crate::task_rows::{self, format_line, parse_line, TaskRow};
+use crate::task_rows::{self, TaskRow, format_line, parse_line};
 
 /// Where one layout of the change-dir grammar keeps its files (0.17 D2).
 /// canon's own `.canon/changes/<change>/brief.md` is the layout; it names
@@ -561,11 +561,9 @@ fn collect_rows(text: &str) -> Vec<RowWithBody> {
             body_open = false;
             continue;
         }
-        if body_open {
-            if let Some(last) = pending.last_mut() {
-                last.dep_text.push(' ');
-                last.dep_text.push_str(trimmed);
-            }
+        if body_open && let Some(last) = pending.last_mut() {
+            last.dep_text.push(' ');
+            last.dep_text.push_str(trimmed);
         }
     }
     pending
@@ -874,7 +872,10 @@ mod tests {
 
         let change = find_change(&outcome, "add-widget");
         assert_eq!(change.title, "add-widget");
-        assert_eq!(change.summary, "Adds a widget capability to the demo surface, closing a gap flagged during the s17 fixture design review.");
+        assert_eq!(
+            change.summary,
+            "Adds a widget capability to the demo surface, closing a gap flagged during the s17 fixture design review."
+        );
         assert_eq!(
             change.status,
             ChangeStatus::InProgress,
@@ -956,10 +957,12 @@ mod tests {
         let outcome = parse_fixture();
         let change = find_change(&outcome, "brief-only-change");
         assert_eq!(change.status, ChangeStatus::Proposed);
-        assert!(outcome
-            .tasks
-            .iter()
-            .all(|t| !t.task_id.as_str().starts_with("brief-only-change#")));
+        assert!(
+            outcome
+                .tasks
+                .iter()
+                .all(|t| !t.task_id.as_str().starts_with("brief-only-change#"))
+        );
     }
 
     /// 0.19 D1, 0.31: a PRD brief has no `## Why`; its summary is the first
@@ -1002,28 +1005,36 @@ mod tests {
     #[test]
     fn a_bad_basename_skips_the_whole_dir_counted_malformed_siblings_unaffected() {
         let outcome = parse_fixture();
-        assert!(outcome
-            .changes
-            .iter()
-            .all(|c| c.change_id.as_str() != "Bad_Slug!"));
+        assert!(
+            outcome
+                .changes
+                .iter()
+                .all(|c| c.change_id.as_str() != "Bad_Slug!")
+        );
         // Every well-formed sibling still imports.
-        assert!(outcome
-            .changes
-            .iter()
-            .any(|c| c.change_id.as_str() == "add-widget"));
-        assert!(outcome
-            .changes
-            .iter()
-            .any(|c| c.change_id.as_str() == "all-done-change"));
+        assert!(
+            outcome
+                .changes
+                .iter()
+                .any(|c| c.change_id.as_str() == "add-widget")
+        );
+        assert!(
+            outcome
+                .changes
+                .iter()
+                .any(|c| c.change_id.as_str() == "all-done-change")
+        );
     }
 
     #[test]
     fn a_missing_brief_md_skips_the_whole_dir_even_with_a_readable_tasks_md() {
         let outcome = parse_fixture();
-        assert!(outcome
-            .changes
-            .iter()
-            .all(|c| c.change_id.as_str() != "missing-brief-change"));
+        assert!(
+            outcome
+                .changes
+                .iter()
+                .all(|c| c.change_id.as_str() != "missing-brief-change")
+        );
         assert!(
             outcome
                 .tasks
@@ -1078,14 +1089,18 @@ mod tests {
         // The malformed entries above sit ALONGSIDE, never instead of,
         // every well-formed sibling's successful import (s18 spec: "A
         // malformed change dir still does not sink sibling imports").
-        assert!(outcome
-            .changes
-            .iter()
-            .any(|c| c.change_id.as_str() == "add-widget"));
-        assert!(outcome
-            .changes
-            .iter()
-            .any(|c| c.change_id.as_str() == "all-done-change"));
+        assert!(
+            outcome
+                .changes
+                .iter()
+                .any(|c| c.change_id.as_str() == "add-widget")
+        );
+        assert!(
+            outcome
+                .changes
+                .iter()
+                .any(|c| c.change_id.as_str() == "all-done-change")
+        );
         assert!(!outcome.malformed.is_empty());
     }
 
@@ -1133,8 +1148,8 @@ mod tests {
     }
 
     #[test]
-    fn one_malformed_covers_token_is_dropped_and_counted_under_a_named_diagnostic_without_sinking_the_row(
-    ) {
+    fn one_malformed_covers_token_is_dropped_and_counted_under_a_named_diagnostic_without_sinking_the_row()
+     {
         let outcome = parse_fixture();
         let task = find_task(&outcome, "covers-change#1.2");
         assert_eq!(
@@ -1145,7 +1160,9 @@ mod tests {
             ]
         );
         assert_eq!(
-            outcome.unmapped.get(&format!("{DIAG_MALFORMED_SCENARIO_REF}:covers-change#1.2")),
+            outcome
+                .unmapped
+                .get(&format!("{DIAG_MALFORMED_SCENARIO_REF}:covers-change#1.2")),
             Some(&1),
             "the malformed diagnostic surfaces in the pass summary named per row (task_id embedded in the key)"
         );
@@ -1222,12 +1239,17 @@ mod tests {
             "the row itself still imports — a dropped reference is never an import failure"
         );
         assert_eq!(
-            outcome.unmapped.get(&format!("{DIAG_UNRESOLVABLE_TASK_DEP}:deps-change#1.5")),
+            outcome
+                .unmapped
+                .get(&format!("{DIAG_UNRESOLVABLE_TASK_DEP}:deps-change#1.5")),
             Some(&1),
             "the drop surfaces in the pass summary named per row (task_id embedded in the key), exactly like a malformed covers token"
         );
         assert!(
-            outcome.malformed.iter().all(|e| !e.path.contains("deps-change")),
+            outcome
+                .malformed
+                .iter()
+                .all(|e| !e.path.contains("deps-change")),
             "an unresolvable reference is an `unmapped` diagnostic, never a `malformed` construct: {:?}",
             outcome.malformed
         );
@@ -1239,7 +1261,10 @@ mod tests {
         let task = find_task(&outcome, "deps-change#1.6");
         assert!(task.depends_on.is_empty());
         assert!(
-            !outcome.unmapped.keys().any(|k| k.starts_with(DIAG_UNRESOLVABLE_TASK_DEP) && k.ends_with("#1.6")),
+            !outcome
+                .unmapped
+                .keys()
+                .any(|k| k.starts_with(DIAG_UNRESOLVABLE_TASK_DEP) && k.ends_with("#1.6")),
             "prose the grammar correctly declines to read must not even produce a diagnostic — a false-positive diagnostic is noise, not signal"
         );
     }
@@ -1306,7 +1331,10 @@ mod tests {
 
     #[test]
     fn dependency_refs_never_reads_a_version_number_a_flat_number_or_a_phase_label() {
-        assert!(dependency_refs("depends on `cel` 0.14.0, not the").is_empty(), "an intervening token between marker and number kills the match — this is the version-number guard");
+        assert!(
+            dependency_refs("depends on `cel` 0.14.0, not the").is_empty(),
+            "an intervening token between marker and number kills the match — this is the version-number guard"
+        );
         assert!(
             dependency_refs("transitively depends on `cel-parser` 0.10.1, the EXACT").is_empty()
         );
@@ -1332,7 +1360,8 @@ mod tests {
     #[test]
     fn dotted_nesting_alone_never_produces_a_dependency() {
         assert!(
-            dependency_refs("refine the parser introduced under 6, reusing 6.1's fixture").is_empty(),
+            dependency_refs("refine the parser introduced under 6, reusing 6.1's fixture")
+                .is_empty(),
             "a child row never implicitly depends on its parent (or on a sibling it merely mentions) — only an explicit marker declares a dependency"
         );
     }
@@ -1413,7 +1442,10 @@ mod tests {
             "neither stand-in row declares anything"
         );
         assert!(
-            outcome.unmapped.keys().all(|k| !k.starts_with(DIAG_UNRESOLVABLE_TASK_DEP)),
+            outcome
+                .unmapped
+                .keys()
+                .all(|k| !k.starts_with(DIAG_UNRESOLVABLE_TASK_DEP)),
             "`after the first import pass`/`after the second (idempotent) pass` must not even produce a diagnostic: {:?}",
             outcome.unmapped
         );
@@ -1423,7 +1455,10 @@ mod tests {
     fn two_parses_of_the_same_snapshot_are_byte_identical() {
         let first = parse_fixture();
         let second = parse_fixture();
-        assert_eq!(first, second, "fixed actor + mtime-derived at + deterministic discovery order -> no wall-clock drift between runs");
+        assert_eq!(
+            first, second,
+            "fixed actor + mtime-derived at + deterministic discovery order -> no wall-clock drift between runs"
+        );
     }
 
     #[test]

@@ -9,13 +9,13 @@ use super::arguments::at;
 use super::compare::is_repository;
 use super::find;
 use super::hold;
-use super::place::{db_error, writer, Place};
+use super::place::{Place, db_error, writer};
 use super::record::{self, Recorder};
 use super::report::{SettledReleaseWait, UnblockedWork, WorkSettleReleasedReport};
 use super::stops::{parse_release_ref, parse_semver, semver_ge};
 use super::view;
 use crate::cli::works::WorkSettleReleasedArgs;
-use crate::cli_error::{failed, refused, CliError};
+use crate::cli_error::{CliError, failed, refused};
 use crate::context::resolve_repo_root;
 
 /// Stateless argument checks for `canon works settle-released` (called from `validators::run`).

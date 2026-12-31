@@ -9,13 +9,13 @@ use canon_model::evidence::{EvidenceViolation, RawRecord};
 #[cfg(doc)]
 use super::cache::scans_on_this_thread;
 use super::cache::{
-    load_candidate, load_candidates, load_each, read_counted, read_validated, remembered,
-    FileStamp, SCANS,
+    FileStamp, SCANS, load_candidate, load_candidates, load_each, read_counted, read_validated,
+    remembered,
 };
-use super::names::{name_key, refused_symlink, Candidate, Listed, RecordNames};
+use super::names::{Candidate, Listed, RecordNames, name_key, refused_symlink};
 use super::namespaced::ForeignNamespace;
 use super::{
-    unscannable, validate_file, CorpusScanResult, GitTier, ScanResult, SharedRead, SharedScanResult,
+    CorpusScanResult, GitTier, ScanResult, SharedRead, SharedScanResult, unscannable, validate_file,
 };
 use crate::evidence_files;
 use crate::evidence_files::EvidenceFile;
@@ -62,7 +62,7 @@ impl GitTier {
                 return Err(StoreError::Scan {
                     path: kind_dir,
                     source,
-                })
+                });
             }
         };
         if kind_metadata.file_type().is_symlink() {
@@ -470,7 +470,7 @@ impl GitTier {
                 return Err(StoreError::Scan {
                     path: self.root.clone(),
                     source,
-                })
+                });
             }
         };
         for entry in entries {
@@ -520,13 +520,13 @@ impl GitTier {
         let entries = match crate::eio::read_dir(self.absolute(dir)) {
             Ok(entries) => entries,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                return Ok((records, violations))
+                return Ok((records, violations));
             }
             Err(source) => {
                 return Err(StoreError::Scan {
                     path: self.absolute(dir),
                     source,
-                })
+                });
             }
         };
         let mut names: Vec<String> = Vec::new();

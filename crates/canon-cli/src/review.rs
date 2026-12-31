@@ -68,7 +68,7 @@
 use std::path::{Path, PathBuf};
 
 use canon_gate::freshness::current_pins;
-use canon_gate::review_gate::{fixes_read, FixedBlocker};
+use canon_gate::review_gate::{FixedBlocker, fixes_read};
 use canon_gate::{GateContext, GateCtx};
 use canon_ingest::contract;
 use canon_model::ids::JoinKeyError;
@@ -88,12 +88,12 @@ use crate::advisory::Tolerance;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 
+pub use crate::review_brief::{PlanArgs, ReviewBriefReport, run_brief};
 pub(crate) use crate::review_brief::{check_escalation, plan_digest_of};
-pub use crate::review_brief::{run_brief, PlanArgs, ReviewBriefReport};
 pub(crate) use crate::review_surface::check_surface_args;
 pub use crate::review_surface::{
-    parse_surface_slug, run_surface, surface_fidelity_parser, surface_verdict_parser,
-    ReviewSurfaceReport, SurfaceArgs, SurfaceSlugError,
+    ReviewSurfaceReport, SurfaceArgs, SurfaceSlugError, parse_surface_slug, run_surface,
+    surface_fidelity_parser, surface_verdict_parser,
 };
 
 /// `--project`'s `clap` value parser.
@@ -128,7 +128,9 @@ pub fn outcome_parser() -> impl clap::builder::TypedValueParser<Value = ReviewOu
 /// `--reviewer-provider|model|harness` was not a clean label.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RuntimeLabelError {
-    #[error("`{0}` is not a runtime label: it must be non-empty, without surrounding whitespace or control characters")]
+    #[error(
+        "`{0}` is not a runtime label: it must be non-empty, without surrounding whitespace or control characters"
+    )]
     Malformed(String),
 }
 
@@ -255,10 +257,10 @@ pub(crate) fn collect_authoring_sessions(
                 }
             }
             for ev in latest_by_slot.into_values() {
-                if let Some(session) = &ev.envelope.actor.session_id {
-                    if !session.as_str().is_empty() {
-                        sessions.insert(session.as_str().to_string());
-                    }
+                if let Some(session) = &ev.envelope.actor.session_id
+                    && !session.as_str().is_empty()
+                {
+                    sessions.insert(session.as_str().to_string());
                 }
             }
         };
@@ -305,10 +307,10 @@ pub(crate) fn collect_authoring_sessions(
             }
         }
         for ev in latest_by_task_slot.into_values() {
-            if let Some(session) = &ev.envelope.actor.session_id {
-                if !session.as_str().is_empty() {
-                    sessions.insert(session.as_str().to_string());
-                }
+            if let Some(session) = &ev.envelope.actor.session_id
+                && !session.as_str().is_empty()
+            {
+                sessions.insert(session.as_str().to_string());
             }
         }
     }
@@ -487,11 +489,13 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     ) {
         Ok(bound) => bound,
         Err(e) => {
-            let refusal =
-                crate::cli_error::refused(artifact_code(e.kind()), e.message().to_string())
-                    .hint(atip::Hint::text(
-                    "`canon schema reviews.scenario` lists the artifact options and their limits",
-                ));
+            let refusal = crate::cli_error::refused(
+                artifact_code(e.kind()),
+                e.message().to_string(),
+            )
+            .hint(atip::Hint::text(
+                "`canon schema reviews.scenario` lists the artifact options and their limits",
+            ));
             let refusal = match e.hint() {
                 Some(hint) => refusal.hint(atip::Hint::text(hint)),
                 None => refusal,
@@ -619,7 +623,11 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         if let Some((workflow, step)) = &tag {
             review = review.with_workflow_tag(workflow, step);
         }
-        let pinned = format!("{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged", change.as_str(), digest.as_str());
+        let pinned = format!(
+            "{cmd}: pinned change {} at brief digest {}; the review counts only while the brief's contract is unchanged",
+            change.as_str(),
+            digest.as_str()
+        );
         review.pins = Some(ReviewPins {
             scenario_digest: digest,
             scenario_digest_scope: PinnedSpec::Brief,
@@ -759,7 +767,11 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         let id = stored_id
             .as_deref()
             .map_or_else(String::new, |id| format!(" (review id {id})"));
-        crate::say!(args.json, "{cmd}: unchanged — an identical review of {scenario} is already {}{id}; nothing written", existing.describe());
+        crate::say!(
+            args.json,
+            "{cmd}: unchanged — an identical review of {scenario} is already {}{id}; nothing written",
+            existing.describe()
+        );
     }
     let reviews: Vec<(Review, String)> = reviews
         .into_iter()
@@ -921,8 +933,8 @@ pub(crate) fn stored_review_id(
 }
 
 /// `--verdict`'s `clap` value parser on `reviews brief`: one of the two plan verdicts, so the spec lists them as `possibleValues`.
-pub fn plan_verdict_parser(
-) -> impl clap::builder::TypedValueParser<Value = canon_model::PlanVerdict> {
+pub fn plan_verdict_parser()
+-> impl clap::builder::TypedValueParser<Value = canon_model::PlanVerdict> {
     crate::cli_error::closed_set(
         canon_model::PlanVerdict::ALL
             .iter()
@@ -980,7 +992,10 @@ fn chore_brief_text(repo: &Path, change: &ChangeId) -> Result<String, String> {
         )
     })?;
     if !crate::brief_check::is_chore(&text) {
-        return Err(format!("change `{}` is not a chore: its brief does not mark it one, and a feature is reviewed per scenario", change.as_str()));
+        return Err(format!(
+            "change `{}` is not a chore: its brief does not mark it one, and a feature is reviewed per scenario",
+            change.as_str()
+        ));
     }
     Ok(text)
 }

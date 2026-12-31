@@ -7,7 +7,7 @@ use canon_gate::asked::{covers, is_excluded};
 use canon_gate::lint::{At, Level, Options, RuleId};
 use canon_gate::policy::subject_status_name;
 use canon_gate::remedy::{brief_review_step, is_reverify, look_step};
-use canon_gate::review_gate::{review_gap, wants_distinct_actor, ReviewGapKind};
+use canon_gate::review_gate::{ReviewGapKind, review_gap, wants_distinct_actor};
 use canon_gate::spec_coverage::{
     case_gaps, latest_scenarios, subject_change_ids, subject_scenarios,
 };
@@ -18,7 +18,7 @@ use crate::brief::BriefStatus;
 use crate::status::report::{
     FlowScenarioState, FlowStep, MissingCase, SetAsideChange, SetAsideScenario, SubjectSummary,
 };
-use crate::status::totals::{evidence_totals, latest_approval, JunitEvidence};
+use crate::status::totals::{JunitEvidence, evidence_totals, latest_approval};
 #[cfg(doc)]
 use crate::status::{assemble::attach_replacements, totals::junit_index};
 
@@ -154,12 +154,11 @@ pub(crate) fn summarize(
         validated += usize::from(canon_gate::acceptance::is_validated(ctx, scenario));
         if canon_gate::acceptance::uncovered_divergence(ctx, scenario).is_some() {
             divergent += 1;
-        } else if canon_gate::acceptance::is_accepted(ctx, scenario) {
-            if let Some(canon_gate::acceptance::Held::Holds(acceptance)) =
+        } else if canon_gate::acceptance::is_accepted(ctx, scenario)
+            && let Some(canon_gate::acceptance::Held::Holds(acceptance)) =
                 canon_gate::acceptance::held(ctx, scenario)
-            {
-                accepted_divergences.push(acceptance.line());
-            }
+        {
+            accepted_divergences.push(acceptance.line());
         }
     }
     let gaps: Vec<ReviewGapKind> = counted

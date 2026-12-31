@@ -104,7 +104,7 @@ impl Turn<'_> {
                 Err(TryLockError::WouldBlock) => {
                     return Err(StoreError::Host(
                         "another canon-server process works with the git host".to_string(),
-                    ))
+                    ));
                 }
             }
         }

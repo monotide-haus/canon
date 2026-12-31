@@ -5,7 +5,7 @@ use std::path::Path;
 use serde_yaml::Value;
 
 use crate::brief_refs::anchors::{anchors_of, normalize, yaml_block_after};
-use crate::brief_refs::{glob_matches, SECTION};
+use crate::brief_refs::{SECTION, glob_matches};
 use crate::cli_error::CliError;
 
 // ───────────────────────────── the setting ─────────────────────────────
@@ -94,7 +94,7 @@ fn only_keys(map: &serde_yaml::Mapping, key: &str, allowed: &[&str]) -> Result<(
                             .collect::<Vec<_>>()
                             .join(", ")
                     ),
-                ))
+                ));
             }
             None => return Err(problem(key, "has a key that is not text")),
         }
@@ -139,7 +139,7 @@ impl RequireRefs {
                 return Err(crate::read_cause::config_error(format!(
                     "cannot read `{}`: {e}",
                     path.display()
-                )))
+                )));
             }
         };
         let doc = crate::one_answer::parse_config(&text).map_err(|e| {
@@ -304,7 +304,7 @@ fn design_of(value: &Value, key: &str) -> Result<Design, Problem> {
             return Err(problem(
                 paths_key,
                 "is required: a list of path globs of the design files",
-            ))
+            ));
         }
         Some(Value::Sequence(items)) => items
             .iter()
@@ -336,7 +336,7 @@ fn design_of(value: &Value, key: &str) -> Result<Design, Problem> {
             return Err(problem(
                 format!("{key}.pin"),
                 "must be `default-branch`, or be left out",
-            ))
+            ));
         }
     };
     Ok(Design {
@@ -357,7 +357,7 @@ fn module_map_of(repo: &Path, value: &Value) -> Result<ModuleMap, Problem> {
             return Err(problem(
                 map_key,
                 "is required: `<file>#<anchor>` of the module map",
-            ))
+            ));
         }
         Some(_) => return Err(problem(map_key, "must be text, `<file>#<anchor>`")),
     };
@@ -404,7 +404,12 @@ fn module_map_of(repo: &Path, value: &Value) -> Result<ModuleMap, Problem> {
     })?;
     let names = module_names(&doc);
     if names.is_empty() {
-        return Err(problem(map_key, format!("the `yaml` block after `#{anchor}` in `{file}` lists no module (`modules[].name`, or a mapping of names)")));
+        return Err(problem(
+            map_key,
+            format!(
+                "the `yaml` block after `#{anchor}` in `{file}` lists no module (`modules[].name`, or a mapping of names)"
+            ),
+        ));
     }
     Ok(ModuleMap {
         file: file.to_string(),

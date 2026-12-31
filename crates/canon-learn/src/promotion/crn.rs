@@ -277,11 +277,7 @@ pub fn decompose_band_variance(
         0.0
     } else if ms_residual == 0.0 {
         // Zero measured noise: any real spread is unambiguous.
-        if ss_config > 0.0 {
-            f64::INFINITY
-        } else {
-            0.0
-        }
+        if ss_config > 0.0 { f64::INFINITY } else { 0.0 }
     } else {
         ms_config / ms_residual
     };
@@ -667,7 +663,12 @@ fn promotion_reason(regime_key: &RegimeKey, batch: &ContrastBatch, promoted: boo
             format!(
                 "{regime_key}: omnibus effect real (F={:.4}, df_residual={}) but the independent paired contrast \
                  between {:?} and {:?} is not significant (mean_diff={:.4}, n_panels={})",
-                d.f_ratio, d.df_residual, batch.labels[0], batch.labels[1], pc.mean_diff, pc.n_panels
+                d.f_ratio,
+                d.df_residual,
+                batch.labels[0],
+                batch.labels[1],
+                pc.mean_diff,
+                pc.n_panels
             )
         };
     }
@@ -711,7 +712,7 @@ impl PromotionGate for CrnPromotionGate {
             Err(reason) => {
                 return PromotionDecision::Reject {
                     reason: format!("{regime_key}: {reason}"),
-                }
+                };
             }
         };
         let promoted = corroborated_effect(&batch);
@@ -1017,17 +1018,19 @@ mod tests {
 
     #[test]
     fn crn_gate_rejects_when_no_crn_tags_present() {
-        let samples = vec![Trajectory::new(
-            TrajectoryId::new(),
-            regime("sim"),
-            "untagged",
-            "no crn identity",
-            vec![verdict("sim")],
-            fixed_as_of(),
-            vec![],
-        )
-        .unwrap()
-        .with_verdict_record(TrajectoryVerdict::new(VerdictOutcome::Success, 0.9))];
+        let samples = vec![
+            Trajectory::new(
+                TrajectoryId::new(),
+                regime("sim"),
+                "untagged",
+                "no crn identity",
+                vec![verdict("sim")],
+                fixed_as_of(),
+                vec![],
+            )
+            .unwrap()
+            .with_verdict_record(TrajectoryVerdict::new(VerdictOutcome::Success, 0.9)),
+        ];
         let decision = CrnPromotionGate.evaluate(&regime("sim"), &samples, fixed_as_of());
         assert!(!decision.is_promote());
     }

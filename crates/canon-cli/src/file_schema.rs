@@ -400,18 +400,22 @@ works:
                 .map(|p| p.len()),
             Some(2)
         );
-        assert!(crate::language::declared_from_yaml(EVERY_SECTION)
-            .unwrap()
-            .is_some());
+        assert!(
+            crate::language::declared_from_yaml(EVERY_SECTION)
+                .unwrap()
+                .is_some()
+        );
         assert_eq!(
             crate::write_mode::configured_promote_mode(&canon_yaml).unwrap(),
             canon_model::files::canon_yaml::PromoteMode::Auto
         );
         assert_eq!(crate::relay::relay_allowed(repo), Ok(false));
         assert_eq!(crate::git_rev::code_exclude(repo).unwrap(), ["docs/**"]);
-        assert!(crate::brief_refs::RequireRefs::load(repo)
-            .unwrap()
-            .is_some());
+        assert!(
+            crate::brief_refs::RequireRefs::load(repo)
+                .unwrap()
+                .is_some()
+        );
         let learn = canon_learn::LearnConfig::from_manifest(EVERY_SECTION).unwrap();
         assert_eq!(learn.extra_roles.len(), 1);
         let webhook = canon_learn::WebhookConfig::from_manifest(EVERY_SECTION).unwrap();

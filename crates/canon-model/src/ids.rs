@@ -26,7 +26,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use schemars::{json_schema, JsonSchema, SchemaGenerator};
+use schemars::{JsonSchema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 

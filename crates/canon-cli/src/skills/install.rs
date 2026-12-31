@@ -4,6 +4,10 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use super::InstallReport;
+use super::InstalledSkill;
+use super::Lock;
+use super::LockEntry;
 use super::bundle::canonical_bundle;
 use super::directory_sources::install_legacy;
 use super::disk::reject_symlink_path;
@@ -26,16 +30,12 @@ use super::orphans::preview_prune;
 use super::orphans::projection_key_root;
 use super::orphans::prune_orphans;
 use super::outcome::CanonicalInstallReport;
-use super::provider::harness_flags_text;
+use super::provider::ALL_PROVIDERS;
 use super::provider::Provider;
 use super::provider::ProviderOrigin;
-use super::provider::ALL_PROVIDERS;
+use super::provider::harness_flags_text;
 use super::selection::planned_config;
 use super::selection::select_providers;
-use super::InstallReport;
-use super::InstalledSkill;
-use super::Lock;
-use super::LockEntry;
 
 /// The install command for `providers`: what rewrites an outdated lock or
 /// migrates a legacy Codex projection.

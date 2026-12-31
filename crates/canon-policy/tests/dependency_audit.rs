@@ -40,6 +40,9 @@ fn dependency_graph_excludes_cel_parser() {
     );
 
     for banned in BANNED {
-        assert!(!tree.to_lowercase().contains(&banned.to_lowercase()), "canon-policy's dependency graph must never contain `{banned}` (design D1) — found it in:\n{tree}");
+        assert!(
+            !tree.to_lowercase().contains(&banned.to_lowercase()),
+            "canon-policy's dependency graph must never contain `{banned}` (design D1) — found it in:\n{tree}"
+        );
     }
 }

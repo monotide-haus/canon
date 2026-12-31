@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 use crate::envelope::RecordKind;
 use crate::envelope_check::{validate_kind_matches_content, validate_line};
 use crate::evidence::{EvidenceViolation, FailureClass, RawRecord};
-use crate::layout::{components, split_stem, DIGEST_LEN};
+use crate::layout::{DIGEST_LEN, components, split_stem};
 
 /// The extension of an evidence file.
 pub const EXTENSION: &str = "jsonl";
@@ -46,7 +46,7 @@ pub fn identity(json: &Value) -> String {
     held("digest").or_else(|| held(ORIGINAL)).map_or_else(
         || {
             let text = serde_json::to_vec(json).expect("a JSON value always serializes");
-            format!("{:x}", Sha256::digest(text))
+            crate::sha256_hex(text)
         },
         str::to_string,
     )

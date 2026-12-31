@@ -6,15 +6,15 @@ use std::collections::BTreeMap;
 use canon_model::work_event::NotCompared;
 use rusqlite::params;
 
-use super::compare::{not_compared, works_with, ItemRef};
-use super::db::{one_moment, DbError};
+use super::compare::{ItemRef, not_compared, works_with};
+use super::db::{DbError, one_moment};
 use super::find;
-use super::place::{reader, Place};
+use super::place::{Place, reader};
 use super::report::{RepositoryAnswer, WordAnswer, WorkSearchReport};
 use super::target::may_be_there;
 use super::view;
 use crate::cli::works::WorkSearchArgs;
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
 
 /// A work that was found.
@@ -79,7 +79,9 @@ fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
                     )),
             );
         }
-        let sql = format!("{FOUND} JOIN target ON target.work = work.key WHERE target.repository = ?1 AND target.item = ?2");
+        let sql = format!(
+            "{FOUND} JOIN target ON target.work = work.key WHERE target.repository = ?1 AND target.item = ?2"
+        );
         for (key, _, _, opened_at) in works(&place, &sql, params![item.repository, item.item])? {
             let hit = hits.entry(key).or_default();
             hit.current = view::is_current(&place, key)?;

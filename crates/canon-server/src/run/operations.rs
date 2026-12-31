@@ -11,8 +11,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
-use canon_model::server::{keeps_no_record, Run, SESSION_ORIGIN_ENV, UPLOAD_MAX_MIB};
-use canon_model::works_place::{AnswerGround, WorksNote, WorksPlace, WORKS_ENV};
+use canon_model::server::{Run, SESSION_ORIGIN_ENV, UPLOAD_MAX_MIB, keeps_no_record};
+use canon_model::works_place::{AnswerGround, WORKS_ENV, WorksNote, WorksPlace};
 use chrono::Utc;
 use serde_json::{Map, Value};
 
@@ -21,17 +21,17 @@ use super::answer::{
     name_pull_request, name_the_tip, text, without_folder, without_places,
 };
 use super::child::{canon_command, finish, own_environment};
-use super::idempotency::{receipt_of, Receipt};
-use super::kept::{is_kept, Moves};
+use super::idempotency::{Receipt, receipt_of};
+use super::kept::{Moves, is_kept};
 use super::permit::{check_paths, check_unread, is_about_works, is_full_sha, permit};
-use super::refusal::{invalid, no_code, store_refusal, AGAIN};
+use super::refusal::{AGAIN, invalid, no_code, store_refusal};
 use super::{
-    log_problem, Acting, Answer, Caller, Code, Folder, Found, Invocation, Kind, Output, Records,
-    Repositories, Repository, StoreError, Writer, Written, ARCHIVE_DIR, COMMIT_BOUND, FILE_LIMIT,
-    PULL_REQUEST_OPERATIONS, RUN_TIMEOUT,
+    ARCHIVE_DIR, Acting, Answer, COMMIT_BOUND, Caller, Code, FILE_LIMIT, Folder, Found, Invocation,
+    Kind, Output, PULL_REQUEST_OPERATIONS, RUN_TIMEOUT, Records, Repositories, Repository,
+    StoreError, Writer, Written, log_problem,
 };
-use crate::archive::{has_moved, Fetched, NoOriginals, Originals};
-use crate::catalog::{Operation, Served, DROPPED_ARGUMENTS};
+use crate::archive::{Fetched, NoOriginals, Originals, has_moved};
+use crate::catalog::{DROPPED_ARGUMENTS, Operation, Served};
 use crate::errors::error;
 use crate::line::Line;
 use crate::store::{at, records_held};
@@ -423,13 +423,13 @@ impl Operations {
                 Found::Found => {}
                 _ if gate => {}
                 Found::NotThere if self.code.is_without(call.repository) => {
-                    return Err(no_code(call.repository).field(format!("/{name}")))
+                    return Err(no_code(call.repository).field(format!("/{name}")));
                 }
                 Found::NotThere => {
                     return Err(
                         error("COMMIT_NOT_FOUND", format!("there is no commit {sha}"))
                             .field(format!("/{name}")),
-                    )
+                    );
                 }
                 Found::Unreachable(why) => {
                     log_problem("a commit cannot be looked for", &why);
@@ -559,13 +559,14 @@ impl Operations {
         }
         let revision = done.map_err(|problem| store_refusal(&problem))?;
         let run = ran.unwrap_or_else(|| Err(error("INTERNAL", "canon did not run")))?;
-        if writes && run.exit != 0 {
-            if let Some(code) = incomplete_code(&run) {
-                return Err(error(
-                    "WRITE_UNAVAILABLE",
-                    format!("canon stopped part-way ({code}); the server kept nothing of it"),
-                ));
-            }
+        if writes
+            && run.exit != 0
+            && let Some(code) = incomplete_code(&run)
+        {
+            return Err(error(
+                "WRITE_UNAVAILABLE",
+                format!("canon stopped part-way ({code}); the server kept nothing of it"),
+            ));
         }
         if let (true, 0, Some(written)) = (writes, run.exit, &self.written) {
             written.wrote(call.repository, call.operation, &call.input);
@@ -689,10 +690,11 @@ impl Operations {
             let mut answered = check_unread(folder.path, &call.input, &call.files)
                 .and_then(|()| self.spawn(folder, call, keep, None, place))
                 .map(|said| said.run);
-            if let Ok(run) = &mut answered {
-                if run.exit == 0 && left_to_the_tip(call) {
-                    name_the_tip(run, folder.commit, call.output);
-                }
+            if let Ok(run) = &mut answered
+                && run.exit == 0
+                && left_to_the_tip(call)
+            {
+                name_the_tip(run, folder.commit, call.output);
             }
             let mut commit = keep && answered.as_ref().is_ok_and(|run| run.exit == 0);
             if let (true, Some((key, fingerprint)), Ok(run)) = (commit, &receipt, &answered) {

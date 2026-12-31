@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use canon_model::{Envelope, RecordKind, Task, TaskStatus};
 
 use crate::atom::AtomRecord;
-use crate::checker::{check_directive, Diagnostic};
+use crate::checker::{Diagnostic, check_directive};
 use crate::manifest::snapshot::CapabilitySnapshot;
 use crate::span::Severity;
 
@@ -90,7 +90,7 @@ pub fn compile_task(
                 "E-ATOM-ENCODE",
                 format!("could not encode atom `{}` attrs: {e}", atom.id),
                 &atom.id,
-            )])
+            )]);
         }
     };
 
@@ -283,13 +283,15 @@ mod tests {
         assert_eq!(decompiled.tag, atom.tag);
         assert_eq!(decompiled.attrs, atom.attrs);
         // The decompiled atom itself passes validation (task 4.3's contract).
-        assert!(crate::checker::check_directive(
-            &decompiled.tag,
-            &decompiled.attrs,
-            &snap,
-            &decompiled.id
-        )
-        .is_empty());
+        assert!(
+            crate::checker::check_directive(
+                &decompiled.tag,
+                &decompiled.attrs,
+                &snap,
+                &decompiled.id
+            )
+            .is_empty()
+        );
 
         let task2 = compile_task(&decompiled, &snap, envelope()).expect("recompiles");
         assert_eq!(task1.task_id, task2.task_id);

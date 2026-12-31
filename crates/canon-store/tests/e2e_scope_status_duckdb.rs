@@ -145,7 +145,9 @@ fn a_declared_covered_evidenced_scenario_resolves_fully_green_in_one_query() {
     );
 
     // ── the unauthored-scenario row: spec_covered is honestly NULL, never a dropped row or invented false ──
-    let uncovered_present = run_query(&format!("SELECT count(*) FROM mart_scope_status WHERE task_id = '{task_id}' AND scenario_id = '{uncovered_scenario}';"));
+    let uncovered_present = run_query(&format!(
+        "SELECT count(*) FROM mart_scope_status WHERE task_id = '{task_id}' AND scenario_id = '{uncovered_scenario}';"
+    ));
     assert!(
         uncovered_present.trim_end().ends_with('1'),
         "the declared-but-unauthored scenario must still surface a row, got:\n{uncovered_present}"
@@ -153,7 +155,10 @@ fn a_declared_covered_evidenced_scenario_resolves_fully_green_in_one_query() {
     let uncovered_spec_covered = run_query(&format!(
         "SELECT spec_covered IS NULL FROM mart_scope_status WHERE task_id = '{task_id}' AND scenario_id = '{uncovered_scenario}';"
     ));
-    assert!(uncovered_spec_covered.contains("true"), "spec_covered must be honestly NULL for an unauthored scenario, got:\n{uncovered_spec_covered}");
+    assert!(
+        uncovered_spec_covered.contains("true"),
+        "spec_covered must be honestly NULL for an unauthored scenario, got:\n{uncovered_spec_covered}"
+    );
 
     // ── a Task with no scenario_refs is absent from the join mart but unaffected in mart_trust_matrix ──
     let unrelated_task_id = TaskId::parse("e2e-join-change#1.2").unwrap();
@@ -176,7 +181,10 @@ fn a_declared_covered_evidenced_scenario_resolves_fully_green_in_one_query() {
     let trust_matrix_present = run_query(&format!(
         "SELECT count(*) FROM mart_trust_matrix WHERE task_id = '{unrelated_task_id}';"
     ));
-    assert!(trust_matrix_present.trim_end().ends_with('1'), "the covers-free task must still be unaffected in mart_trust_matrix, got:\n{trust_matrix_present}");
+    assert!(
+        trust_matrix_present.trim_end().ends_with('1'),
+        "the covers-free task must still be unaffected in mart_trust_matrix, got:\n{trust_matrix_present}"
+    );
 }
 
 /// Seeds a zero-row placeholder parquet file under `<learn_root>/

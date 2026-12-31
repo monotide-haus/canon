@@ -46,8 +46,8 @@
 use std::borrow::Cow;
 
 use canon_model::{
-    validate_evidence_batch, Change, EvidenceRecord, EvidenceViolation, FailureClass, Finding,
-    RawRecord, RecordKind, Review, Scenario, ScenarioId, Subject,
+    Change, EvidenceRecord, EvidenceViolation, FailureClass, Finding, RawRecord, RecordKind,
+    Review, Scenario, ScenarioId, Subject, validate_evidence_batch,
 };
 use canon_store::git_tier::GitTier;
 use serde::Deserialize as _;
@@ -339,7 +339,7 @@ fn read_archived<T>(
                     subject: directory.display().to_string(),
                     detail: e.to_string(),
                 }],
-            }
+            };
         }
     };
     let mut unreadable: Vec<Unreadable> = read

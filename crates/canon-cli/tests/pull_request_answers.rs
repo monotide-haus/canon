@@ -16,18 +16,18 @@ mod two_sides;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use canon_cli::gate::{check, Answer, CheckAsked, Reads};
+use canon_cli::gate::{Answer, CheckAsked, Reads, check};
 use canon_cli::links::PullRequestRef;
+use canon_gate::PolicyResolution;
 use canon_gate::lint::RULES;
 use canon_gate::selftest::write_policy_always_in_force;
-use canon_gate::PolicyResolution;
 use canon_model::RecordKind;
 use chrono::{Duration, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use two_sides::{
-    canon, commit, naming, put, repo, sample, settle, tear, time, ARCHIVE, BANK, LEDGER, SHOP,
+    ARCHIVE, BANK, LEDGER, SHOP, canon, commit, naming, put, repo, sample, settle, tear, time,
 };
 
 // ------------------------------------------------------------------------------------------------ records written by hand
@@ -549,9 +549,9 @@ const CASES: &[Case] = &[
         name: "a trigger fires",
         tangle: |r| {
             workflows(
-            r,
-            "  triggers:\n    - id: any\n      paths: [\"**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n",
-        );
+                r,
+                "  triggers:\n    - id: any\n      paths: [\"**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n",
+            );
             step(r, "pay-now", 1, |_| {});
             append(r, ".canon/changes/pay-now/brief.md", "More words.\n");
             append(r, ".canon/changes/cart-save/brief.md", "More words.\n");
@@ -563,9 +563,9 @@ const CASES: &[Case] = &[
         name: "a trigger fires and the change is closed",
         tangle: |r| {
             workflows(
-            r,
-            "  triggers:\n    - id: any\n      paths: [\"**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n",
-        );
+                r,
+                "  triggers:\n    - id: any\n      paths: [\"**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n",
+            );
             step(r, "pay-now", 1, |_| {});
             append(r, ".canon/changes/pay-now/brief.md", "More words.\n");
             decide(r, "cart-save", "dropped", "no");
@@ -577,9 +577,9 @@ const CASES: &[Case] = &[
         name: "a trigger fires and every linked change is closed",
         tangle: |r| {
             workflows(
-            r,
-            "  triggers:\n    - id: any\n      paths: [\"**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n",
-        );
+                r,
+                "  triggers:\n    - id: any\n      paths: [\"**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n",
+            );
             decide(r, "cart-save", "dropped", "no");
         },
         ranged: true,

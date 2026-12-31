@@ -16,9 +16,9 @@ use std::time::Instant;
 use base64::Engine as _;
 use ring::rand::SecureRandom as _;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::config::{is_name, Approver, Config, SignOn, WorkloadIssuer};
+use crate::config::{Approver, Config, SignOn, WorkloadIssuer, is_name};
 use crate::errors::error;
 use crate::oidc::{self, Expected, Keys, Rejected};
 use crate::run::{Caller, Identify, Kind, Repositories, Repository};

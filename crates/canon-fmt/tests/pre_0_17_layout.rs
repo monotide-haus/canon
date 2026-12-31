@@ -17,7 +17,9 @@ fn write(dir: &Path, rel: &str, content: &str) {
 }
 
 fn hotdeal() -> String {
-    format!("Feature: world hotdeal\n{PROV}\n\n  @world.hotdeal.01\n  Scenario: Apply a hotdeal coupon\n{PROV}\n    Given a step\n")
+    format!(
+        "Feature: world hotdeal\n{PROV}\n\n  @world.hotdeal.01\n  Scenario: Apply a hotdeal coupon\n{PROV}\n    Given a step\n"
+    )
 }
 
 #[test]

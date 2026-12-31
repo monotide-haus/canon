@@ -137,7 +137,11 @@ fn only_non_code_edits_leave_the_tree_alone() {
 fn configured_spec_roots_and_custom_excludes_apply() {
     let dir = seeded();
     let p = dir.path();
-    write(p, "canon.yaml", "specs:\n  roots:\n    - id: root\n      root: behaviors\ncode:\n  exclude: [\"generated/**\", \"*.snap\"]\n");
+    write(
+        p,
+        "canon.yaml",
+        "specs:\n  roots:\n    - id: root\n      root: behaviors\ncode:\n  exclude: [\"generated/**\", \"*.snap\"]\n",
+    );
     write(p, "behaviors/a.feature", "Feature: a\n");
     write(p, "generated/out.rs", "g\n");
     write(p, "src/t.snap", "s\n");

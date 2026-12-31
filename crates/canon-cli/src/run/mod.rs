@@ -217,7 +217,7 @@ pub fn run(cli: Cli) -> ExitCode {
                 Ok(Some(providers)) => crate::init::SkillsChoice::Providers(providers),
                 Ok(None) => crate::init::SkillsChoice::Detected,
                 Err(err) => {
-                    return ExitCode::from(skills::skills_error(&err).emit("canon init", json))
+                    return ExitCode::from(skills::skills_error(&err).emit("canon init", json));
                 }
             };
             run_init(

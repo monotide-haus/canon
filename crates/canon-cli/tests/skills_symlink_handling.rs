@@ -10,7 +10,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const LOCK: &str = ".canon/skills/.install-lock.json";
 
@@ -170,9 +170,11 @@ fn skills_release052_13_both_providers_of_one_directory_init_and_migrate_go_thro
     ok(plain.path(), &["skills-install", "--json"]);
     let text = fs::read_to_string(plain.path().join(LOCK)).unwrap();
     assert!(!text.contains("\"links\""), "{text}");
-    assert!(keys(&lock(plain.path()), "files")
-        .iter()
-        .any(|key| key.starts_with(".claude/skills/canon/")));
+    assert!(
+        keys(&lock(plain.path()), "files")
+            .iter()
+            .any(|key| key.starts_with(".claude/skills/canon/"))
+    );
 
     let init = tempfile::tempdir().unwrap();
     let root = init.path();

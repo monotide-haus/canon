@@ -9,8 +9,8 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use canon_model::work_event::{AnswerKind, Deliverable, WorkKind, WorkOpening, WorkState};
 use canon_model::WorkContent;
+use canon_model::work_event::{AnswerKind, Deliverable, WorkKind, WorkOpening, WorkState};
 use chrono::{DateTime, Utc};
 use rusqlite::params;
 
@@ -26,7 +26,7 @@ use super::place::Place;
 use super::report::{AlreadyDone, Holder};
 use super::view;
 use crate::cli_error::CliError;
-use crate::items::{scenarios, Fate, Lines};
+use crate::items::{Fate, Lines, scenarios};
 
 /// The deliverables that building an item delivers.
 const BUILT: [Deliverable; 3] = [Deliverable::Text, Deliverable::Code, Deliverable::Tests];

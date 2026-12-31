@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use canon_gate::lint::{Level, LintPolicy, RuleId};
-use canon_gate::{FailureClass, GateContext, GateReport, Violation, FAILURE_CLASSES};
+use canon_gate::{FAILURE_CLASSES, FailureClass, GateContext, GateReport, Violation};
 
 use crate::gate::report::{GateLowered, GatePassedOver};
 use crate::gate::{GateAdvisory, GateAdvisoryMode};
@@ -219,7 +219,10 @@ pub(crate) fn format_brief_overrides(lines: &[String]) -> String {
     if lines.is_empty() {
         return String::new();
     }
-    let mut out = format!("\nbrief overrides: {} evidence record(s) attested before their brief was approved — not failing the gate:\n", lines.len());
+    let mut out = format!(
+        "\nbrief overrides: {} evidence record(s) attested before their brief was approved — not failing the gate:\n",
+        lines.len()
+    );
     for line in lines {
         out.push_str(&format!("  {line}\n"));
     }

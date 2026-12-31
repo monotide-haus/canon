@@ -19,35 +19,101 @@ use tempfile::TempDir;
 const NEEDS_STATE: &[(&str, &str)] = &[
     ("adapter-authorize", "a provider's adapter response file"),
     ("adapter-validate", "a provider's adapter response file"),
-    ("briefs.approve", "a brief with no blockers (the scaffolded one is a template to fill in)"),
-    ("briefs.check", "a finished brief: the scaffolded one has blocker findings, which exit 2 by contract"),
-    ("changes.reopen", "a deferred change: the scratch repo's add-login was never closed, so the reopen is refused (CHANGE_CONFLICT, NOT_DEFERRED)"),
+    (
+        "briefs.approve",
+        "a brief with no blockers (the scaffolded one is a template to fill in)",
+    ),
+    (
+        "briefs.check",
+        "a finished brief: the scaffolded one has blocker findings, which exit 2 by contract",
+    ),
+    (
+        "changes.reopen",
+        "a deferred change: the scratch repo's add-login was never closed, so the reopen is refused (CHANGE_CONFLICT, NOT_DEFERRED)",
+    ),
     ("context-packs.create", "a context manifest file"),
-    ("context-packs.get", "a context pack made by `context-pack add`"),
-    ("context-packs.verify", "a context pack made by `context-pack add`"),
-    ("divergences.accept", "a scenario whose latest evidence is divergent, attested by another actor and session"),
+    (
+        "context-packs.get",
+        "a context pack made by `context-pack add`",
+    ),
+    (
+        "context-packs.verify",
+        "a context pack made by `context-pack add`",
+    ),
+    (
+        "divergences.accept",
+        "a scenario whose latest evidence is divergent, attested by another actor and session",
+    ),
     ("docs.check", "a design document file at docs/01-design.md"),
-    ("runs.end", "a run opened by `dispatch begin`, whose run id this one closes"),
-    ("texts.put", "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)"),
+    (
+        "runs.end",
+        "a run opened by `dispatch begin`, whose run id this one closes",
+    ),
+    (
+        "texts.put",
+        "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)",
+    ),
     ("tasks.done", "a plan corpus with the task row"),
-    ("strategies.approval-payload", "a strategy and its evaluation file"),
+    (
+        "strategies.approval-payload",
+        "a strategy and its evaluation file",
+    ),
     ("strategies.promote", "a strategy in the strategy store"),
-    ("strategies.rollback", "a strategy, and a human's signed approval"),
+    (
+        "strategies.rollback",
+        "a strategy, and a human's signed approval",
+    ),
     ("plugins.sync", "an installed plugin"),
     ("prompts.create", "a prompt bundle manifest file"),
     ("prompts.get", "a registered prompt bundle"),
-    ("report.check", "a written report: `canon report build` creates .canon/REPORT.md, and a missing one is stale"),
-    ("reviews.brief", "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)"),
-    ("reviews.change", "a chore change: the scratch repo's add-login is a feature, and a feature is reviewed per scenario"),
-    ("workflows.retire", "a newer locked version of the workflow: the scratch repo has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)"),
-    ("scenarios.supersede", "an existing active replacement scenario: the scratch repo leaves `auth.login.02` free for `scenarios create`, so superseding with `--by auth.login.02` is refused (SCENARIO_NOT_FOUND)"),
-    ("items.replace", "an item: the scratch repo names no source of items"),
-    ("items.defer", "an item: the scratch repo names no source of items"),
-    ("items.mark", "an item: the scratch repo names no source of items"),
-    ("milestones.get", "a milestone: the scratch repo has no roadmap"),
-    ("milestones.reschedule", "a milestone: the scratch repo has no roadmap"),
-    ("milestones.health", "a milestone: the scratch repo has no roadmap"),
-    ("works.open", "an item: the scratch repo names no source of items"),
+    (
+        "report.check",
+        "a written report: `canon report build` creates .canon/REPORT.md, and a missing one is stale",
+    ),
+    (
+        "reviews.brief",
+        "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)",
+    ),
+    (
+        "reviews.change",
+        "a chore change: the scratch repo's add-login is a feature, and a feature is reviewed per scenario",
+    ),
+    (
+        "workflows.retire",
+        "a newer locked version of the workflow: the scratch repo has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)",
+    ),
+    (
+        "scenarios.supersede",
+        "an existing active replacement scenario: the scratch repo leaves `auth.login.02` free for `scenarios create`, so superseding with `--by auth.login.02` is refused (SCENARIO_NOT_FOUND)",
+    ),
+    (
+        "items.replace",
+        "an item: the scratch repo names no source of items",
+    ),
+    (
+        "items.defer",
+        "an item: the scratch repo names no source of items",
+    ),
+    (
+        "items.mark",
+        "an item: the scratch repo names no source of items",
+    ),
+    (
+        "milestones.get",
+        "a milestone: the scratch repo has no roadmap",
+    ),
+    (
+        "milestones.reschedule",
+        "a milestone: the scratch repo has no roadmap",
+    ),
+    (
+        "milestones.health",
+        "a milestone: the scratch repo has no roadmap",
+    ),
+    (
+        "works.open",
+        "an item: the scratch repo names no source of items",
+    ),
     ("works.close", "a work this session holds"),
     ("works.describe", "a work that came from another tool"),
     ("works-import", "a file of works"),

@@ -5,7 +5,7 @@ use canon_model::paths;
 
 use super::entries::is_particles;
 use super::reading::Reading;
-use super::{is_item_name, OldPlace};
+use super::{OldPlace, is_item_name};
 use crate::brief_refs::{cited_words, glob_matches, linked_parts};
 use crate::cli_error::CliError;
 

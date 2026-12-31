@@ -10,7 +10,7 @@ mod plan;
 mod scan;
 
 pub(crate) use cache::read_counted_into;
-pub use cache::{count_read, read_counted, reads_under, scans_on_this_thread, FileStamp, Reads};
+pub use cache::{FileStamp, Reads, count_read, read_counted, reads_under, scans_on_this_thread};
 pub use evidence::WholeEvidence;
 pub(crate) use names::name_key;
 pub use names::{Listed, RecordNames};
@@ -19,10 +19,10 @@ pub use namespaced::{ForeignNamespace, NamespacedWriteReceipt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use canon_model::FailureClass;
 use canon_model::envelope::RecordKind;
 use canon_model::envelope_check::validate_kind_matches_content;
 use canon_model::evidence::{EvidenceViolation, RawRecord};
-use canon_model::FailureClass;
 
 use crate::evidence_files;
 use crate::partition::{content_digest, expected_relative_path, validate_layout};
@@ -275,7 +275,10 @@ impl Tier for GitTier {
     fn write(&self, record: &dyn StoredRecord) -> Result<WriteReceipt, StoreError> {
         let receipt = self.write_unarchived(record)?;
         if let Err(e) = self.archive_after_write(receipt.kind, &record.to_raw()) {
-            eprintln!("canon: wrote {} but could not archive the versions it supersedes ({e}); `canon ledger compact` moves them", receipt.location);
+            eprintln!(
+                "canon: wrote {} but could not archive the versions it supersedes ({e}); `canon ledger compact` moves them",
+                receipt.location
+            );
         }
         Ok(receipt)
     }
@@ -337,7 +340,10 @@ impl Tier for GitTier {
         }
         for write in &planned {
             if let Err(e) = self.archive_after_write(write.kind, &write.raw) {
-                eprintln!("canon: wrote {} but could not archive the versions it supersedes ({e}); `canon ledger compact` moves them", write.relative.display());
+                eprintln!(
+                    "canon: wrote {} but could not archive the versions it supersedes ({e}); `canon ledger compact` moves them",
+                    write.relative.display()
+                );
             }
         }
         // the evidence file is the last one planned

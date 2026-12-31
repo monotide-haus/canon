@@ -2,19 +2,19 @@
 
 use std::collections::BTreeSet;
 
+use canon_model::WorkContent;
 use canon_model::work_event::{
     AnswerKind, LookVerdict, ReopenReason, SearchFound, SearchNote, WorkState,
 };
 use canon_model::works_place::{AnswerGround, NamedSession, ShownHolder};
-use canon_model::WorkContent;
 use chrono::DateTime;
 use rusqlite::params;
 
 use super::compare::ItemRef;
-use super::db::{one_moment, DbError};
+use super::db::{DbError, one_moment};
 use super::find::{self, Found};
 use super::leftover::Leftovers;
-use super::place::{reader, Place};
+use super::place::{Place, reader};
 use super::report::{AlreadyDone, Answered, Branch, RevalidationSummary, WorkReport};
 use super::{claim, event, found, merged, note, notices, view};
 use crate::cli::works::WorkGetArgs;

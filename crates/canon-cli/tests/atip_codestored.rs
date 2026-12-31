@@ -166,7 +166,9 @@ fn enforces_modes() -> bool {
     let _guard = Mode::set(&file, 0o000);
     let enforced = fs::read(&file).is_err();
     if !enforced {
-        eprintln!("skipped: this process can read a file whose mode is 000 (running as root?), so a refused read cannot be shown");
+        eprintln!(
+            "skipped: this process can read a file whose mode is 000 (running as root?), so a refused read cannot be shown"
+        );
     }
     enforced
 }
@@ -314,8 +316,8 @@ fn atip_codestored_02_a_config_is_told_by_its_cause() {
 /// `SPEC_ROOT_INVALID` (`brief check` of a building change reads it); a malformed `specs:` section is `CONFIG_INVALID` with the reason `SPECS`
 /// from `brief check` and from `inventory sync` alike, never a `SPEC_ROOT_*` code; each exits 2, is not retryable and writes nothing.
 #[test]
-fn atip_codestored_02_a_spec_root_on_disk_is_denied_or_invalid_and_a_malformed_specs_section_is_the_configs(
-) {
+fn atip_codestored_02_a_spec_root_on_disk_is_denied_or_invalid_and_a_malformed_specs_section_is_the_configs()
+ {
     let dir = approved_repo();
     let repo = dir.path();
     let check = ["briefs", "check", "c-checkout", "--json"];
@@ -365,8 +367,8 @@ fn atip_codestored_02_a_spec_root_on_disk_is_denied_or_invalid_and_a_malformed_s
 /// the task is `PLAN_DOCUMENT_INVALID`; each exits 2, is not retryable and writes nothing, and the same call passes the document check once the
 /// row is back (it goes on to its own check of the task's evidence).
 #[test]
-fn atip_codestored_02_a_plan_document_that_cannot_be_read_is_denied_and_one_without_the_row_is_invalid(
-) {
+fn atip_codestored_02_a_plan_document_that_cannot_be_read_is_denied_and_one_without_the_row_is_invalid()
+ {
     let dir = TempDir::new().unwrap();
     let repo = dir.path();
     git(repo, &["init", "-q"]);
@@ -536,8 +538,7 @@ fn atip_codestored_03_a_broken_dispatch_manifest_is_corrupt_and_mending_it_lets_
     );
 }
 
-const POLICY_WITH_REVIEW: &str =
-    "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    case-missing: { level: error, options: { cases: [failure] } }\n";
+const POLICY_WITH_REVIEW: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    case-missing: { level: error, options: { cases: [failure] } }\n";
 
 fn copy_dir(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
@@ -578,8 +579,8 @@ fn approved_repo() -> TempDir {
 /// atip.codestored.04: a policy approval file that does not parse refuses the ship and the reopen with `POLICY_APPROVAL_CORRUPT` at exit 2, one the
 /// system refuses with `POLICY_APPROVAL_DENIED`, and `--override-reason` passes neither; `gate check` still answers with its own exit 1.
 #[test]
-fn atip_codestored_04_a_broken_policy_approval_refuses_the_ship_with_exit_2_and_no_override_passes_it(
-) {
+fn atip_codestored_04_a_broken_policy_approval_refuses_the_ship_with_exit_2_and_no_override_passes_it()
+ {
     let dir = approved_repo();
     let repo = dir.path();
     let approval = repo.join(".canon/policy.approval.json");
@@ -856,8 +857,8 @@ fn atip_codestored_08_an_unwritable_target_is_denied_or_invalid() {
 /// fix, not a missing file); a change directory this user may not enter is `BRIEF_DENIED`, not `BRIEF_NOT_FOUND`. Each exits 2, is not retryable
 /// and writes nothing.
 #[test]
-fn atip_codestored_12_a_fault_in_canon_yaml_is_the_configs_and_a_path_in_the_wrong_state_is_told_as_what_it_is(
-) {
+fn atip_codestored_12_a_fault_in_canon_yaml_is_the_configs_and_a_path_in_the_wrong_state_is_told_as_what_it_is()
+ {
     let dir = scratch_repo();
     let repo = dir.path();
     let canon_yaml = repo.join("canon.yaml");

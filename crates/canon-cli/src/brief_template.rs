@@ -18,8 +18,8 @@
 use crate::language::{Language, Shipped};
 
 pub use canon_ingest::brief::canonical_role;
-pub use canon_model::files::brief::{Role, SectionDef};
 use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS};
+pub use canon_model::files::brief::{Role, SectionDef};
 
 /// The PRD sections, in the order a brief carries them.
 pub const PRD_SECTIONS: &[SectionDef] = &FEATURE_SECTIONS;
@@ -85,38 +85,94 @@ pub const CHORE_FRONTMATTER: &str = "---\nkind: chore\ntouches:\n---\n\n";
 /// not know.
 pub fn guidance(language: &Language, key: &str) -> &'static str {
     match (language.template(), key) {
-        (Shipped::En, "intent") => "What problem this solves, for whom, and why now. One to three sentences.",
-        (Shipped::En, "outcome") => "What is observably true once this ships, from the user's side.",
-        (Shipped::En, "flow") => "A numbered list; each item starts with its id and reads sees → does → becomes: `1. F1 The user sees … → does … → becomes …`.",
-        (Shipped::En, "detail") => "One `### F1 …` subheading per flow step, in the flow's order: rules, states and edge cases of that step.",
-        (Shipped::En, "acceptance") => "Per step: what must be observable, and which failure path is covered. Do not write scenario ids here.",
-        (Shipped::En, "questions") => "What is unresolved and what you assumed; anything that could change policy goes here. Write `None.` if nothing.",
-        (Shipped::En, "out-of-scope") => "What this change deliberately does not do. Write `None.` if nothing.",
-        (Shipped::En, "materials") => "The sources this change rests on, as links: the design file and anchor (`[text](docs/design/x.md#anchor)`), the code it reads.",
-        (Shipped::Ko, "materials") => "이 변경이 근거로 삼는 자료를 링크로 쓴다: 설계 문서와 앵커(`[설명](docs/design/x.md#anchor)`), 읽는 코드.",
-        (Shipped::Ja, "materials") => "この変更が根拠とする資料をリンクで書く: 設計文書とアンカー（`[説明](docs/design/x.md#anchor)`）、読むコード。",
-        (Shipped::En, "category") => "Exactly one of `refactor`, `dependency`, `build`, `ci`, `infra`.",
-        (Shipped::En, "invariants") => "What must not change: behavior, public interfaces, data, outputs. A change that alters any of them is a feature, not a chore.",
-        (Shipped::En, "checks") => "How you show the invariants held: the suite that is run again at the chore commit, and anything else you compare.",
-        (Shipped::Ko, "category") => "`refactor`, `dependency`, `build`, `ci`, `infra` 중 정확히 하나.",
-        (Shipped::Ko, "invariants") => "바뀌면 안 되는 것: 동작, 공개 인터페이스, 데이터, 출력. 이 중 하나라도 바꾸면 chore가 아니라 기능 변경이다.",
-        (Shipped::Ko, "checks") => "불변 조건이 지켜졌음을 보이는 방법: chore 커밋에서 다시 돌리는 스위트와 그 밖에 비교하는 것.",
+        (Shipped::En, "intent") => {
+            "What problem this solves, for whom, and why now. One to three sentences."
+        }
+        (Shipped::En, "outcome") => {
+            "What is observably true once this ships, from the user's side."
+        }
+        (Shipped::En, "flow") => {
+            "A numbered list; each item starts with its id and reads sees → does → becomes: `1. F1 The user sees … → does … → becomes …`."
+        }
+        (Shipped::En, "detail") => {
+            "One `### F1 …` subheading per flow step, in the flow's order: rules, states and edge cases of that step."
+        }
+        (Shipped::En, "acceptance") => {
+            "Per step: what must be observable, and which failure path is covered. Do not write scenario ids here."
+        }
+        (Shipped::En, "questions") => {
+            "What is unresolved and what you assumed; anything that could change policy goes here. Write `None.` if nothing."
+        }
+        (Shipped::En, "out-of-scope") => {
+            "What this change deliberately does not do. Write `None.` if nothing."
+        }
+        (Shipped::En, "materials") => {
+            "The sources this change rests on, as links: the design file and anchor (`[text](docs/design/x.md#anchor)`), the code it reads."
+        }
+        (Shipped::Ko, "materials") => {
+            "이 변경이 근거로 삼는 자료를 링크로 쓴다: 설계 문서와 앵커(`[설명](docs/design/x.md#anchor)`), 읽는 코드."
+        }
+        (Shipped::Ja, "materials") => {
+            "この変更が根拠とする資料をリンクで書く: 設計文書とアンカー（`[説明](docs/design/x.md#anchor)`）、読むコード。"
+        }
+        (Shipped::En, "category") => {
+            "Exactly one of `refactor`, `dependency`, `build`, `ci`, `infra`."
+        }
+        (Shipped::En, "invariants") => {
+            "What must not change: behavior, public interfaces, data, outputs. A change that alters any of them is a feature, not a chore."
+        }
+        (Shipped::En, "checks") => {
+            "How you show the invariants held: the suite that is run again at the chore commit, and anything else you compare."
+        }
+        (Shipped::Ko, "category") => {
+            "`refactor`, `dependency`, `build`, `ci`, `infra` 중 정확히 하나."
+        }
+        (Shipped::Ko, "invariants") => {
+            "바뀌면 안 되는 것: 동작, 공개 인터페이스, 데이터, 출력. 이 중 하나라도 바꾸면 chore가 아니라 기능 변경이다."
+        }
+        (Shipped::Ko, "checks") => {
+            "불변 조건이 지켜졌음을 보이는 방법: chore 커밋에서 다시 돌리는 스위트와 그 밖에 비교하는 것."
+        }
         (Shipped::Ko, "intent") => "어떤 문제를, 누구를 위해, 왜 지금 푸는지. 한 문장에서 세 문장.",
         (Shipped::Ko, "outcome") => "출시되면 사용자 입장에서 눈에 보이는 상태.",
-        (Shipped::Ko, "flow") => "번호 목록. 각 항목은 id로 시작하고 \"본다 → 한다 → 된다\"로 쓴다: `1. F1 사용자는 … 을 보고 → … 을 하면 → … 이 된다`.",
-        (Shipped::Ko, "detail") => "흐름의 각 단계마다 `### F1 …` 소제목을 같은 순서로 하나씩 두고, 그 단계의 규칙·상태·예외를 쓴다.",
-        (Shipped::Ko, "acceptance") => "단계마다 관찰되어야 할 것과 다루는 실패 경로를 쓴다. 시나리오 id는 여기에 쓰지 않는다.",
-        (Shipped::Ko, "questions") => "정해지지 않은 것과 가정한 것. 정책을 바꿀 수 있는 내용은 여기에 쓴다. 없으면 `없음.`이라고 쓴다.",
-        (Shipped::Ko, "out-of-scope") => "이 변경이 일부러 하지 않는 것. 없으면 `없음.`이라고 쓴다.",
-        (Shipped::Ja, "category") => "`refactor`、`dependency`、`build`、`ci`、`infra` のうち、ちょうど一つ。",
-        (Shipped::Ja, "invariants") => "変えてはいけないもの: 動作、公開インターフェース、データ、出力。どれか一つでも変えるなら chore ではなく機能変更である。",
-        (Shipped::Ja, "checks") => "不変条件が守られたことを示す方法: chore コミットで再実行するスイートと、そのほかに比較するもの。",
+        (Shipped::Ko, "flow") => {
+            "번호 목록. 각 항목은 id로 시작하고 \"본다 → 한다 → 된다\"로 쓴다: `1. F1 사용자는 … 을 보고 → … 을 하면 → … 이 된다`."
+        }
+        (Shipped::Ko, "detail") => {
+            "흐름의 각 단계마다 `### F1 …` 소제목을 같은 순서로 하나씩 두고, 그 단계의 규칙·상태·예외를 쓴다."
+        }
+        (Shipped::Ko, "acceptance") => {
+            "단계마다 관찰되어야 할 것과 다루는 실패 경로를 쓴다. 시나리오 id는 여기에 쓰지 않는다."
+        }
+        (Shipped::Ko, "questions") => {
+            "정해지지 않은 것과 가정한 것. 정책을 바꿀 수 있는 내용은 여기에 쓴다. 없으면 `없음.`이라고 쓴다."
+        }
+        (Shipped::Ko, "out-of-scope") => {
+            "이 변경이 일부러 하지 않는 것. 없으면 `없음.`이라고 쓴다."
+        }
+        (Shipped::Ja, "category") => {
+            "`refactor`、`dependency`、`build`、`ci`、`infra` のうち、ちょうど一つ。"
+        }
+        (Shipped::Ja, "invariants") => {
+            "変えてはいけないもの: 動作、公開インターフェース、データ、出力。どれか一つでも変えるなら chore ではなく機能変更である。"
+        }
+        (Shipped::Ja, "checks") => {
+            "不変条件が守られたことを示す方法: chore コミットで再実行するスイートと、そのほかに比較するもの。"
+        }
         (Shipped::Ja, "intent") => "どんな問題を、誰のために、なぜ今解くのか。一文から三文で書く。",
         (Shipped::Ja, "outcome") => "出荷後に、ユーザーの側から観察できる状態。",
-        (Shipped::Ja, "flow") => "番号付きの一覧。各項目は id で始め、「見る → する → なる」の形で書く: `1. F1 ユーザーは … を見て → … をすると → … になる`。",
-        (Shipped::Ja, "detail") => "フローの各ステップに `### F1 …` の小見出しを同じ順序で一つずつ置き、そのステップの規則・状態・例外を書く。",
-        (Shipped::Ja, "acceptance") => "ステップごとに、観察できるべきことと、扱う失敗経路を書く。シナリオ id はここに書かない。",
-        (Shipped::Ja, "questions") => "未決のことと、仮定したこと。方針を変えうる内容はここに書く。なければ `なし。` と書く。",
+        (Shipped::Ja, "flow") => {
+            "番号付きの一覧。各項目は id で始め、「見る → する → なる」の形で書く: `1. F1 ユーザーは … を見て → … をすると → … になる`。"
+        }
+        (Shipped::Ja, "detail") => {
+            "フローの各ステップに `### F1 …` の小見出しを同じ順序で一つずつ置き、そのステップの規則・状態・例外を書く。"
+        }
+        (Shipped::Ja, "acceptance") => {
+            "ステップごとに、観察できるべきことと、扱う失敗経路を書く。シナリオ id はここに書かない。"
+        }
+        (Shipped::Ja, "questions") => {
+            "未決のことと、仮定したこと。方針を変えうる内容はここに書く。なければ `なし。` と書く。"
+        }
         (Shipped::Ja, "out-of-scope") => "この変更があえてしないこと。なければ `なし。` と書く。",
         _ => "",
     }
@@ -162,7 +218,10 @@ mod tests {
     #[test]
     fn a_new_brief_is_an_empty_touches_headings_and_the_title_only() {
         let feature = brief(ChangeKind::Feature, "Add login");
-        assert_eq!(feature, "---\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Desired outcome\n\n## User flow\n\n## Step detail\n\n## Acceptance\n\n## Questions and assumptions\n\n## Out of scope\n");
+        assert_eq!(
+            feature,
+            "---\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Desired outcome\n\n## User flow\n\n## Step detail\n\n## Acceptance\n\n## Questions and assumptions\n\n## Out of scope\n"
+        );
         let chore = brief(ChangeKind::Chore, "Tidy");
         assert!(
             chore.starts_with(

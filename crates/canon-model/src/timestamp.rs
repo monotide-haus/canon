@@ -154,10 +154,17 @@ fn date_time(text: &str, wanted: &'static str) -> Result<DateTime<Utc>, Timestam
             .and_then(|time| time.checked_add_signed(Duration::seconds(1)));
         // A following second outside the years 0000-9999 has no RFC 3339 spelling in UTC: the refusal names no instant then. The
         // instant named is canon's reading of the value, not the value.
-        return Err(match same.filter(|time| (0..=9999).contains(&time.year())) {
-            Some(time) => missing(format!("a leap second (second 60) is not accepted; the same instant is written `{}`", time.to_rfc3339_opts(SecondsFormat::AutoSi, true))),
-            None => missing("a leap second (second 60) is not accepted; the second after it is outside the years 0000-9999 and cannot be written"),
-        });
+        return Err(
+            match same.filter(|time| (0..=9999).contains(&time.year())) {
+                Some(time) => missing(format!(
+                    "a leap second (second 60) is not accepted; the same instant is written `{}`",
+                    time.to_rfc3339_opts(SecondsFormat::AutoSi, true)
+                )),
+                None => missing(
+                    "a leap second (second 60) is not accepted; the second after it is outside the years 0000-9999 and cannot be written",
+                ),
+            },
+        );
     }
     parse(text)
 }
@@ -293,22 +300,28 @@ mod tests {
     #[test]
     fn a_leap_second_says_it_is_not_accepted_and_the_same_instant() {
         parse("2030-01-01T23:59:60Z").unwrap_err();
-        assert!(parse_date_time("2030-01-01T23:59:60.5Z")
-            .unwrap_err()
-            .to_string()
-            .ends_with("`2030-01-02T00:00:00.500Z`"));
-        assert!(parse_date_time("2030-01-01T23:59:60+01:00")
-            .unwrap_err()
-            .to_string()
-            .ends_with("`2030-01-01T23:00:00Z`"));
+        assert!(
+            parse_date_time("2030-01-01T23:59:60.5Z")
+                .unwrap_err()
+                .to_string()
+                .ends_with("`2030-01-02T00:00:00.500Z`")
+        );
+        assert!(
+            parse_date_time("2030-01-01T23:59:60+01:00")
+                .unwrap_err()
+                .to_string()
+                .ends_with("`2030-01-01T23:00:00Z`")
+        );
         // The following second past 9999-12-31 has no spelling: nothing is offered.
         for text in ["9999-12-31T23:59:60Z", "9999-12-31T23:59:60-01:00"] {
             parse(text).unwrap_err();
         }
-        assert!(parse("9999-12-31T22:59:60Z")
-            .unwrap_err()
-            .to_string()
-            .ends_with("`9999-12-31T23:00:00Z`"));
+        assert!(
+            parse("9999-12-31T22:59:60Z")
+                .unwrap_err()
+                .to_string()
+                .ends_with("`9999-12-31T23:00:00Z`")
+        );
         assert_eq!(
             parse_date_time("2030-01-01T23:59:59Z").unwrap() + Duration::seconds(1),
             parse_date_time("2030-01-02T00:00:00Z").unwrap()

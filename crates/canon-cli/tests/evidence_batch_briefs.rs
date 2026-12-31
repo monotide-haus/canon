@@ -461,7 +461,11 @@ fn evidence_add_128_an_override_skips_nothing_and_whole_batch_refusals_still_hol
     let dir = repo();
     let repo = dir.path();
     all_six(repo);
-    write(repo, "reports/junit.xml", "<testsuite><testcase classname=\"cart\" name=\"shop.cart.03 works\"/><testcase classname=\"cart\" name=\"shop.cart.01 fails\"><failure/></testcase></testsuite>");
+    write(
+        repo,
+        "reports/junit.xml",
+        "<testsuite><testcase classname=\"cart\" name=\"shop.cart.03 works\"/><testcase classname=\"cart\" name=\"shop.cart.01 fails\"><failure/></testcase></testsuite>",
+    );
     let refused = batch(repo, &["--verification", "faithful"]);
     assert_eq!(
         refused.status.code(),
@@ -723,12 +727,14 @@ fn context_status_88_status_counts_the_scenarios_a_brief_holds() {
         (Some("unapproved"), Some(true), Some(held as u64))
     );
     assert_eq!(held, 2);
-    assert!(found
-        .iter()
-        .find(|b| b["change"] == "current")
-        .unwrap()
-        .get("heldScenarios")
-        .is_none());
+    assert!(
+        found
+            .iter()
+            .find(|b| b["change"] == "current")
+            .unwrap()
+            .get("heldScenarios")
+            .is_none()
+    );
     assert_eq!(
         json(&ok(repo, &["status", "--json"]))["data"]["statusVersion"],
         6
@@ -736,9 +742,11 @@ fn context_status_88_status_counts_the_scenarios_a_brief_holds() {
 
     // An approved brief in the 0.30 format holds scenarios too (every scenario answers to an approved change); a plain approved one holds none.
     approve_old(repo);
-    assert!(briefs(repo)
-        .iter()
-        .all(|b| b.get("heldScenarios").is_none()));
+    assert!(
+        briefs(repo)
+            .iter()
+            .all(|b| b.get("heldScenarios").is_none())
+    );
     let path = brief_path(repo, "old");
     let old_format = brief().replace(
         "## Intent",
@@ -765,12 +773,14 @@ fn evidence_add_126_a_ci_record_never_names_a_report_that_is_not_stored() {
     let repo = dir.path();
     write(repo, ".gitignore", "target/\n");
     for args in [&["add", "-A"][..], &["commit", "-q", "-m", "seed"]] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     let case = |id: &str| {
         format!("<testsuite><testcase classname=\"cart\" name=\"{id} works\"/></testsuite>")

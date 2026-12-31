@@ -7,10 +7,10 @@ use canon_model::{ApprovalRelay, ChangeId, ReferenceWaiver};
 
 use crate::brief_approve::approve::approve_all_with;
 use crate::brief_approve::check::{
-    stale_hint, DELEGATED_NEEDS_DIGEST, DIRECT_NEEDS_DIGEST, RELAYED_NEEDS_DIGEST,
+    DELEGATED_NEEDS_DIGEST, DIRECT_NEEDS_DIGEST, RELAYED_NEEDS_DIGEST, stale_hint,
 };
 use crate::brief_approve::policy::{changed_note, held_note, policy_command};
-use crate::brief_approve::{refuse, titled, ApprovedMany, Item, Opts, Outcome};
+use crate::brief_approve::{ApprovedMany, Item, Opts, Outcome, refuse, titled};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::delegation::ApprovalDelegation;
@@ -175,17 +175,18 @@ pub fn run_approve(
         Err(e) => return e.emit("canon briefs approve", json),
     };
     // text says it on the printed line; an answer in JSON carries it as the warning `status` gives
-    if json && many.policy_changed {
-        if let Some(warning) = crate::policy_approval::advisory(&repo) {
-            let mut message = warning.message;
-            if many.relay.is_some() {
-                message = format!(
-                    "{message}; an agent records their answer with `{}`",
-                    policy_command(true)
-                );
-            }
-            crate::json_out::warn("POLICY_CHANGED_SINCE_APPROVAL", message);
+    if json
+        && many.policy_changed
+        && let Some(warning) = crate::policy_approval::advisory(&repo)
+    {
+        let mut message = warning.message;
+        if many.relay.is_some() {
+            message = format!(
+                "{message}; an agent records their answer with `{}`",
+                policy_command(true)
+            );
         }
+        crate::json_out::warn("POLICY_CHANGED_SINCE_APPROVAL", message);
     }
     if let [(_, Some(approved))] = many.entries.as_slice() {
         let unchanged = many.entries[0].0.outcome == Outcome::Unchanged;

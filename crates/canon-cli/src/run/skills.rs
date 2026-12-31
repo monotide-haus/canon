@@ -284,7 +284,14 @@ fn run_skills_check(
                 );
             }
             for orphan in &report.orphans {
-                crate::say!(json, "{} — orphan ({}; the install lock lists it, but this canon's bundle no longer ships it; {}; {})", orphan.path.display(), orphan.provider.as_str(), orphan.reason(), orphan.fix(&report.providers));
+                crate::say!(
+                    json,
+                    "{} — orphan ({}; the install lock lists it, but this canon's bundle no longer ships it; {}; {})",
+                    orphan.path.display(),
+                    orphan.provider.as_str(),
+                    orphan.reason(),
+                    orphan.fix(&report.providers)
+                );
             }
             if let Some(outdated) = &report.outdated {
                 crate::say!(
@@ -359,7 +366,10 @@ fn run_skills_check(
                 let hint = if by_hand.is_empty() {
                     format!("run `{fix}`")
                 } else {
-                    format!("run `{fix}`, which prunes the orphans whose bytes still match the install lock; it keeps the modified ones ({}), so remove those by hand", by_hand.join(", "))
+                    format!(
+                        "run `{fix}`, which prunes the orphans whose bytes still match the install lock; it keeps the modified ones ({}), so remove those by hand",
+                        by_hand.join(", ")
+                    )
                 };
                 let orphaned = if report.orphans.is_empty() {
                     String::new()

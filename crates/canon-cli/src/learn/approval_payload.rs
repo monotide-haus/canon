@@ -3,14 +3,15 @@
 use super::read_json;
 use crate::cli_error::CliErrorExt as _;
 use crate::context::resolve_repo_root;
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_gate::{find_signer_by_principal, load_allowed_signers};
 use canon_learn::StrategyStore;
 use canon_learn::{LearnConfig, ParquetStrategyStore, PromotionEvaluation, StrategyId};
 use canon_model::approval::{
-    dsse_pae, sha256_digest, ApprovalKey, StrategyPromotionStatement, StrategyRollbackStatement,
-    ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    ApprovalKey, ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    STRATEGY_ROLLBACK_PAYLOAD_TYPE, StrategyPromotionStatement, StrategyRollbackStatement,
+    dsse_pae, sha256_digest,
 };
 use chrono::Utc;
 use std::path::Path;

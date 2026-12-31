@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use canon_store::code_commit;
-use canon_store::git::{GitCall, DIFF_SHAPE, NAMES_SHAPE};
+use canon_store::git::{DIFF_SHAPE, GitCall, NAMES_SHAPE};
 use chrono::{DateTime, Utc};
 
 /// How far back the default branch is followed.

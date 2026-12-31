@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use canon_model::work_event::WorkState;
 use canon_model::MilestoneContent;
+use canon_model::work_event::WorkState;
 use chrono::{DateTime, Duration, Utc};
 
 use super::helpers::MilestoneEventSummary;
@@ -204,11 +204,12 @@ pub(crate) fn compute_delta_and_burnup(
                 }
             }
             WorkState::Withdrawn => {
-                if let Some(ended) = end {
-                    if ended.at >= since_dt && ended.at <= now {
-                        dropped_works.insert(id.clone());
-                        dropped_in_window += 1;
-                    }
+                if let Some(ended) = end
+                    && ended.at >= since_dt
+                    && ended.at <= now
+                {
+                    dropped_works.insert(id.clone());
+                    dropped_in_window += 1;
                 }
             }
         }
@@ -228,10 +229,10 @@ pub(crate) fn compute_delta_and_burnup(
                 {
                     newly_blocked.insert(target_id.clone());
                 }
-            } else if let Some(settled) = &wait.settled {
-                if parse_rfc3339_utc(&settled.at).is_some_and(|at| at >= since_dt && at <= now) {
-                    newly_unblocked.insert(target_id.clone());
-                }
+            } else if let Some(settled) = &wait.settled
+                && parse_rfc3339_utc(&settled.at).is_some_and(|at| at >= since_dt && at <= now)
+            {
+                newly_unblocked.insert(target_id.clone());
             }
         }
     }

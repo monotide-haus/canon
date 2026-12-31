@@ -5,10 +5,10 @@ use std::collections::BTreeSet;
 use canon_gate::asked::covers;
 use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::policy::subject_status_name;
-use canon_gate::review_gate::{subject_guard, BriefStep, Look};
+use canon_gate::review_gate::{BriefStep, Look, subject_guard};
 use canon_gate::review_round_cap::{plan_review_ids, stage_of};
 use canon_gate::spec_coverage::{subject_change_ids, subject_scenarios};
-use canon_gate::{audit, GateContext};
+use canon_gate::{GateContext, audit};
 use canon_model::{
     ChangeId, Finding, FindingStage, ProjectId, Scenario, ScenarioId, Subject, SubjectStatus,
 };
@@ -17,12 +17,14 @@ use crate::brief::BriefStatus;
 use crate::role::Role;
 use crate::status::render::review_breakdown;
 use crate::status::report::{NextStep, StepActor, SubjectSummary};
-use crate::status::subjects::{counted, next_status, review_target, Joins};
+use crate::status::subjects::{Joins, counted, next_status, review_target};
 
 /// `canon subjects move <id> --to verifying --reason …`: the reopen command
 /// status names for a red shipped subject (0.18 D3).
 pub(crate) fn reopen_command(id: &str) -> String {
-    format!("canon subjects move {id} --to verifying --reason \"<why it reopens>\" --actor <unit> --session <session>")
+    format!(
+        "canon subjects move {id} --to verifying --reason \"<why it reopens>\" --actor <unit> --session <session>"
+    )
 }
 
 /// The next scenario number free on `surface` within spec root `project`, beside the `(project, id)` in `taken`.
@@ -91,8 +93,15 @@ fn flow_step(
     Some(NextStep {
         actor: StepActor::Agent,
         role: Some(role),
-        command: format!("canon scenarios create --id {suggested} --subject {id} --case {case} --flow {} --title \"{title}\" --actor <unit> --session <session>{}", step.id, project_flag(roots, project.as_deref())),
-        why: format!("{id}: brief flow step {} has {gap}, and the ship guard refuses until it has one; tag it with --flow so it covers the step", step.id),
+        command: format!(
+            "canon scenarios create --id {suggested} --subject {id} --case {case} --flow {} --title \"{title}\" --actor <unit> --session <session>{}",
+            step.id,
+            project_flag(roots, project.as_deref())
+        ),
+        why: format!(
+            "{id}: brief flow step {} has {gap}, and the ship guard refuses until it has one; tag it with --flow so it covers the step",
+            step.id
+        ),
     })
 }
 
@@ -133,8 +142,14 @@ fn polish_step(id: &str, brief: &BriefStatus, draft: bool) -> Option<NextStep> {
     Some(NextStep {
         actor: StepActor::Agent,
         role: Some(Role::Planner),
-        command: format!("polish the brief in {} (`canon skills get brief-polish`), then run `canon briefs check {change}`", crate::served::place(brief.report_in(), brief.report_in())),
-        why: format!("{id}: {} advisory finding(s) remain in `{change}` ({top}); the check is clean of blockers, so the human can answer now, but a polished brief is easier to read; advisories never refuse an approval{draft}", counts.advisories),
+        command: format!(
+            "polish the brief in {} (`canon skills get brief-polish`), then run `canon briefs check {change}`",
+            crate::served::place(brief.report_in(), brief.report_in())
+        ),
+        why: format!(
+            "{id}: {} advisory finding(s) remain in `{change}` ({top}); the check is clean of blockers, so the human can answer now, but a polished brief is easier to read; advisories never refuse an approval{draft}",
+            counts.advisories
+        ),
     })
 }
 
@@ -441,8 +456,14 @@ pub(crate) fn subject_steps(
     // every gap below is follow-up work inside its approved change. One that
     // waits for a brief review alone has no such work: the review clears it.
     if status == SubjectStatus::Shipped && summary.reopens {
-        let tasks = match summary.briefs.last().and_then(|brief| brief.change.as_deref()) {
-            Some(change) => format!("keep the follow-up in its approved change `{change}` (never `canon changes create`)"),
+        let tasks = match summary
+            .briefs
+            .last()
+            .and_then(|brief| brief.change.as_deref())
+        {
+            Some(change) => format!(
+                "keep the follow-up in its approved change `{change}` (never `canon changes create`)"
+            ),
             None => "keep the follow-up in its change".to_string(),
         };
         next.push(NextStep {
@@ -690,13 +711,25 @@ pub(crate) fn subject_steps(
         )
     };
     for (class, why) in [
-        (canon_gate::FailureClass::FalseSuccess, "scenario(s) have a refuted latest audit (false-success); fix the behavior, re-attest, and have the external evaluator re-audit"),
-        (canon_gate::FailureClass::UncoveredCell, "sampled scenario(s) owe an audit; an external evaluator re-audits each, canon only records the result"),
+        (
+            canon_gate::FailureClass::FalseSuccess,
+            "scenario(s) have a refuted latest audit (false-success); fix the behavior, re-attest, and have the external evaluator re-audit",
+        ),
+        (
+            canon_gate::FailureClass::UncoveredCell,
+            "sampled scenario(s) owe an audit; an external evaluator re-audits each, canon only records the result",
+        ),
     ] {
-        let gaps: Vec<&canon_gate::Violation> = audit_gaps.iter().filter(|v| v.class == class).collect();
+        let gaps: Vec<&canon_gate::Violation> =
+            audit_gaps.iter().filter(|v| v.class == class).collect();
         if let Some(first) = gaps.first() {
             let command = audit_command(&first.subject);
-            next.push(NextStep { command, why: format!("{id}: {} {why} (first: {})", gaps.len(), first.subject), actor: StepActor::Agent, role: Some(Role::Orchestrator) });
+            next.push(NextStep {
+                command,
+                why: format!("{id}: {} {why} (first: {})", gaps.len(), first.subject),
+                actor: StepActor::Agent,
+                role: Some(Role::Orchestrator),
+            });
         }
     }
 

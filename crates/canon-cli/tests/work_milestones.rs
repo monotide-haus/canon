@@ -6,8 +6,8 @@ mod hermetic;
 #[path = "support/works_shop.rs"]
 mod works_shop;
 
-use serde_json::{json, Value};
-use works_shop::{git, said, shop, write, Server, Shop, DESIGN, SETTINGS};
+use serde_json::{Value, json};
+use works_shop::{DESIGN, SETTINGS, Server, Shop, git, said, shop, write};
 
 const ROADMAP: &str = "spec/roadmap.json";
 
@@ -577,8 +577,8 @@ fn works_milestone_12_a_line_about_an_item_that_does_not_read_leaves_the_milesto
 }
 
 #[test]
-fn works_milestone_13_a_repository_the_server_does_not_keep_is_a_count_and_a_work_of_none_is_of_none(
-) {
+fn works_milestone_13_a_repository_the_server_does_not_keep_is_a_count_and_a_work_of_none_is_of_none()
+ {
     let mut server = Server::of(["acme/records".to_string(), "acme/shop".to_string()]);
     server.without_code = Some("acme/records");
     let shop = server.shop("acme/shop");
@@ -695,8 +695,8 @@ fn works_milestone_20_a_repeat_says_a_reason_is_unused_only_where_the_record_hol
 }
 
 #[test]
-fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_is_of_its_milestone(
-) {
+fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_is_of_its_milestone()
+ {
     let shop = shop();
     let screens = "    - {id: screens, json: screens.json, list: /items, item: id, title: title, scenarios: scenarios}\n";
     write(shop.repo(), "canon.yaml", &format!("{SETTINGS}{screens}"));

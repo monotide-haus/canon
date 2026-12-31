@@ -9,14 +9,14 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::path::PathBuf;
 
-use super::planning::files_under;
-use super::planning::rel;
 use super::FileMove;
-use super::Plan;
-use super::RowPlan;
 use super::JOURNAL;
 use super::MANIFEST;
+use super::Plan;
+use super::RowPlan;
 use super::SNAPSHOT_DIR;
+use super::planning::files_under;
+use super::planning::rel;
 
 // ------------------------------------------------------------------ .gitignore
 /// `.gitignore` text with the negations that name the renamed kind directory rewritten.

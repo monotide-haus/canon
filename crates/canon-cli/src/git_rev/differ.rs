@@ -8,10 +8,10 @@ use std::rc::Rc;
 use crate::cli_error::CliError;
 #[cfg(doc)]
 use crate::git_rev::held::code_tree;
-use crate::git_rev::held::{read_worktree, Reading};
+use crate::git_rev::held::{Reading, read_worktree};
 use crate::git_rev::scratch::{Named, Scratch};
 use crate::git_rev::seed::{copy_index, on_index};
-use crate::git_rev::{git, resolve_rev, DEFAULT_REV};
+use crate::git_rev::{DEFAULT_REV, git, resolve_rev};
 
 /// `HEAD`'s code in a temporary index, which a later computation of the working tree's code tree starts from
 /// ([`code_tree_from`]).

@@ -100,7 +100,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use canon_model::path_glob::{Anchor, Glob};
 use canon_model::{
-    validate_evidence_batch, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, Sha,
+    EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, Sha, validate_evidence_batch,
 };
 use canon_store::code_commit;
 use canon_store::fold_latest_by_key;
@@ -1154,7 +1154,9 @@ pub fn is_unanswered(violation: &Violation) -> bool {
 /// (module doc).
 fn unread_violation(subject: &str, base: &Sha) -> Option<Violation> {
     let judged = code_commit::named()?;
-    let detail = format!("git gave no answer about commit {base} of the evidence, so it is not known whether it still holds at {judged}; run the check again");
+    let detail = format!(
+        "git gave no answer about commit {base} of the evidence, so it is not known whether it still holds at {judged}; run the check again"
+    );
     Some(Violation::new(FailureClass::StaleEvidence, subject, detail).with_reason(GIT_UNAVAILABLE))
 }
 
@@ -1620,8 +1622,8 @@ mod tests {
     /// A commit that adds a file whose name is no UTF-8 string: the diff answer is unknown, never "stale" and never
     /// "clean" for the surface it also changed.
     #[test]
-    fn gate_git_boundary_07_a_name_that_is_not_utf8_leaves_the_surface_query_unanswered_and_the_evidence_not_stale(
-    ) {
+    fn gate_git_boundary_07_a_name_that_is_not_utf8_leaves_the_surface_query_unanswered_and_the_evidence_not_stale()
+     {
         let dir = TempDir::new().unwrap();
         let repo = dir.path();
         init_repo(repo);
@@ -2005,12 +2007,18 @@ mod tests {
             ctx1.policy.diagnostics
         );
         let report1 = StalenessCheck.run(&ctx1);
-        assert!(!report1.is_empty(), "sanity: this fixture at now_after_threshold must actually fire a violation, or this test proves nothing");
+        assert!(
+            !report1.is_empty(),
+            "sanity: this fixture at now_after_threshold must actually fire a violation, or this test proves nothing"
+        );
 
         let ctx2 = GateContext::load(GateCtx::from_repo(&repo), &registry, now).unwrap();
         let report2 = StalenessCheck.run(&ctx2);
 
-        assert_eq!(report1, report2, "two independent GateContext::load calls at the SAME injected `now` must produce byte-identical reports");
+        assert_eq!(
+            report1, report2,
+            "two independent GateContext::load calls at the SAME injected `now` must produce byte-identical reports"
+        );
     }
 
     #[test]
@@ -2053,7 +2061,11 @@ mod tests {
         let ctx_after =
             GateContext::load(GateCtx::from_repo(&repo), &registry, now_after_threshold()).unwrap();
         let violations = StalenessCheck.run(&ctx_after);
-        assert_eq!(violations.len(), 1, "age above the age_days threshold: surface_scoped resolves true and the declared surface changed since the evidence sha");
+        assert_eq!(
+            violations.len(),
+            1,
+            "age above the age_days threshold: surface_scoped resolves true and the declared surface changed since the evidence sha"
+        );
         assert_eq!(violations[0].class, FailureClass::StaleEvidence);
         assert_eq!(violations[0].subject, "s5#1.7");
     }
@@ -2160,7 +2172,11 @@ mod tests {
         );
 
         let violations = violations_of(&dir, &ledger_root);
-        assert_eq!(stale_subjects(&violations), ["s1#1.2"], "only the directory covers src/x/b.rs; `src/*.rs` stops at the slash and `Cargo.toml` is the root manifest: {violations:?}");
+        assert_eq!(
+            stale_subjects(&violations),
+            ["s1#1.2"],
+            "only the directory covers src/x/b.rs; `src/*.rs` stops at the slash and `Cargo.toml` is the root manifest: {violations:?}"
+        );
     }
 
     #[test]
@@ -2304,13 +2320,15 @@ mod tests {
         let ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
         assert_eq!(StalenessCheck.run(&ctx).len(), 1);
         assert!(ctx.staleness_unresolvable().is_empty());
-        assert!(looked(
-            &ctx,
-            || panic!("the code tree is not asked for when nothing is unread"),
-            false
-        )
-        .0
-        .is_empty());
+        assert!(
+            looked(
+                &ctx,
+                || panic!("the code tree is not asked for when nothing is unread"),
+                false
+            )
+            .0
+            .is_empty()
+        );
     }
 
     #[test]
@@ -2717,8 +2735,8 @@ mod tests {
 
     /// gate.tombstone-corpus.02 (F1, failure path): an empty corpus with no tombstone is not read as a deleted scenario, so the evidence is judged as in 0.39.
     #[test]
-    fn gate_tombstone_corpus_02_an_empty_corpus_with_an_empty_tombstone_set_does_not_make_a_scenario_undeclared(
-    ) {
+    fn gate_tombstone_corpus_02_an_empty_corpus_with_an_empty_tombstone_set_does_not_make_a_scenario_undeclared()
+     {
         let (_dir, ctx) = scenario_ctx(3);
         assert!(ctx.scenarios.is_empty() && ctx.tombstoned_scenarios.is_empty());
         let violations = StalenessCheck.run(&ctx);

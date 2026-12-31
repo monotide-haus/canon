@@ -39,11 +39,17 @@ pub const ROWS: &[Row] = &[
         ],
         old: &[
             Old {
-                lines: &["  # Staged writes (`canon evidence add`, `canon finding add|close`,", "  # `canon divergence stage`) promote in the same run. `manual` keeps"],
+                lines: &[
+                    "  # Staged writes (`canon evidence add`, `canon finding add|close`,",
+                    "  # `canon divergence stage`) promote in the same run. `manual` keeps",
+                ],
                 written: "0.16.0–0.18.0",
             },
             Old {
-                lines: &["  # Staged writes (`canon evidence add`, `canon finding add|close`,", "  # `canon divergence add`) promote in the same run. `manual` keeps"],
+                lines: &[
+                    "  # Staged writes (`canon evidence add`, `canon finding add|close`,",
+                    "  # `canon divergence add`) promote in the same run. `manual` keeps",
+                ],
                 written: "0.21.0–0.48.1",
             },
         ],
@@ -51,12 +57,22 @@ pub const ROWS: &[Row] = &[
     },
     Row {
         current: &["#   # (ACTOR_DENIED): the human runs those calls themselves. Default: allow."],
-        old: &[Old { lines: &["#   # (HUMAN_ONLY): the human runs those calls themselves. Default: allow."], written: "0.32.0–0.35.0" }],
+        old: &[Old {
+            lines: &["#   # (HUMAN_ONLY): the human runs those calls themselves. Default: allow."],
+            written: "0.32.0–0.35.0",
+        }],
         since: "0.36.0",
     },
     Row {
-        current: &["#   # `canon briefs approve`, `canon policy approve`, `canon divergences accept`"],
-        old: &[Old { lines: &["#   # `canon brief approve`, `canon policy approve`, `canon divergence accept`"], written: "0.32.0–0.48.1" }],
+        current: &[
+            "#   # `canon briefs approve`, `canon policy approve`, `canon divergences accept`",
+        ],
+        old: &[Old {
+            lines: &[
+                "#   # `canon brief approve`, `canon policy approve`, `canon divergence accept`",
+            ],
+            written: "0.32.0–0.48.1",
+        }],
         since: "0.49.0",
     },
     // The skills comment is one two-line comment: rewritten whole or not at all (0.60.1 #317), so a hand-edited line on
@@ -68,23 +84,37 @@ pub const ROWS: &[Row] = &[
         ],
         old: &[
             Old {
-                lines: &["# (`[]` for none). `canon skills install|check|doctor` follow this list;", "# `canon skills install --providers=<list>` rewrites it."],
+                lines: &[
+                    "# (`[]` for none). `canon skills install|check|doctor` follow this list;",
+                    "# `canon skills install --providers=<list>` rewrites it.",
+                ],
                 written: "0.17.0–0.37.0",
             },
             Old {
-                lines: &["# (`[]` for none). `canon skills install|check|doctor` follow this list;", "# `canon skills install --harness <name>` (once per name) or `--no-harness` rewrites it."],
+                lines: &[
+                    "# (`[]` for none). `canon skills install|check|doctor` follow this list;",
+                    "# `canon skills install --harness <name>` (once per name) or `--no-harness` rewrites it.",
+                ],
                 written: "0.38.0–0.48.1",
             },
             Old {
-                lines: &["# (`[]` for none). `canon skills-install|check|doctor` follow this list;", "# `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it."],
+                lines: &[
+                    "# (`[]` for none). `canon skills-install|check|doctor` follow this list;",
+                    "# `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.",
+                ],
                 written: "0.49.0–0.52.2",
             },
         ],
         since: "0.53.0",
     },
     Row {
-        current: &["# `.canon/progress.db` (never committed), every other kind in `.canon/ledger/`."],
-        old: &[Old { lines: &["# `.canon/hot.db` (never committed), every other kind in `.canon/ledger/`."], written: "0.47.0–0.50.0" }],
+        current: &[
+            "# `.canon/progress.db` (never committed), every other kind in `.canon/ledger/`.",
+        ],
+        old: &[Old {
+            lines: &["# `.canon/hot.db` (never committed), every other kind in `.canon/ledger/`."],
+            written: "0.47.0–0.50.0",
+        }],
         since: "0.51.0",
     },
     Row {
@@ -94,11 +124,17 @@ pub const ROWS: &[Row] = &[
         ],
         old: &[
             Old {
-                lines: &["  # canon's own changes live in .canon/changes/<slug>/ (`canon change", "  # new` writes brief.md + tasks.md there); every reader reads them"],
+                lines: &[
+                    "  # canon's own changes live in .canon/changes/<slug>/ (`canon change",
+                    "  # new` writes brief.md + tasks.md there); every reader reads them",
+                ],
                 written: "0.17.0–0.18.0",
             },
             Old {
-                lines: &["  # canon's own changes live in .canon/changes/<slug>/ (`canon change", "  # new` writes brief.md there); every reader reads them"],
+                lines: &[
+                    "  # canon's own changes live in .canon/changes/<slug>/ (`canon change",
+                    "  # new` writes brief.md there); every reader reads them",
+                ],
                 written: "0.21.0–0.51.0",
             },
         ],
@@ -109,15 +145,24 @@ pub const ROWS: &[Row] = &[
         current: &["  # which canon only reads and never writes into."],
         old: &[
             Old {
-                lines: &["  # which canon only reads: it never writes into them, except that", "  # `canon gate task` flips a task's checkbox in their tasks.md."],
+                lines: &[
+                    "  # which canon only reads: it never writes into them, except that",
+                    "  # `canon gate task` flips a task's checkbox in their tasks.md.",
+                ],
                 written: "0.17.0–0.27.0",
             },
             Old {
-                lines: &["  # which canon only reads: it never writes into them, except that", "  # `canon task done` flips a task's checkbox in their tasks.md."],
+                lines: &[
+                    "  # which canon only reads: it never writes into them, except that",
+                    "  # `canon task done` flips a task's checkbox in their tasks.md.",
+                ],
                 written: "0.28.0–0.48.1",
             },
             Old {
-                lines: &["  # which canon only reads: it never writes into them, except that", "  # `canon tasks done` flips a task's checkbox in their tasks.md."],
+                lines: &[
+                    "  # which canon only reads: it never writes into them, except that",
+                    "  # `canon tasks done` flips a task's checkbox in their tasks.md.",
+                ],
                 written: "0.49.0–0.53.0",
             },
         ],
@@ -126,14 +171,20 @@ pub const ROWS: &[Row] = &[
     Row {
         current: &[],
         old: &[Old {
-            lines: &["  #   - dialect: openspec      # openspec/changes/<change>/proposal.md + tasks.md", "  #     root: ."],
+            lines: &[
+                "  #   - dialect: openspec      # openspec/changes/<change>/proposal.md + tasks.md",
+                "  #     root: .",
+            ],
             written: "0.17.0–0.53.0",
         }],
         since: "0.54.0",
     },
     Row {
         current: &["# Where records live is fixed: task and run in this work tree's"],
-        old: &[Old { lines: &["# Where records live is fixed: task, handoff and run in this work tree's"], written: "0.47.0–0.63.1" }],
+        old: &[Old {
+            lines: &["# Where records live is fixed: task, handoff and run in this work tree's"],
+            written: "0.47.0–0.63.1",
+        }],
         since: "0.64.0",
     },
 ];

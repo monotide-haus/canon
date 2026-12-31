@@ -159,7 +159,9 @@ pub fn scenario_violation(
         scenario.project_id.as_str()
     );
     let detail = match &gap {
-        Gap::NoCiRun => format!("ci-run: no_ci_run — the newest evidence ({record}) was not recorded from CI; {record_command}"),
+        Gap::NoCiRun => format!(
+            "ci-run: no_ci_run — the newest evidence ({record}) was not recorded from CI; {record_command}"
+        ),
         Gap::CodeTreeUnknown => format!(
             "ci-run: code_tree_unknown — git did not give the code tree now, so the newest evidence ({record}) cannot be told current; run canon inside the git work tree and check `git status` works there"
         ),

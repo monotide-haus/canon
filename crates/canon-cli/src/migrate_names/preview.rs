@@ -5,11 +5,11 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::path::PathBuf;
 
+use super::FileMove;
+use super::Plan;
 use super::planning::files_under;
 use super::planning::rel;
 use super::planning::roots;
-use super::FileMove;
-use super::Plan;
 
 // ------------------------------------------------------------------- preview
 

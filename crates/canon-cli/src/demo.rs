@@ -103,17 +103,17 @@ pub fn run_demo_init(repo: &Path, json: bool) -> u8 {
     }
 
     let policy_path = repo.join(".canon").join("policy.yaml");
-    if let Some(parent) = policy_path.parent() {
-        if let Err(e) = std::fs::create_dir_all(parent) {
-            return crate::cli_error::refused(
-                "WRITE_FAILED",
-                format!("failed to create `{}`: {e}", parent.display()),
-            )
-            .hint(atip::Hint::text(
-                "check that the path is writable and the disk has room, then run the command again",
-            ))
-            .emit("canon demo-init", json);
-        }
+    if let Some(parent) = policy_path.parent()
+        && let Err(e) = std::fs::create_dir_all(parent)
+    {
+        return crate::cli_error::refused(
+            "WRITE_FAILED",
+            format!("failed to create `{}`: {e}", parent.display()),
+        )
+        .hint(atip::Hint::text(
+            "check that the path is writable and the disk has room, then run the command again",
+        ))
+        .emit("canon demo-init", json);
     }
     if let Err(e) = std::fs::write(&policy_path, DEMO_POLICY_YAML) {
         return crate::cli_error::refused(

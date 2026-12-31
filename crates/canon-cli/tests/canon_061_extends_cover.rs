@@ -665,9 +665,11 @@ fn workflow_extends_cover_02_coverage_stops_where_the_child_does_not_answer_for_
         !violations(r, "broken", "workflow gc@1.0.0").is_empty(),
         "the unresolved grandchild is reported"
     );
-    assert!(status(r, "broken")[BASE_WF]
-        .values()
-        .all(|s| s.get("coveredBy").is_none()));
+    assert!(
+        status(r, "broken")[BASE_WF]
+            .values()
+            .all(|s| s.get("coveredBy").is_none())
+    );
 
     // `build` receives a hand-off from a step of a third workflow: settled under the child, it is not covered.
     let feeder = "schema: workflow/1

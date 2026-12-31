@@ -137,7 +137,7 @@ fn canon_segments(line: &str, redirects: bool) -> Vec<String> {
                     || cur.chars().last().is_none_or(char::is_whitespace)
                         && chars.get(i + 1).is_some_and(|n| n.is_whitespace()) =>
                 {
-                    break
+                    break;
                 }
                 c => cur.push(c),
             },
@@ -360,14 +360,13 @@ fn placeholder_in(text: &str) -> Option<String> {
     }
     let b = text.as_bytes();
     for (i, c) in text.char_indices() {
-        if c == '<' && b.get(i + 1).is_some_and(u8::is_ascii_alphabetic) {
-            if let Some(end) = text[i..].find('>') {
-                if !text[i + 1..i + end].contains(char::is_whitespace)
-                    || text[i + 1..i + end].len() < 40
-                {
-                    return Some(format!("a placeholder {}", &text[i..=i + end]));
-                }
-            }
+        if c == '<'
+            && b.get(i + 1).is_some_and(u8::is_ascii_alphabetic)
+            && let Some(end) = text[i..].find('>')
+            && (!text[i + 1..i + end].contains(char::is_whitespace)
+                || text[i + 1..i + end].len() < 40)
+        {
+            return Some(format!("a placeholder {}", &text[i..=i + end]));
         }
     }
     None

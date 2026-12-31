@@ -39,8 +39,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use canon_ingest::{contract, native_plan_adapter, PlanSourceHandle};
-use canon_model::{paths, Change, ChangeId, SubjectId, SubjectStatus};
+use canon_ingest::{PlanSourceHandle, contract, native_plan_adapter};
+use canon_model::{Change, ChangeId, SubjectId, SubjectStatus, paths};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -322,7 +322,11 @@ pub fn run_new(
     // brief is approved (the reopen refuses an unapproved one).
     let reopen = shipped.then(|| crate::status::reopen_command(subject_id.as_str()));
     if let Some(command) = &reopen {
-        crate::say!(json, "canon changes create: subject `{}` is shipped and stays so until reopened; once the brief is approved, run `{command}`", subject_id.as_str());
+        crate::say!(
+            json,
+            "canon changes create: subject `{}` is shipped and stays so until reopened; once the brief is approved, run `{command}`",
+            subject_id.as_str()
+        );
     }
     let extra = reopen
         .map(|command| crate::status::NextStep {

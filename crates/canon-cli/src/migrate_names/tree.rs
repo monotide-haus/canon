@@ -8,11 +8,11 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::path::PathBuf;
 
-use super::applying::is_git_tree;
-use super::planning::sha256_hex;
 use super::MANIFEST;
 use super::SEALED;
 use super::SNAPSHOT_DIR;
+use super::applying::is_git_tree;
+use super::planning::sha256_hex;
 
 // ------------------------------------------------------- the revert of the whole migrate
 

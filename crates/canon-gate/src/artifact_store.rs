@@ -97,7 +97,7 @@ use std::marker::PhantomData;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
-use canon_model::{paths, EvidenceAttachment, EvidenceRecord, Review, ReviewArtifact};
+use canon_model::{EvidenceAttachment, EvidenceRecord, Review, ReviewArtifact, paths};
 use canon_store::code_commit;
 use canon_store::file_lock::{FileLock, FileLockError};
 use canon_store::git::GitCall;
@@ -149,8 +149,15 @@ pub fn blob_display(sha256: &str) -> String {
 /// Stream `reader` through sha256.
 pub fn sha256_reader(mut reader: impl Read) -> std::io::Result<String> {
     let mut hasher = Sha256::new();
-    std::io::copy(&mut reader, &mut hasher)?;
-    Ok(format!("{:x}", hasher.finalize()))
+    let mut buf = [0u8; 8192];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(canon_model::hex_lower(hasher.finalize()))
 }
 
 /// What the store holds for `sha256`, WITHOUT following links: only a
@@ -425,11 +432,21 @@ impl ArtifactStoreError {
     /// The next step for the operator.
     pub fn hint(&self) -> &'static str {
         match self {
-            ArtifactStoreError::Changed { .. } => "re-run what produced the file and bind it again, so the digest matches its bytes",
-            ArtifactStoreError::InvalidDigest(_) => "a recorded digest must be 64 lowercase hex characters; fix or re-create the record",
-            ArtifactStoreError::UnsafeStoreDir | ArtifactStoreError::Io(_) => "check that the artifact store is writable (permissions, disk space), then run the command again",
-            ArtifactStoreError::Locked(_) => "wait for the other canon process to finish, then run the command again",
-            ArtifactStoreError::LfsUnavailable(_) => "install git-lfs and run `git lfs install` in this repository, or set `storage.attachments: git` in canon.yaml, then run the command again",
+            ArtifactStoreError::Changed { .. } => {
+                "re-run what produced the file and bind it again, so the digest matches its bytes"
+            }
+            ArtifactStoreError::InvalidDigest(_) => {
+                "a recorded digest must be 64 lowercase hex characters; fix or re-create the record"
+            }
+            ArtifactStoreError::UnsafeStoreDir | ArtifactStoreError::Io(_) => {
+                "check that the artifact store is writable (permissions, disk space), then run the command again"
+            }
+            ArtifactStoreError::Locked(_) => {
+                "wait for the other canon process to finish, then run the command again"
+            }
+            ArtifactStoreError::LfsUnavailable(_) => {
+                "install git-lfs and run `git lfs install` in this repository, or set `storage.attachments: git` in canon.yaml, then run the command again"
+            }
         }
     }
 }
@@ -600,11 +617,11 @@ impl StoreLock {
             renamed.push(target);
             last_placed = index;
         }
-        if !renamed.is_empty() {
-            if let Err(e) = canon_store::atomic::sync_dir(&store_dir(&self.repo)) {
-                self.unpublish(&renamed);
-                return Err((last_placed, e.into()));
-            }
+        if !renamed.is_empty()
+            && let Err(e) = canon_store::atomic::sync_dir(&store_dir(&self.repo))
+        {
+            self.unpublish(&renamed);
+            return Err((last_placed, e.into()));
         }
         Ok(renamed)
     }
@@ -654,7 +671,7 @@ fn copy_hashed(reader: &mut impl Read, file: &mut File) -> std::io::Result<Strin
         hasher.update(&buffer[..read]);
         file.write_all(&buffer[..read])?;
     }
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(canon_model::hex_lower(hasher.finalize()))
 }
 
 /// The working-tree file a repository-relative attachment path names,
@@ -670,7 +687,7 @@ pub fn working_tree_path(repo: &Path, relative: &str) -> Option<PathBuf> {
 /// What the working tree holds at `relative`, which on a server is what the commit it judges holds.
 fn working_tree(repo: &Path, relative: &str) -> Observed {
     if let Ok(Some(bytes)) = code_commit::committed(repo, relative) {
-        return Observed::Sha256(format!("{:x}", Sha256::digest(bytes)));
+        return Observed::Sha256(canon_model::sha256_hex(bytes));
     }
     working_tree_path(repo, relative).map_or(Observed::Missing, |path| Observed::of(&path))
 }
@@ -863,8 +880,14 @@ pub struct UnstoredAttachment {
 impl UnstoredAttachment {
     pub fn line(&self) -> String {
         match &self.reviewer {
-            None => format!("{} {} (sha256 {}) is verified against the working tree only", self.subject, self.path, self.sha256),
-            Some(reviewer) => format!("{} {} (sha256 {}, review by `{reviewer}`) is verified against the working tree only", self.subject, self.path, self.sha256),
+            None => format!(
+                "{} {} (sha256 {}) is verified against the working tree only",
+                self.subject, self.path, self.sha256
+            ),
+            Some(reviewer) => format!(
+                "{} {} (sha256 {}, review by `{reviewer}`) is verified against the working tree only",
+                self.subject, self.path, self.sha256
+            ),
         }
     }
 }
@@ -981,7 +1004,7 @@ mod tests {
     }
 
     fn sha(bytes: &[u8]) -> String {
-        format!("{:x}", Sha256::digest(bytes))
+        canon_model::sha256_hex(bytes)
     }
 
     fn evidence(id: &str, path: &str, digest: &str, offset: i64) -> EvidenceRecord {
@@ -1095,8 +1118,8 @@ mod tests {
     /// tier.durability.03 (F2): the store directory is synced once, after the last rename; a blob that already exists syncs nothing.
     #[cfg(all(unix, debug_assertions))]
     #[test]
-    fn tier_durability_03_publishing_two_blobs_syncs_the_store_directory_once_after_both_renames_and_an_existing_blob_syncs_nothing(
-    ) {
+    fn tier_durability_03_publishing_two_blobs_syncs_the_store_directory_once_after_both_renames_and_an_existing_blob_syncs_nothing()
+     {
         assert_publish_order();
     }
 
@@ -1120,8 +1143,11 @@ mod tests {
         trace::take();
         assert_eq!(lock.publish_paths(staged).unwrap().len(), 2);
         let events = trace::take();
-        let [Event::Rename { to: first, .. }, Event::Rename { to: second, .. }, Event::DirSync(synced)] =
-            events.as_slice()
+        let [
+            Event::Rename { to: first, .. },
+            Event::Rename { to: second, .. },
+            Event::DirSync(synced),
+        ] = events.as_slice()
         else {
             panic!("expected two renames then one directory sync, got {events:?}");
         };
@@ -1147,8 +1173,8 @@ mod tests {
     /// every `rename` succeed and fails only the directory sync.
     #[cfg(unix)]
     #[test]
-    fn tier_durability_04_a_store_directory_that_cannot_be_synced_removes_the_placed_blobs_and_fails_skipped_as_root(
-    ) {
+    fn tier_durability_04_a_store_directory_that_cannot_be_synced_removes_the_placed_blobs_and_fails_skipped_as_root()
+     {
         use std::os::unix::fs::PermissionsExt;
         let dir = TempDir::new().unwrap();
         let lock = StoreLock::acquire(dir.path()).unwrap();
@@ -1230,9 +1256,11 @@ mod tests {
         );
         let violations = ArtifactStoreCheck.run(&ctx_changed);
         assert_eq!(violations.len(), 2, "{violations:?}");
-        assert!(violations
-            .iter()
-            .all(|v| v.class == FailureClass::StaleEvidence));
+        assert!(
+            violations
+                .iter()
+                .all(|v| v.class == FailureClass::StaleEvidence)
+        );
         assert_eq!(violations[0].subject, "a.b.01");
         assert!(
             violations[0].detail.contains("`smoke.json`")

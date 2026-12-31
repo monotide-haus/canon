@@ -8,8 +8,8 @@ use crate::cli::workflow::{
 use crate::workflow::commands::{run_check, run_get, run_status};
 use crate::workflow::retire::RetireCall;
 use crate::workflow::write::{
-    run_event, run_lock, run_unwaive, DoneCall, EventCall, JudgeCall, SkipCall, UnwaiveCall,
-    VerifyCall, WaiveCall,
+    DoneCall, EventCall, JudgeCall, SkipCall, UnwaiveCall, VerifyCall, WaiveCall, run_event,
+    run_lock, run_unwaive,
 };
 use std::process::ExitCode;
 

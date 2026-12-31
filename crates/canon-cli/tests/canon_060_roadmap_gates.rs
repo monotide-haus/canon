@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 #[path = "support/hermetic.rs"]
@@ -544,7 +544,10 @@ fn roadmap_coverage_hygiene_01_clean_repo_passes_both_policy_gates() {
         "storage:\n  mode: local\n  attachments: git\n",
     )
     .expect("write canon.yaml");
-    policy::put(root, "lint:\n  rules:\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    scenario-unowned: error\n    reference-dangling: error\n");
+    policy::put(
+        root,
+        "lint:\n  rules:\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    scenario-unowned: error\n    reference-dangling: error\n",
+    );
     let feat_dir = root.join(".canon/specs/kind=feature/area=billing");
     std::fs::create_dir_all(&feat_dir).expect("mkdir feature");
     std::fs::write(
@@ -638,7 +641,10 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
     run_git(root, &["commit", "-m", "drop change dir"]);
 
     // Baseline (both flags off): passes under scope [building, verifying].
-    policy::put(root, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: [building, verifying] } }\n    evidence-divergent: { level: error, options: { scope: [building, verifying] } }\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n");
+    policy::put(
+        root,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: [building, verifying] } }\n    evidence-divergent: { level: error, options: { scope: [building, verifying] } }\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n",
+    );
     let baseline = run_canon(root, &["gate", "check", "--json"]);
     assert!(
         baseline.status.success(),
@@ -647,7 +653,10 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
     );
 
     // Set `scenario-unowned` and `reference-dangling` to `error`.
-    policy::put(root, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: [building, verifying] } }\n    evidence-divergent: { level: error, options: { scope: [building, verifying] } }\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    scenario-unowned: error\n    reference-dangling: error\n");
+    policy::put(
+        root,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: [building, verifying] } }\n    evidence-divergent: { level: error, options: { scope: [building, verifying] } }\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    scenario-unowned: error\n    reference-dangling: error\n",
+    );
     let strict = run_canon(root, &["gate", "check", "--json"]);
     assert!(!strict.status.success(), "expected gate failure");
     let doc = parse_json(&strict);
@@ -753,15 +762,15 @@ fn roadmap_dogfood_02_perturbed_status_and_manual_status_fail() {
     run_git_at(root, &["commit", "-m", "seed"], "2026-12-19T12:00:00Z");
 
     // Generate deterministic status.json via scripts/gen_status.py.
-    let gen = hermetic::scrub(&mut Command::new("python3"))
+    let generated = hermetic::scrub(&mut Command::new("python3"))
         .arg(repo.join("scripts/gen_status.py"))
         .args(["--repo", &root.to_string_lossy(), "--canon", canon_bin()])
         .output()
         .expect("run gen_status.py");
     assert!(
-        gen.status.success(),
+        generated.status.success(),
         "gen_status.py failed: {}",
-        String::from_utf8_lossy(&gen.stderr)
+        String::from_utf8_lossy(&generated.stderr)
     );
 
     // Perturb spec/status.json -> --check exits non-zero.

@@ -6,16 +6,16 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use canon_gate::artifact_store::{check_bound_files, Binder, FileStatus};
+use canon_gate::artifact_store::{Binder, FileStatus, check_bound_files};
 use canon_gate::freshness::{current_checks, latest_evidence, scenario_evidence};
 use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::review_gate::{review_gap, wants_distinct_actor};
-use canon_gate::scenario_lifecycle::{missing_tests, TestTargetCheck};
-use canon_gate::spec_coverage::{latest_scenario, SpecCoverageCheck};
+use canon_gate::scenario_lifecycle::{TestTargetCheck, missing_tests};
+use canon_gate::spec_coverage::{SpecCoverageCheck, latest_scenario};
 use canon_gate::{FailureClass, GateCheck, GateContext, GateCtx, StalenessCheck, Violation};
 use canon_model::{
-    paths, ChangeId, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, Scenario, ScenarioId,
-    TaskId,
+    ChangeId, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, Scenario, ScenarioId, TaskId,
+    paths,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::snapshot::Snapshot;

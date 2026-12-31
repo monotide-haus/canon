@@ -209,8 +209,8 @@ fn subjects(stale: &[(String, String)]) -> Vec<&str> {
 /// gate.staleness-scope.01 (F1): evidence that declares `src/`, `src`, `src/**` and `src/*.rs` is stale once `src/a.rs` is edited and committed, and each reason names the
 /// declaration that matched and the path it matched.
 #[test]
-fn gate_staleness_scope_01_a_directory_and_a_glob_declared_as_the_surface_go_stale_when_a_file_under_them_changes(
-) {
+fn gate_staleness_scope_01_a_directory_and_a_glob_declared_as_the_surface_go_stale_when_a_file_under_them_changes()
+ {
     let dir = project(4, &["src/a.rs", "lib/z.rs"]);
     let repo = dir.path();
     let declared = ["src/", "src", "src/**", "src/*.rs"];
@@ -246,8 +246,8 @@ fn gate_staleness_scope_01_a_directory_and_a_glob_declared_as_the_surface_go_sta
 /// gate.staleness-scope.02 (F1, failure path): a file below `src/x` does not match `src/*.rs`; the root `Cargo.toml` is not the manifest of a crate; the exact file and `effect:` answer
 /// as before.
 #[test]
-fn gate_staleness_scope_02_a_glob_that_stops_at_a_slash_and_a_name_at_the_root_are_not_stale_for_a_file_further_down(
-) {
+fn gate_staleness_scope_02_a_glob_that_stops_at_a_slash_and_a_name_at_the_root_are_not_stale_for_a_file_further_down()
+ {
     let dir = project(
         4,
         &[
@@ -280,7 +280,11 @@ fn gate_staleness_scope_02_a_glob_that_stops_at_a_slash_and_a_name_at_the_root_a
     commit_all(repo, "edit the exact file");
     let (status, stale_after) = stale(repo);
     assert_eq!(status, Some(1));
-    assert_eq!(subjects(&stale_after), [scenario(1), scenario(3)], "`src/*.rs` and `src/a.rs` cover src/a.rs; the root manifest and the effect do not: {stale_after:?}");
+    assert_eq!(
+        subjects(&stale_after),
+        [scenario(1), scenario(3)],
+        "`src/*.rs` and `src/a.rs` cover src/a.rs; the root manifest and the effect do not: {stale_after:?}"
+    );
 }
 
 /// gate.staleness-scope.03 (F1): `code.exclude`, the policy's `code_scopes` and a surface ref read a pattern with a `/` the same way. Each row is judged by the code tree (a file
@@ -463,8 +467,8 @@ fn clone_of(origin: &Path, shallow: bool) -> TempDir {
 /// gate.staleness-scope.06 (F3, F4): a shallow clone has no base commit; `gate check` says `base_missing 1`, with the instruction to unshallow, and `status`
 /// says the same; the violation list and the exit status are those of a base that adds nothing.
 #[test]
-fn gate_staleness_scope_06_a_shallow_clone_is_counted_as_base_missing_with_the_unshallow_instruction(
-) {
+fn gate_staleness_scope_06_a_shallow_clone_is_counted_as_base_missing_with_the_unshallow_instruction()
+ {
     let origin = project_with_a_change_after_its_evidence();
     let shallow = clone_of(origin.path(), true);
     let message = both_say(shallow.path(), None);
@@ -552,8 +556,8 @@ fn gate_staleness_scope_08_a_pruned_base_commit_is_counted_as_base_missing() {
 /// gate.staleness-scope.09 (F3, F4): a ledger moved from another branch has a base that is there but is not an ancestor: `base_not_ancestor 1`, and the verdict is judged from
 /// `<base>..HEAD` as it was, which is stale here (src/main.rs differs between the two).
 #[test]
-fn gate_staleness_scope_09_a_ledger_moved_from_another_branch_is_counted_as_base_not_ancestor_and_judged_from_the_range(
-) {
+fn gate_staleness_scope_09_a_ledger_moved_from_another_branch_is_counted_as_base_not_ancestor_and_judged_from_the_range()
+ {
     let dir = ledger_moved_from_another_branch();
     let repo = dir.path();
     let message = both_say(repo, None);
@@ -804,9 +808,12 @@ fn ids(list: &Value) -> std::collections::BTreeSet<String> {
 
 /// `evidence-stale` at `level`, with one commit behind allowed.
 fn set_policy(repo: &Path, level: &str) {
-    policy::put(repo, format!(
-        "lint: {{ rules: {{ evidence-stale: {{ level: {level}, options: {{ max_commits_behind: 1 }} }} }} }}\n"
-    ));
+    policy::put(
+        repo,
+        format!(
+            "lint: {{ rules: {{ evidence-stale: {{ level: {level}, options: {{ max_commits_behind: 1 }} }} }} }}\n"
+        ),
+    );
 }
 
 /// gate.staleness-scope.23: both commands name every changed path under the declared surface, and a text the first three.

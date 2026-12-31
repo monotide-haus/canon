@@ -256,8 +256,8 @@ fn atip_reasons_10_the_seam_fails_a_read_with_eio_and_the_cause_is_the_one_a_rep
 /// atip.reasons.11: a ledger read the system fails is `REPO_UNAVAILABLE` (exit 2, retryable) for `canon query`, with or without `--plugin`, and not
 /// `QUERY_FAILED` (exit 1); the same call with no seam answers.
 #[test]
-fn atip_reasons_11_a_query_whose_ledger_read_fails_for_a_repeat_to_pass_is_repo_unavailable_not_query_failed(
-) {
+fn atip_reasons_11_a_query_whose_ledger_read_fails_for_a_repeat_to_pass_is_repo_unavailable_not_query_failed()
+ {
     let dir = repo();
     let d = dir.path();
     let answered = run(d, None, &[], &["query", "--kind", "evidence"]);
@@ -286,8 +286,8 @@ fn atip_reasons_11_a_query_whose_ledger_read_fails_for_a_repeat_to_pass_is_repo_
 /// atip.reasons.11: the same for `canon migrate`: a canon.yaml the system fails to read is `CONFIG_UNAVAILABLE` (it was `CONFIG_REQUIRED`, "does
 /// not exist"), a file of the plan is `MIGRATION_UNAVAILABLE` and not `MIGRATION_INVALID`; `CONFIG_REQUIRED` stays for a canon.yaml that is not there.
 #[test]
-fn atip_reasons_11_a_migrate_whose_reads_fail_for_a_repeat_to_pass_is_unavailable_and_a_missing_canon_yaml_is_still_required(
-) {
+fn atip_reasons_11_a_migrate_whose_reads_fail_for_a_repeat_to_pass_is_unavailable_and_a_missing_canon_yaml_is_still_required()
+ {
     let dir = repo();
     let d = dir.path();
     unavailable(
@@ -519,8 +519,8 @@ fn atip_reasons_12_a_policy_approval_the_system_fails_to_read_refuses_the_ship_a
 
 /// atip.reasons.12: the artifact store: the directory is read before a blob is deleted (`ARTIFACTS_STORE_UNAVAILABLE`).
 #[test]
-fn atip_reasons_12_the_local_artifact_store_the_system_fails_to_read_is_artifacts_store_unavailable(
-) {
+fn atip_reasons_12_the_local_artifact_store_the_system_fails_to_read_is_artifacts_store_unavailable()
+ {
     let dir = repo();
     let d = dir.path();
     let out = run(
@@ -539,8 +539,8 @@ fn atip_reasons_12_the_local_artifact_store_the_system_fails_to_read_is_artifact
 /// atip.reasons.12: the dispatch manifest of a run (`DISPATCH_MANIFEST_UNAVAILABLE`), the plan corpus `--task` is resolved against
 /// (`PLAN_CORPUS_UNAVAILABLE`), and a run whose end another process holds (`DISPATCH_RUN_UNAVAILABLE`, a lock and not a read).
 #[test]
-fn atip_reasons_12_the_dispatch_manifest_the_plan_corpus_and_the_run_lock_are_unavailable_for_a_repeat(
-) {
+fn atip_reasons_12_the_dispatch_manifest_the_plan_corpus_and_the_run_lock_are_unavailable_for_a_repeat()
+ {
     let dir = repo();
     let d = dir.path();
     let regime = "dev/canon/join-spine/9c93d024b1a2";
@@ -633,8 +633,8 @@ fn atip_reasons_12_the_dispatch_manifest_the_plan_corpus_and_the_run_lock_are_un
 /// `EIO`, `CONFIG_DENIED` for a read the system refuses, `CONFIG_INVALID` (reason `CANON_YAML`) for a directory or text that is not UTF-8, and never
 /// "no plan sources" (`PLAN_SOURCES_REQUIRED`), `TASK_NOT_FOUND` or `INGEST_FAILED`; a canon.yaml that is not there is still the first-run state.
 #[test]
-fn atip_reasons_12_every_reader_of_the_plan_corpus_answers_by_the_cause_of_an_unreadable_canon_yaml(
-) {
+fn atip_reasons_12_every_reader_of_the_plan_corpus_answers_by_the_cause_of_an_unreadable_canon_yaml()
+ {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = repo();
     let d = dir.path();
@@ -763,8 +763,8 @@ fn atip_reasons_12_every_reader_of_the_plan_corpus_answers_by_the_cause_of_an_un
 /// atip.reasons.12: `MIGRATION_UNAVAILABLE`: the files the plan reads (a record in the old layout) and the files the preview copies into its scratch
 /// directory (every file of the ledger, so a file the plan does not read is read only there).
 #[test]
-fn atip_reasons_12_the_files_a_migrate_plan_and_its_preview_read_are_migration_unavailable_for_an_eio(
-) {
+fn atip_reasons_12_the_files_a_migrate_plan_and_its_preview_read_are_migration_unavailable_for_an_eio()
+ {
     let dir = repo();
     let d = dir.path();
     // A record in the 0.29 layout: `kind=evidence_record/<key>__<12 hex>.json`, its body's kind `evidence_record`.
@@ -825,7 +825,7 @@ fn atip_reasons_12_a_detached_signature_the_system_fails_to_read_is_strategy_sig
         ParquetStrategyStore, PromotionApproval, PromotionEvaluation, PromotionEvaluationFields,
         StrategyId, StrategyItem, StrategyItemFields, StrategyStore, TrajectoryId,
     };
-    use canon_model::ids::{regime_key, RegimeKey, RoleId};
+    use canon_model::ids::{RegimeKey, RoleId, regime_key};
     let dir = repo();
     let d = dir.path();
     let regime =
@@ -1013,8 +1013,8 @@ fn atip_reasons_12_every_unavailable_code_is_driven_by_a_test_here_or_is_no_read
 /// atip.reasons.13: `canon schema evidence approval-payload` and `canon schema evidence add` list `TASK_NOT_FOUND` and `PLAN_SOURCES_REQUIRED` (and the
 /// three `PLAN_CORPUS_*` codes), the codes `--task` answers through `DispatchError::to_cli_error`, and each command answers them.
 #[test]
-fn atip_reasons_13_every_code_the_plan_corpus_admission_of_task_answers_is_listed_for_both_commands(
-) {
+fn atip_reasons_13_every_code_the_plan_corpus_admission_of_task_answers_is_listed_for_both_commands()
+ {
     let dir = repo();
     let d = dir.path();
     let approval = [

@@ -8,7 +8,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use canon_model::works_place::{AnswerGround, ChangedWork, NamedSession, WorksNote};
 use canon_model::{WorkContent, WorkEvent};
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 
 use super::compare::ItemRef;
 use super::db::DbError;

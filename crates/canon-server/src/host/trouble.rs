@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 use serde_json::json;
 
 use super::turn::Line;
-use super::{log, Host};
+use super::{Host, log};
 #[cfg(doc)]
 use super::{PINS_BRANCH, TAGS};
 use crate::code::Failed;

@@ -10,7 +10,7 @@ use std::process::Output;
 
 use canon_gate::lint::{FIXED_BRIEF_RULES, RULES};
 use canon_model::paths::{POLICY_APPROVAL_FILE, POLICY_FILE};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
@@ -243,7 +243,9 @@ fn gate_lint_10_the_read_back_lists_every_rule() {
 #[test]
 fn policy_lint_03_an_approval_records_only_what_changed() {
     let policy = |rounds: u32, lanes: &str, routing: &str, comment: &str| {
-        format!("{comment}risk_routing: {{ {routing} }}\nlint:\n  exclude_lanes: [{lanes}]\n  rules:\n    review-rounds: {{ level: error, options: {{ max_rounds: {rounds} }} }}\n    test-missing: error\n")
+        format!(
+            "{comment}risk_routing: {{ {routing} }}\nlint:\n  exclude_lanes: [{lanes}]\n  rules:\n    review-rounds: {{ level: error, options: {{ max_rounds: {rounds} }} }}\n    test-missing: error\n"
+        )
     };
     let dir = repo_with("");
     let repo = dir.path();

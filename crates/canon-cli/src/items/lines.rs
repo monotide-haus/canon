@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use canon_model::envelope::RecordKind;
-use canon_model::{paths, ItemContent, ItemEvent, ItemEventId};
+use canon_model::{ItemContent, ItemEvent, ItemEventId, paths};
 use canon_store::code_commit;
 use canon_store::git::GitCall;
 use canon_store::git_tier::GitTier;
@@ -664,7 +664,7 @@ fn first_blob(answer: &[u8]) -> Option<(&[u8], &[u8])> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::works::items::Item;

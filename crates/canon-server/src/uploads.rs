@@ -12,7 +12,7 @@ use canon_model::server::{MIB, UPLOAD_MAX_MIB};
 use ring::digest::{Context, SHA256};
 
 use crate::errors::error;
-use crate::run::{log_problem, Repository};
+use crate::run::{Repository, log_problem};
 
 /// How long an upload nothing uses is kept.
 pub const KEEP: Duration = Duration::from_hours(24);
@@ -198,10 +198,11 @@ impl Uploads {
                 .and_then(|held| held.modified())
                 .is_ok_and(|at| now.duration_since(at).is_ok_and(|age| age >= KEEP));
             // the folder of a call goes with the call
-            if old && !upload.is_dir() {
-                if let Err(problem) = std::fs::remove_file(upload) {
-                    log_problem("an old upload cannot be removed", &problem);
-                }
+            if old
+                && !upload.is_dir()
+                && let Err(problem) = std::fs::remove_file(upload)
+            {
+                log_problem("an old upload cannot be removed", &problem);
             }
         });
     }

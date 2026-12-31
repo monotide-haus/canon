@@ -100,23 +100,23 @@ mod steps;
 mod touches;
 mod unmet;
 
-pub use check::{check, Who};
+pub use check::{Who, check};
 pub(crate) use evaluate::edits_note;
-pub use evaluate::{entries, evaluate, Entry, Granted};
-pub use marker::{describe, marker, parse_marker, ApprovalDelegation};
-pub use policy::{declared_in, refused_in, Declared, Grant, Problem, Scope};
+pub use evaluate::{Entry, Granted, entries, evaluate};
+pub use marker::{ApprovalDelegation, describe, marker, parse_marker};
+pub use policy::{Declared, Grant, Problem, Scope, declared_in, refused_in};
 pub use reviews::next_round;
 pub(crate) use reviews::{plan_reviews, review_standing, reviewed, round_call, settling_review};
 pub(crate) use scope::out_of_scope;
 pub use standing::{
-    act_grant, act_refusal, approved_digest, held_keys, load_context, read, Standing,
+    Standing, act_grant, act_refusal, approved_digest, held_keys, load_context, read,
 };
 pub(crate) use standing::{check_arguments, load_context_over};
 pub use steps::{steps, warnings};
 pub(crate) use touches::{
-    approved_workflow, held_touches, kept_for_a_person, outside, ApprovedWorkflow, Held,
+    ApprovedWorkflow, Held, approved_workflow, held_touches, kept_for_a_person, outside,
 };
-pub use touches::{facts_of, BriefFacts};
+pub use touches::{BriefFacts, facts_of};
 pub use unmet::{CorruptAuthors, Met, PlanReview, Unmet};
 
 /// The policy's top-level key.

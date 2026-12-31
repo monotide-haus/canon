@@ -165,7 +165,9 @@ pub fn validate_quote_source(s: &str) -> Result<(), &'static str> {
         return Err("plain http URLs and non-absolute https URLs are refused; use `https://...`");
     }
     let Some((scheme, id)) = s.split_once(':') else {
-        return Err("source must be `GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`");
+        return Err(
+            "source must be `GT-<number>`, `session:<id>#<turn>`, `<scheme>:<id>`, or `https://...`",
+        );
     };
     if id.is_empty() {
         return Err("source identifier after `:` must be non-empty");

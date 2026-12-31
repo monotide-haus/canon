@@ -30,7 +30,9 @@ fn text(output: &Output) -> String {
 fn policy(repo: &Path, level: &str) {
     policy::put(
         repo,
-        format!("lint: {{ rules: {{ evidence-binding: {{ level: {level}, options: {{ strength: report }} }} }} }}\n"),
+        format!(
+            "lint: {{ rules: {{ evidence-binding: {{ level: {level}, options: {{ strength: report }} }} }} }}\n"
+        ),
     );
 }
 
@@ -65,12 +67,14 @@ const FAILING: &str = r#"<testsuite><testcase classname="cart" name="cart.add.01
 fn require_mode_holds_a_scenario_to_a_passing_report_and_warn_never_fails() {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(repo)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success()
+    );
     let init = canon(repo, &["init", "--repo", "."]);
     assert!(init.status.success(), "{}", text(&init));
     commit_all(repo);
@@ -162,11 +166,13 @@ fn commit_all(repo: &std::path::Path) {
         &["add", "-A"],
         &["commit", "-q", "-m", "x"],
     ] {
-        assert!(std::process::Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
 }

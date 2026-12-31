@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 use canon_model::envelope::RecordKind;
 use canon_model::files::canon_yaml::{PromoteMode, WriteSection};
-use canon_store::storage::{placement, Placement, LEDGER_ROOT, PROGRESS_DB};
+use canon_store::storage::{LEDGER_ROOT, PROGRESS_DB, Placement, placement};
 
 use crate::cli_error::{CliError, CliErrorExt as _};
 
@@ -72,7 +72,9 @@ pub enum WriteModeError {
     #[error("canon.yaml is not valid YAML: {0}")]
     Yaml(#[source] serde_yaml::Error),
     /// `write:` is not `{ promote: auto | manual }`.
-    #[error("canon.yaml `write:` section is malformed (expected `write: {{ promote: auto | manual }}`): {0}")]
+    #[error(
+        "canon.yaml `write:` section is malformed (expected `write: {{ promote: auto | manual }}`): {0}"
+    )]
     Section(#[source] serde_yaml::Error),
 }
 

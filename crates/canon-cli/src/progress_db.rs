@@ -7,7 +7,7 @@
 //! `STORAGE_FILE_CONFLICT` (the user keeps one). Nothing is opened, created or written. A command that reads only ledger
 //! kinds never asks, so it is never refused.
 
-use canon_store::storage::{ProgressDbRefusal, ProgressDbState, LEGACY_PROGRESS_DB, PROGRESS_DB};
+use canon_store::storage::{LEGACY_PROGRESS_DB, PROGRESS_DB, ProgressDbRefusal, ProgressDbState};
 
 use crate::cli_error::CliError;
 

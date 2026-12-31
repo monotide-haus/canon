@@ -241,9 +241,11 @@ fn migrate_release052_16_a_line_changed_by_hand_or_split_by_another_stays() {
     assert_eq!(details, planned_lines(&edited));
     migrate(dir.path());
     assert_eq!(read(dir.path(), "canon.yaml"), brought_up(&edited));
-    assert!(read(dir.path(), "canon.yaml")
-        .lines()
-        .any(|line| line == added));
+    assert!(
+        read(dir.path(), "canon.yaml")
+            .lines()
+            .any(|line| line == added)
+    );
 
     let edited = V0_48
         .replace(progress.old[0].lines[0], &added)
@@ -323,8 +325,8 @@ fn skills_comment_at(text: &str) -> usize {
 /// rewrite of the `skills:` section (`canon skills-install --harness`) and `canon init` write the same lines. Lines changed by hand
 /// (words added, indent changed) stay, and `\r\n` endings stay.
 #[test]
-fn migrate_release053_09_the_skills_comment_names_all_three_commands_and_migrate_brings_the_old_lines_up(
-) {
+fn migrate_release053_09_the_skills_comment_names_all_three_commands_and_migrate_brings_the_old_lines_up()
+ {
     // The scaffold of 0.17.0 to 0.37.0: the 0.48 one with the `--providers` wording of the second line (the option 0.38 replaced by `--harness`).
     let v0_37 = V0_48.replace(
         "# `canon skills install --harness <name>` (once per name) or `--no-harness` rewrites it.",

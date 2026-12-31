@@ -17,7 +17,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::LazyLock;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------------------
@@ -276,8 +276,8 @@ fn line_of(output: &Output) -> String {
 // atip.claim14.02 (F1)
 
 #[test]
-fn atip_claim14_02_schema_answers_the_same_bytes_without_a_repository_and_the_form_check_finds_an_atip_1_tree(
-) {
+fn atip_claim14_02_schema_answers_the_same_bytes_without_a_repository_and_the_form_check_finds_an_atip_1_tree()
+ {
     let one = TempDir::new().unwrap();
     let two = TempDir::new().unwrap();
     let bare = |dir: &Path, args: &[&str]| {
@@ -302,7 +302,10 @@ fn atip_claim14_02_schema_answers_the_same_bytes_without_a_repository_and_the_fo
     ] {
         let first = bare(one.path(), args);
         let second = bare(two.path(), args);
-        assert!(!first.is_empty() && first == second, "canon {args:?} answers the same bytes from two directories without a repository and without an environment");
+        assert!(
+            !first.is_empty() && first == second,
+            "canon {args:?} answers the same bytes from two directories without a repository and without an environment"
+        );
         let with_environment = canon(one.path(), args);
         assert_eq!(
             first, with_environment.stdout,
@@ -781,8 +784,8 @@ fn atip_claim14_07_schemas_answers_exactly_the_referenced_schemas_and_the_derive
     assert_found(
         "a changed `Input`",
         &seeded_problems(|c| {
-            c.schemas.get_mut("findings.close").unwrap()["schemas"]["Input"]
-                ["additionalProperties"] = serde_json::json!(true);
+            c.schemas.get_mut("findings.close").unwrap()["schemas"]["Input"]["additionalProperties"] =
+                serde_json::json!(true);
         }),
         "cat.input-differs",
     );

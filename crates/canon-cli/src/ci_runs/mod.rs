@@ -12,7 +12,7 @@ use canon_store::tier::{RawWrite, Tier as _};
 
 use crate::cli::ci_runs::CiRunsAddArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
-use crate::evidence_attach::{read_batch, BatchRequest, BindError, BindKind};
+use crate::evidence_attach::{BatchRequest, BindError, BindKind, read_batch};
 use crate::reports::Report;
 
 /// JSON output of `canon ci-runs add`.

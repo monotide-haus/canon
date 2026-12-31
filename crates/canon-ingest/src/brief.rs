@@ -38,7 +38,7 @@
 //! reader of an unmigrated repo does not start reading a chore as a feature.
 
 use canon_model::files::brief::{
-    frontmatter_keys, Kind, Role, SectionDef, Touch, CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS,
+    CHORE_SECTIONS, FEATURE_SECTIONS, Kind, MATERIALS, Role, SectionDef, Touch, frontmatter_keys,
 };
 use serde_yaml::Value;
 
@@ -369,11 +369,11 @@ fn scan(text: &str, first_body_line: usize, fences: Fences) -> (Vec<Line>, Vec<C
             text: out.trim_end().to_string(),
         });
     }
-    if fences == Fences::Kept {
-        if let Some(comment) = open {
-            for (line, raw) in lines.iter_mut().zip(text.lines()).skip(comment.line - 1) {
-                line.text = raw.trim_end().to_string();
-            }
+    if fences == Fences::Kept
+        && let Some(comment) = open
+    {
+        for (line, raw) in lines.iter_mut().zip(text.lines()).skip(comment.line - 1) {
+            line.text = raw.trim_end().to_string();
         }
     }
     (lines, comments)
@@ -676,11 +676,12 @@ pub fn parse(text: &str) -> Brief {
             ..Frontmatter::default()
         });
     }
-    if had_bom && opens {
-        if let Some(front) = frontmatter.as_mut() {
-            front.problems.push((1, "a byte-order mark sits before the frontmatter's opening `---`; save the file without it".to_string()));
-            front.waivers.clear();
-        }
+    if had_bom
+        && opens
+        && let Some(front) = frontmatter.as_mut()
+    {
+        front.problems.push((1, "a byte-order mark sits before the frontmatter's opening `---`; save the file without it".to_string()));
+        front.waivers.clear();
     }
 
     let mut old = OldFormat::default();
@@ -913,8 +914,8 @@ mod tests {
     }
 
     #[test]
-    fn touches_is_none_when_absent_empty_when_declared_empty_and_a_problem_when_it_holds_anything_else(
-    ) {
+    fn touches_is_none_when_absent_empty_when_declared_empty_and_a_problem_when_it_holds_anything_else()
+     {
         let read = |text: &str| parse(text).frontmatter.unwrap();
         assert_eq!(
             parse("# t\n").frontmatter.map(|fm| fm.touches),
@@ -964,7 +965,9 @@ mod tests {
 
     #[test]
     fn the_old_format_is_found_by_its_comments_and_its_korean_headings() {
-        let marked = parse("# t\n\n<!-- canon:section intent role=context -->\n## Intent\n\nx\n\n<!-- canon:hint what -->\n");
+        let marked = parse(
+            "# t\n\n<!-- canon:section intent role=context -->\n## Intent\n\nx\n\n<!-- canon:hint what -->\n",
+        );
         assert_eq!(marked.old_format.as_ref().unwrap().markers.len(), 2);
         let korean = parse("# t\n\n## 의도\n\nx\n\n## 원하는 결과\n\ny\n");
         assert_eq!(
@@ -977,7 +980,9 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["heading", "heading"]
         );
-        let approval_note = parse("# t\n\n## Intent\n\nx\n\n## Out of scope\n\ny\n\n<!-- The human records their answer -->\n");
+        let approval_note = parse(
+            "# t\n\n## Intent\n\nx\n\n## Out of scope\n\ny\n\n<!-- The human records their answer -->\n",
+        );
         assert!(
             approval_note.old_format.is_none(),
             "an approval note is not a marker"
@@ -987,15 +992,18 @@ mod tests {
     #[test]
     fn an_unclosed_or_bom_frontmatter_is_reported_not_ignored() {
         let unclosed = parse("---\nkind: chore\n\n# t\n\n## Intent\n\nx\n");
-        assert!(unclosed
-            .frontmatter
-            .as_ref()
-            .is_some_and(|f| !f.problems.is_empty()));
+        assert!(
+            unclosed
+                .frontmatter
+                .as_ref()
+                .is_some_and(|f| !f.problems.is_empty())
+        );
         let bom = parse("\u{feff}---\nkind: chore\n---\n# t\n");
-        assert!(bom
-            .frontmatter
-            .as_ref()
-            .is_some_and(|f| !f.problems.is_empty()));
+        assert!(
+            bom.frontmatter
+                .as_ref()
+                .is_some_and(|f| !f.problems.is_empty())
+        );
         assert!(
             parse("\u{feff}# t\n").frontmatter.is_none(),
             "a BOM alone is no frontmatter"

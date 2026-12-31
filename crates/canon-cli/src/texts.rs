@@ -9,14 +9,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use canon_model::family::FamilyKind;
-use canon_model::{paths, ChangeId};
+use canon_model::{ChangeId, paths};
 use canon_store::git::GitCall;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::brief_approve::sha256_hex;
-use crate::change_read::{read_failed, write_failed, PartState};
+use crate::change_read::{PartState, read_failed, write_failed};
 use crate::cli::text::{TextGetArgs, TextListArgs, TextPutArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -784,17 +784,17 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     }
     let brief = brief_change(&path);
     let file: PathBuf = repo.join(&path);
-    if let (Some(change), None) = (&brief, &previous) {
-        if !file.parent().is_some_and(Path::is_dir) {
-            return Err(crate::cli_error::refused(
-                "TEXT_NOT_FOUND",
-                format!("there is no change `{change}` to write a brief for"),
-            )
-            .field("/id")
-            .hint(atip::Hint::text(
-                "create the change first with `canon changes create`",
-            )));
-        }
+    if let (Some(change), None) = (&brief, &previous)
+        && !file.parent().is_some_and(Path::is_dir)
+    {
+        return Err(crate::cli_error::refused(
+            "TEXT_NOT_FOUND",
+            format!("there is no change `{change}` to write a brief for"),
+        )
+        .field("/id")
+        .hint(atip::Hint::text(
+            "create the change first with `canon changes create`",
+        )));
     }
     let (before, _) = if kind == TextKind::Roadmap {
         (BTreeSet::new(), Vec::new())

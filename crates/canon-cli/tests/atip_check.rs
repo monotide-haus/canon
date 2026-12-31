@@ -18,7 +18,7 @@ mod hermetic;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn fixture_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/atip/canon.fixture.json")
@@ -93,15 +93,14 @@ fn problems(fixture: &Value) -> Vec<String> {
                     under.unwrap_or_default()
                 ));
             }
-            if let Some(name) = input_schema(operation) {
-                if !harness::schema_validator(harness::leaf(&operation.replace('.', " ")), &name)
+            if let Some(name) = input_schema(operation)
+                && !harness::schema_validator(harness::leaf(&operation.replace('.', " ")), &name)
                     .is_valid(&request["arguments"])
-                {
-                    found.push(format!(
-                        "{at}: the arguments {} are no input of `{operation}`",
-                        request["arguments"]
-                    ));
-                }
+            {
+                found.push(format!(
+                    "{at}: the arguments {} are no input of `{operation}`",
+                    request["arguments"]
+                ));
             }
         };
     for (at, request) in fixture["setup"]
@@ -216,15 +215,21 @@ fn atip_check_39_the_canon_fixture_is_a_fixture_for_the_catalog() {
     );
     assert_eq!(fixture["env"], json!({}));
     // The calls the L0 and L1 checks need: a page and a next step, and a refusal of a missing value.
-    assert!(fixture["operations"]["query"]["ok"]
-        .as_array()
-        .is_some_and(|calls| !calls.is_empty()));
-    assert!(fixture["operations"]["query"]["paged"]
-        .as_array()
-        .is_some_and(|calls| !calls.is_empty()));
-    assert!(fixture["operations"]["findings.close"]["missingValue"]
-        .as_array()
-        .is_some_and(|calls| !calls.is_empty()));
+    assert!(
+        fixture["operations"]["query"]["ok"]
+            .as_array()
+            .is_some_and(|calls| !calls.is_empty())
+    );
+    assert!(
+        fixture["operations"]["query"]["paged"]
+            .as_array()
+            .is_some_and(|calls| !calls.is_empty())
+    );
+    assert!(
+        fixture["operations"]["findings.close"]["missingValue"]
+            .as_array()
+            .is_some_and(|calls| !calls.is_empty())
+    );
     for operation in [
         "artifacts.prune",
         "findings.settle",

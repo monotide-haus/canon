@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use canon_model::{paths, ChangeId};
+use canon_model::{ChangeId, paths};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -517,7 +517,7 @@ fn link(repo: &Path, args: &ChangeLinkArgs) -> Result<(LinkReport, bool), CliErr
         match links.replaced_by.iter_mut().find(|held| held.change == *by) {
             // Said again by the same actor with the same grounds: it stands as it is.
             Some(held) if held.actor == actor && held.reason == reason => {
-                return Ok((report(None, Some(held.clone())), false))
+                return Ok((report(None, Some(held.clone())), false));
             }
             Some(held) => held.clone_from(&new),
             None => links.replaced_by.push(new.clone()),
@@ -538,7 +538,7 @@ fn link(repo: &Path, args: &ChangeLinkArgs) -> Result<(LinkReport, bool), CliErr
         match links.links.iter_mut().find(|held| held.url == url) {
             // Added again by the same actor: the link stands as it is.
             Some(held) if held.actor == actor => {
-                return Ok((report(Some(held.clone()), None), false))
+                return Ok((report(Some(held.clone()), None), false));
             }
             Some(held) => held.clone_from(&new),
             None => links.links.push(new.clone()),
@@ -662,7 +662,7 @@ pub(crate) fn run_unlink(args: &ChangeUnlinkArgs) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify, LinkKind};
+    use super::{LinkKind, classify};
 
     #[test]
     fn a_url_is_a_pull_request_a_commit_a_branch_or_nothing() {

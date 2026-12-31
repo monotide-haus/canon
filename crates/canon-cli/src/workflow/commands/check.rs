@@ -5,7 +5,7 @@ use std::path::Path;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::define::{Definitions, LockState, Problem, LOCK_FILE};
+use super::define::{Definitions, LOCK_FILE, LockState, Problem};
 use crate::cli_error::CliErrorExt as _;
 use crate::context::resolve_repo_root;
 

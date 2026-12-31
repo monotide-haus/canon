@@ -10,22 +10,22 @@ mod git_host;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use canon_server::backup::{backup, restore};
 use canon_server::code::{Code, Credential, Credentials, Source};
-use canon_server::host::{confirm, publish, replaced, Host as RecordsHost, PINS_BRANCH};
-use canon_server::import::{import, Request};
+use canon_server::host::{Host as RecordsHost, PINS_BRANCH, confirm, publish, replaced};
+use canon_server::import::{Request, import};
 use canon_server::run::{
-    Acting, Answer, Caller, Folder, Invocation, Kind, Operations, Output, Placed, Records as _,
-    Repositories, Repository, StoreError, Writer, RECORDS_REF,
+    Acting, Answer, Caller, Folder, Invocation, Kind, Operations, Output, Placed, RECORDS_REF,
+    Records as _, Repositories, Repository, StoreError, Writer,
 };
-use canon_server::store::{is_left_out, Store};
-use fixture::{canon, canon_binary, files, finding, git, junit, Fixture, CHANGE, REPOSITORY};
-use git_host::{file_at, Files, Host, Push};
-use serde_json::{json, Value};
+use canon_server::store::{Store, is_left_out};
+use fixture::{CHANGE, Fixture, REPOSITORY, canon, canon_binary, files, finding, git, junit};
+use git_host::{Files, Host, Push, file_at};
+use serde_json::{Value, json};
 
 const MAIN: &str = "refs/heads/main";
 
@@ -1960,7 +1960,9 @@ fn server_host_29_the_credential_reaches_the_file_store_of_the_settings_alone() 
     let elsewhere = tiny_http::Server::http("127.0.0.1:0").unwrap();
     let address = format!("http://{}/lfs", elsewhere.server_addr().to_ip().unwrap());
     let work = fixture.work();
-    let own = format!("[lfs]\n\turl = {address}\n\tpushurl = {address}\n[remote \"origin\"]\n\tlfsurl = {address}\n");
+    let own = format!(
+        "[lfs]\n\turl = {address}\n\tpushurl = {address}\n[remote \"origin\"]\n\tlfsurl = {address}\n"
+    );
     fs::write(work.join(".lfsconfig"), own).unwrap();
     git(&work, &["add", ".lfsconfig"]);
     git(

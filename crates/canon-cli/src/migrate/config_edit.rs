@@ -33,11 +33,7 @@ pub(crate) fn render_config(text: &str, plan: &Plan, roots_done: usize) -> Resul
 
 /// The file's newline: `\r\n` when it uses it, else `\n`.
 pub(crate) fn newline_of(text: &str) -> &'static str {
-    if text.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    }
+    if text.contains("\r\n") { "\r\n" } else { "\n" }
 }
 
 /// The line span `[start, end)` of the top-level `key:` section: the key
@@ -327,7 +323,10 @@ mod tests {
             former: "specs".into(),
             explicit_root: false,
         };
-        assert_eq!(edit_spec_root(text, &edit).unwrap(), "specs:\n  roots:\n    - id: root\n      former_roots: [specs]\nwrite:\n  promote: auto\n");
+        assert_eq!(
+            edit_spec_root(text, &edit).unwrap(),
+            "specs:\n  roots:\n    - id: root\n      former_roots: [specs]\nwrite:\n  promote: auto\n"
+        );
     }
 
     #[test]

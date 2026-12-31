@@ -717,9 +717,11 @@ fn workflow_retire_11_the_gate_asks_only_for_the_newer_version() {
     assert_eq!(shown["actor"], "Ana");
     assert_eq!(shown["session"], "s-impl");
     assert_eq!(shown["askedAgain"], false);
-    assert!(events(r)
-        .iter()
-        .any(|e| e["workflow"] == OLD && e["event"] == "done"));
+    assert!(
+        events(r)
+            .iter()
+            .any(|e| e["workflow"] == OLD && e["event"] == "done")
+    );
 
     done(r, "a", NEW, "release");
     // The whole gate, not the workflow violations alone.
@@ -859,9 +861,11 @@ fn workflow_retire_14_old_records_from_another_branch_do_not_revive_the_version(
     retire(r, &["a"]);
     commit(r);
     git(r, &["merge", "-q", "--no-edit", "other"]);
-    assert!(events(r)
-        .iter()
-        .any(|e| e["workflow"] == OLD && e["step"] == "build"));
+    assert!(
+        events(r)
+            .iter()
+            .any(|e| e["workflow"] == OLD && e["step"] == "build")
+    );
     assert_eq!(open_steps(r, "a", OLD), Vec::<String>::new());
     assert_eq!(open_steps(r, "a", NEW), ["design", "build", "release"]);
 }
@@ -945,9 +949,11 @@ fn workflow_retire_15_a_delegated_role_retires_and_the_event_names_the_delegatio
         assert_eq!(event["delegation"]["approver"], "Ana");
         assert_eq!(event["delegation"]["role"], "orchestrator");
         assert_eq!(event["delegation"]["actor"], "orch-1");
-        assert!(event["delegation"]["policy_digest"]
-            .as_str()
-            .is_some_and(|d| d.starts_with("sha256:")));
+        assert!(
+            event["delegation"]["policy_digest"]
+                .as_str()
+                .is_some_and(|d| d.starts_with("sha256:"))
+        );
         assert_eq!(event["actor"]["session_id"], "orch-session");
     }
 }

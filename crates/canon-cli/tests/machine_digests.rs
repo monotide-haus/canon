@@ -16,7 +16,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
-use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 
 fn git(repo: &Path, args: &[&str]) -> String {
@@ -453,7 +452,7 @@ fn said(repo: &Path, session: &str, args: &[&str]) -> String {
 
 /// The short number of the id `id`: the first eight hex digits of its SHA-256.
 fn short(id: &str) -> String {
-    format!("{:x}", Sha256::digest(id))[..8].to_string()
+    canon_model::sha256_hex(id)[..8].to_string()
 }
 
 /// A plan review of `a` by a reviewer that read it: its long id.
@@ -634,7 +633,7 @@ fn subject_short_number_05_a_short_number_is_taken_and_the_long_id_recorded() {
     // A blob no record binds: there is something to preview.
     let store = r.join(".canon/artifacts/sha256");
     std::fs::create_dir_all(&store).unwrap();
-    std::fs::write(store.join(format!("{:x}", Sha256::digest(b"one"))), b"one").unwrap();
+    std::fs::write(store.join(canon_model::sha256_hex(b"one")), b"one").unwrap();
     let preview = said(r, "s1", &["artifacts", "prune"]);
     let plan = preview
         .split("planDigest sha256:")
@@ -660,7 +659,7 @@ fn subject_short_number_07_a_longer_number_names_one_of_two() {
     let dir = repo();
     let r = dir.path();
     std::fs::write(r.join(".canon/twins"), TWINS.join("\n")).unwrap();
-    let nine = format!("{:x}", Sha256::digest(TWINS[0]))[..9].to_string();
+    let nine = canon_model::sha256_hex(TWINS[0])[..9].to_string();
     let out = finding(r, &nine);
     // It is no review: the command's own answer names the one id it found.
     refused(&out, "FINDING_REVIEW_NOT_FOUND", Some("/review"));

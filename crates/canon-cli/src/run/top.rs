@@ -2,7 +2,7 @@
 
 use crate::cli::top::QueryArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
-use canon_model::{regime_key, RegimeKey, RoleId, SubjectId};
+use canon_model::{RegimeKey, RoleId, SubjectId, regime_key};
 use std::process::ExitCode;
 
 /// The error of a query that could not read the records: the `storage:` refusal (`CONFIG_INVALID`) when `canon.yaml` still holds a removed
@@ -281,7 +281,11 @@ pub(crate) fn run_fmt(
     let unverifiable = report.is_clean() && coverage.examined_nothing();
     let data = crate::fmt::format_json(&report, unverifiable);
     if unverifiable {
-        let error = crate::coverage::unverifiable_error("canon format", "0 files", "author a spec with `canon features create`, or pass the corpus directory: `canon format <DIR>`");
+        let error = crate::coverage::unverifiable_error(
+            "canon format",
+            "0 files",
+            "author a spec with `canon features create`, or pass the corpus directory: `canon format <DIR>`",
+        );
         return ExitCode::from(error.emit_with_data_and_meta(
             "canon format",
             json,

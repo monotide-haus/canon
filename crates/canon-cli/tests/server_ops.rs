@@ -1143,7 +1143,9 @@ fn gate_risk_words_13_a_served_delegated_approval_waits_for_a_read_answer() {
     assert_ne!(exit, Some(0), "{body}");
     assert_eq!(body["error"]["reason"], "UNANSWERED_WORDS", "{body}");
 
-    put("touches: [src/cart.rs]\nwaive:\n  - rule: brief.no-kind\n    section: brief\n    reason: \"Only a layout change\"");
+    put(
+        "touches: [src/cart.rs]\nwaive:\n  - rule: brief.no-kind\n    section: brief\n    reason: \"Only a layout change\"",
+    );
     review("2");
     ok_env(r, &approve, &served);
 }
@@ -1636,8 +1638,10 @@ fn server_ops_18_a_schema_outside_canon_is_a_file_of_the_code() {
         assert!(error["hint"].to_string().contains("commit"), "{error}");
         assert_eq!(std::fs::read_to_string(r.join(path)).unwrap(), SCHEMA);
     }
-    assert!(listed(r)
-        .iter()
-        .all(|(path, _)| !paths.contains(&path.as_str())));
+    assert!(
+        listed(r)
+            .iter()
+            .all(|(path, _)| !paths.contains(&path.as_str()))
+    );
     ok(r, &["workflows", "lock"]);
 }

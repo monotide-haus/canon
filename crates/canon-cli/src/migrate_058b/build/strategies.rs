@@ -6,8 +6,8 @@ use std::fs;
 use std::path::Path;
 
 use super::Draft;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 use crate::migrate_058b::digests::sha256_prefixed;
 use crate::migrate_058b::files::rel_slash;
 use crate::migrate_058b::git_state::is_git_ignored;

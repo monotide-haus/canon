@@ -135,7 +135,7 @@ pub(crate) struct ExportedDir(TempIndex);
 
 impl ExportedDir {
     pub(crate) fn path(&self) -> &Path {
-        &self.0 .0
+        &self.0.0
     }
 }
 

@@ -9,9 +9,9 @@ use std::path::Path;
 use canon_model::{EvidenceRecord, FindingSeverity, RecordKind, Sha, SubjectStatus};
 use canon_store::tier::{Tier, TierQuery};
 use lint_repo::{
-    approve_at, canon, commit, drop_evidence, gate, git, ledger, of_rule, ok, passed_over,
-    plant_evidence, plant_finding, plant_subject, repo, subjects_of, text, time, write, BY, CHANGE,
-    PAID, REFUSED, SUBJECT,
+    BY, CHANGE, PAID, REFUSED, SUBJECT, approve_at, canon, commit, drop_evidence, gate, git,
+    ledger, of_rule, ok, passed_over, plant_evidence, plant_finding, plant_subject, repo,
+    subjects_of, text, time, write,
 };
 
 /// When the policy of a test is approved after the records of the repository, and what is recorded later.
@@ -55,7 +55,9 @@ fn behind(repo: &Path, longest: usize, behind: &[usize]) -> Vec<Sha> {
 }
 
 fn stale_policy(limit: u32, rest: &str) -> String {
-    format!("lint: {{ rules: {{ evidence-stale: {{ level: error, options: {{ max_commits_behind: {limit} }} }}{rest} }} }}\n")
+    format!(
+        "lint: {{ rules: {{ evidence-stale: {{ level: error, options: {{ max_commits_behind: {limit} }} }}{rest} }} }}\n"
+    )
 }
 
 /// policy.lint.02: a limit that is tightened keeps what stood by the wider one and adds no earlier record, also after the
@@ -141,7 +143,9 @@ fn record_test(repo: &Path, scenario: &str, name: &str, at: &str) {
     write(
         repo,
         "junit.xml",
-        &format!("<testsuites name=\"nextest-run\"><testsuite name=\"demo\"><testcase classname=\"demo\" name=\"{name}\"/></testsuite></testsuites>"),
+        &format!(
+            "<testsuites name=\"nextest-run\"><testsuite name=\"demo\"><testcase classname=\"demo\" name=\"{name}\"/></testsuite></testsuites>"
+        ),
     );
     ok(
         repo,
@@ -190,7 +194,9 @@ fn policy_lint_06_a_state_is_judged_by_the_record_that_made_it() {
     write(
         repo,
         "specs/kind=feature/area=refund/add.feature",
-        &format!("Feature: refund\n{BY}\n{BY}  @subject:refund\n  @case:failure\n  @refund.pay.01\n  Scenario: Refused\n    Given a cart\n"),
+        &format!(
+            "Feature: refund\n{BY}\n{BY}  @subject:refund\n  @case:failure\n  @refund.pay.01\n  Scenario: Refused\n    Given a cart\n"
+        ),
     );
     plant_subject(
         repo,
@@ -283,12 +289,16 @@ fn policy_lint_08_more_lanes_and_more_risks_reach_no_earlier_record() {
         write(
             repo,
             &format!("specs/kind=feature/area=lane/{id}.feature"),
-            &format!("Feature: {id}\n{BY}\n  # canon: {{\"schema\":1,\"at\":\"{at}\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @subject:checkout\n  @lane:process\n  @case:failure\n  @lane.{id}.01\n  Scenario: {id}\n    Given a cart\n"),
+            &format!(
+                "Feature: {id}\n{BY}\n  # canon: {{\"schema\":1,\"at\":\"{at}\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @subject:checkout\n  @lane:process\n  @case:failure\n  @lane.{id}.01\n  Scenario: {id}\n    Given a cart\n"
+            ),
         );
     };
     laned("early", "2026-10-09T00:00:00Z");
     let policy = |lanes: &str, routing: &str| {
-        format!("risk_routing: {{ {routing} }}\nlint: {{ exclude_lanes: [{lanes}], rules: {{ evidence-missing: {{ level: error, options: {{ scope: [verifying] }} }} }} }}\n")
+        format!(
+            "risk_routing: {{ {routing} }}\nlint: {{ exclude_lanes: [{lanes}], rules: {{ evidence-missing: {{ level: error, options: {{ scope: [verifying] }} }} }} }}\n"
+        )
     };
     approve_at(repo, &policy("process", ""), "2026-10-01T00:00:00Z");
     let (exit, data) = gate(repo);

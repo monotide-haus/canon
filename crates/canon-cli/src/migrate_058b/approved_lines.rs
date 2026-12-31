@@ -1,23 +1,23 @@
 //! Reading the legacy `Approved:` lines of a brief.
 
+use canon_model::ChangeId;
+use canon_model::QuotedFrom;
+use canon_model::RoleId;
 use canon_model::envelope::Actor;
 use canon_model::envelope::Envelope;
 use canon_model::envelope::RecordActivity;
 use canon_model::envelope::RecordKind;
 use canon_model::files::approval::ApprovalRelayEntry;
-use canon_model::provenance::is_valid_authority;
 use canon_model::provenance::UNRECORDED_AUTHORITY;
+use canon_model::provenance::is_valid_authority;
 use canon_model::records::ChangeDecision;
 use canon_model::records::ChangeState;
-use canon_model::ChangeId;
-use canon_model::QuotedFrom;
-use canon_model::RoleId;
 use chrono::TimeZone as _;
 use chrono::Utc;
 use std::collections::BTreeSet;
 
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 
 /// Collect ALL `Approved:` lines in `brief.md` outside HTML comments and fenced code blocks.
 pub(crate) fn collect_approved_lines(text: &str) -> Vec<String> {
@@ -148,27 +148,26 @@ pub(crate) fn parse_legacy_approved_line(
         if let Some(ref r) = relay_info {
             actor_role.clone_from(&r.role);
             actor_id.clone_from(&r.actor);
-        } else if let Some(after) = trailing_markers.split_once("(relayed by ").map(|(_, r)| r) {
-            if let Some(inner) = after.split_once(')').map(|(i, _)| i) {
-                if let Some((who, via)) = inner.split_once(" via ") {
-                    let tokens: Vec<&str> = who.split_whitespace().collect();
-                    let (role_str, act_str) = match tokens.as_slice() {
-                        [role, rest @ ..] if !rest.is_empty() && RoleId::parse(*role).is_ok() => {
-                            ((*role).to_string(), rest.join(" "))
-                        }
-                        _ => ("orchestrator".to_string(), who.trim().to_string()),
-                    };
-                    actor_role.clone_from(&role_str);
-                    actor_id.clone_from(&act_str);
-                    relay_info = Some(canon_model::ApprovalRelay {
-                        role: role_str,
-                        actor: act_str,
-                        tool: via.trim().to_string(),
-                        approver: None,
-                        answer: None,
-                    });
+        } else if let Some(after) = trailing_markers.split_once("(relayed by ").map(|(_, r)| r)
+            && let Some(inner) = after.split_once(')').map(|(i, _)| i)
+            && let Some((who, via)) = inner.split_once(" via ")
+        {
+            let tokens: Vec<&str> = who.split_whitespace().collect();
+            let (role_str, act_str) = match tokens.as_slice() {
+                [role, rest @ ..] if !rest.is_empty() && RoleId::parse(*role).is_ok() => {
+                    ((*role).to_string(), rest.join(" "))
                 }
-            }
+                _ => ("orchestrator".to_string(), who.trim().to_string()),
+            };
+            actor_role.clone_from(&role_str);
+            actor_id.clone_from(&act_str);
+            relay_info = Some(canon_model::ApprovalRelay {
+                role: role_str,
+                actor: act_str,
+                tool: via.trim().to_string(),
+                approver: None,
+                answer: None,
+            });
         }
 
         if is_058a_line {

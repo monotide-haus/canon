@@ -472,13 +472,48 @@ static SHARED: Tables = Tables {
         ("workflows retire", SAFETY),
     ],
     validators: &[
-        ("purge", &[digest_given(&["canon purge --kind run --before 2026-01-01 --commit --plan-digest \"\" --json"])]),
-        ("artifacts prune", &[digest_given(&["canon artifacts prune --commit --plan-digest \"\" --json"])]),
-        ("migrate", &[digest_given(&["canon migrate --commit --plan-digest \"\" --json"])]),
-        ("migrate-revert", &[digest_given(&["canon migrate-revert --commit --plan-digest \"\" --json"])]),
-        ("ledger compact", &[digest_given(&["canon ledger compact --commit --plan-digest \"\" --json"])]),
-        ("findings settle", &[digest_given(&["canon findings settle --reason ok --approver alice --commit --plan-digest \"\" --json"])]),
-        ("workflows retire", &[digest_given(&["canon workflows retire add-login --workflow release@1 --successor release@2 --rationale ok --approver alice --commit --plan-digest \"\" --json"])]),
+        (
+            "purge",
+            &[digest_given(&[
+                "canon purge --kind run --before 2026-01-01 --commit --plan-digest \"\" --json",
+            ])],
+        ),
+        (
+            "artifacts prune",
+            &[digest_given(&[
+                "canon artifacts prune --commit --plan-digest \"\" --json",
+            ])],
+        ),
+        (
+            "migrate",
+            &[digest_given(&[
+                "canon migrate --commit --plan-digest \"\" --json",
+            ])],
+        ),
+        (
+            "migrate-revert",
+            &[digest_given(&[
+                "canon migrate-revert --commit --plan-digest \"\" --json",
+            ])],
+        ),
+        (
+            "ledger compact",
+            &[digest_given(&[
+                "canon ledger compact --commit --plan-digest \"\" --json",
+            ])],
+        ),
+        (
+            "findings settle",
+            &[digest_given(&[
+                "canon findings settle --reason ok --approver alice --commit --plan-digest \"\" --json",
+            ])],
+        ),
+        (
+            "workflows retire",
+            &[digest_given(&[
+                "canon workflows retire add-login --workflow release@1 --successor release@2 --rationale ok --approver alice --commit --plan-digest \"\" --json",
+            ])],
+        ),
     ],
     domains: &[
         DomainRow::new(Scope::ValueName("CHANGE_ID"), Domain::matching(KEBAB))
@@ -550,32 +585,14 @@ static SHARED: Tables = Tables {
             Scope::Arguments(&["board", "query", "works report"], "since"),
             Domain::matching(BOARD_SINCE),
         )
-        .inside(&[
-            "7d",
-            "24h",
-            "2w",
-            "2030-01-01",
-            "2030-01-01T00:00:00Z",
-        ])
-        .outside(&[
-            "tomorrow",
-            "0d",
-            "-7d",
-            "7m",
-            "2030-1-1",
-            "01/02/2030",
-        ]),
+        .inside(&["7d", "24h", "2w", "2030-01-01", "2030-01-01T00:00:00Z"])
+        .outside(&["tomorrow", "0d", "-7d", "7m", "2030-1-1", "01/02/2030"]),
         DomainRow::new(
             Scope::Arguments(&["milestones reschedule"], "target"),
             Domain::matching(CALENDAR_DATE),
         )
         .inside(&["2027-02-15", "2030-01-01"])
-        .outside(&[
-            "tomorrow",
-            "2030-1-1",
-            "2030-01-01T00:00:00Z",
-            "01/02/2030",
-        ]),
+        .outside(&["tomorrow", "2030-1-1", "2030-01-01T00:00:00Z", "01/02/2030"]),
         // `--approval-at` is signed into the payload: a date-time, which a date alone is not.
         DomainRow::new(
             Scope::Arguments(
@@ -629,7 +646,10 @@ static SHARED: Tables = Tables {
         ),
         DomainRow::new(Scope::Everywhere("max-artifact-mib"), Domain::at_least(1)),
         DomainRow::new(Scope::Everywhere("keep-days"), Domain::at_least(1)),
-        DomainRow::new(Scope::Arguments(&["ci-runs add"], "keep"), Domain::at_least(1)),
+        DomainRow::new(
+            Scope::Arguments(&["ci-runs add"], "keep"),
+            Domain::at_least(1),
+        ),
     ],
 };
 

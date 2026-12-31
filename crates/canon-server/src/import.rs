@@ -19,18 +19,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use canon_model::paths;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::code::{self, Code, CredentialFiles, Credentials as _, Failed, Remote, FIRST_FETCH};
+use crate::code::{self, Code, CredentialFiles, Credentials as _, FIRST_FETCH, Failed, Remote};
 use crate::git::Git;
 use crate::lfs;
 use crate::run::{
     Acting, Caller, Code as Commits, Folder, Found, Invocation, Kind, Operations, Output, Placed,
-    Records, Repositories, Repository, StoreError, Writer, RECORDS_REF,
+    RECORDS_REF, Records, Repositories, Repository, StoreError, Writer,
 };
 use crate::store::{
-    at, commit_tree, differing, entries, folder_tree, history, init, inside, is_left_out,
-    record_places, records_tip, revision, unavailable, Entry, Note, Store, CANON_YAML,
+    CANON_YAML, Entry, Note, Store, at, commit_tree, differing, entries, folder_tree, history,
+    init, inside, is_left_out, record_places, records_tip, revision, unavailable,
 };
 use crate::works::Works;
 
@@ -225,7 +225,7 @@ fn clone(
             return Err(invalid(
                 "commit",
                 format!("{sha:?} is not a full commit id, 40 characters of 0-9 and a-f"),
-            ))
+            ));
         }
         None => code::tip(folder)?
             .ok_or_else(|| invalid("commit", "is needed: the code host names no default branch"))?,
@@ -302,7 +302,9 @@ fn from_product(
     if records_elsewhere(settings)? {
         return Err(invalid(
             "commit",
-            format!("{commit} is in remote mode, so its records are not in it; name the old records repository with --records, or a commit from before the move"),
+            format!(
+                "{commit} is in remote mode, so its records are not in it; name the old records repository with --records, or a commit from before the move"
+            ),
         ));
     }
     let files = entries(folder, commit, places)?;
@@ -819,7 +821,11 @@ pub(crate) fn check_out(
             "commit",
             format!(
                 "names {} in git LFS that the git host does not have: {}; push them there with `git lfs push --all <remote>` from a checkout that has them, and import again",
-                if missing.len() == 1 { "a file" } else { "files" },
+                if missing.len() == 1 {
+                    "a file"
+                } else {
+                    "files"
+                },
                 missing.join(", ")
             ),
         ));
@@ -1207,7 +1213,9 @@ mod tests {
         const BRANCHES: usize = 100;
         const COMMITS: usize = 2_000;
         let head = |branch: &str| {
-            format!("commit refs/remotes/origin/{branch}\ncommitter a <a@example.com> 0 +0000\ndata 0\n")
+            format!(
+                "commit refs/remotes/origin/{branch}\ncommitter a <a@example.com> 0 +0000\ndata 0\n"
+            )
         };
         let file = |path: &str, text: &str| {
             format!("M 100644 inline {path}\ndata {}\n{text}\n", text.len())

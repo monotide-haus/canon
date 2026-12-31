@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 #[path = "support/hermetic.rs"]
@@ -520,8 +520,8 @@ fn roadmap_default_05_repos_without_roadmap_config_or_default_file_emit_no_missi
 }
 
 #[test]
-fn roadmap_default_06_explicit_roadmap_config_keeps_configured_path_and_fails_when_required_file_missing(
-) {
+fn roadmap_default_06_explicit_roadmap_config_keeps_configured_path_and_fails_when_required_file_missing()
+ {
     let dir = init_repo_without_roadmap_section();
     let root = dir.path();
 

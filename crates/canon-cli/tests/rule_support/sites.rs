@@ -53,6 +53,7 @@ pub const ARGUMENT_CODES: &[&str] = &[
 /// Files that hold the codes themselves or the tables of this change: not sites.
 const NOT_SITES: &[&str] = &[
     "cli_error.rs",
+    "cli_error/",
     "schema_codes.rs",
     "spec.rs",
     "schema.rs",

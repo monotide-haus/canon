@@ -243,21 +243,23 @@ fn new_then_query_round_trips_the_authored_subject() {
 #[test]
 fn duplicate_new_is_refused_and_leaves_the_store_unchanged() {
     let dir = repo();
-    assert!(run(
-        dir.path(),
-        &[
-            "subjects",
-            "create",
-            "--id",
-            "demo-subject",
-            "--domain",
-            "dev",
-            "--title",
-            "First"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects",
+                "create",
+                "--id",
+                "demo-subject",
+                "--domain",
+                "dev",
+                "--title",
+                "First"
+            ]
+        )
+        .status
+        .success()
+    );
 
     let out = run(
         dir.path(),
@@ -285,21 +287,23 @@ fn duplicate_new_is_refused_and_leaves_the_store_unchanged() {
 fn adopt_links_the_change_and_the_subject_on_both_sides() {
     let dir = repo();
     seed_change(dir.path(), "s36-demo");
-    assert!(run(
-        dir.path(),
-        &[
-            "subjects",
-            "create",
-            "--id",
-            "demo-subject",
-            "--domain",
-            "dev",
-            "--title",
-            "Demo"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects",
+                "create",
+                "--id",
+                "demo-subject",
+                "--domain",
+                "dev",
+                "--title",
+                "Demo"
+            ]
+        )
+        .status
+        .success()
+    );
 
     let out = run(
         dir.path(),
@@ -322,7 +326,9 @@ fn adopt_links_the_change_and_the_subject_on_both_sides() {
     let change_payload = data_of(&cq);
     let changes = change_payload["records"].as_array().unwrap();
     assert!(
-        changes.iter().any(|c| c["subject_ids"] == serde_json::json!(["demo-subject"]) && c["schema"] == 3),
+        changes
+            .iter()
+            .any(|c| c["subject_ids"] == serde_json::json!(["demo-subject"]) && c["schema"] == 3),
         "an adopted change must carry subject_ids=[demo-subject], written at the current generation: {changes:?}"
     );
 }
@@ -330,21 +336,23 @@ fn adopt_links_the_change_and_the_subject_on_both_sides() {
 #[test]
 fn adopt_refuses_an_unknown_change() {
     let dir = repo();
-    assert!(run(
-        dir.path(),
-        &[
-            "subjects",
-            "create",
-            "--id",
-            "demo-subject",
-            "--domain",
-            "dev",
-            "--title",
-            "Demo"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects",
+                "create",
+                "--id",
+                "demo-subject",
+                "--domain",
+                "dev",
+                "--title",
+                "Demo"
+            ]
+        )
+        .status
+        .success()
+    );
     let out = run(
         dir.path(),
         &[
@@ -382,27 +390,31 @@ fn ledger_file_count(repo: &Path) -> usize {
 fn adopt_is_a_no_op_on_an_already_linked_pair() {
     let dir = repo();
     seed_change(dir.path(), "s36-demo");
-    assert!(run(
-        dir.path(),
-        &[
-            "subjects",
-            "create",
-            "--id",
-            "demo-subject",
-            "--domain",
-            "dev",
-            "--title",
-            "Demo"
-        ]
-    )
-    .status
-    .success());
-    assert!(run(
-        dir.path(),
-        &["subjects", "adopt", "demo-subject", "--change", "s36-demo"]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects",
+                "create",
+                "--id",
+                "demo-subject",
+                "--domain",
+                "dev",
+                "--title",
+                "Demo"
+            ]
+        )
+        .status
+        .success()
+    );
+    assert!(
+        run(
+            dir.path(),
+            &["subjects", "adopt", "demo-subject", "--change", "s36-demo"]
+        )
+        .status
+        .success()
+    );
 
     let before = ledger_file_count(dir.path());
     let again = run(
@@ -433,39 +445,45 @@ fn adopt_failing_between_its_two_writes_prints_a_repair_that_completes_the_link(
             .output()
             .expect("spawn canon binary")
     };
-    assert!(run_cold(&[
-        "subjects",
-        "create",
-        "--id",
-        "demo-subject",
-        "--domain",
-        "dev",
-        "--title",
-        "Demo"
-    ])
-    .status
-    .success());
-    assert!(run_cold(&[
-        "subjects", "create", "--id", "other", "--domain", "dev", "--title", "Other"
-    ])
-    .status
-    .success());
-    assert!(run_cold(&[
-        "changes",
-        "create",
-        "--actor",
-        "test-author",
-        "--session",
-        "test-author-session",
-        "--id",
-        "s36-demo",
-        "--subject",
-        "other",
-        "--title",
-        "Demo"
-    ])
-    .status
-    .success());
+    assert!(
+        run_cold(&[
+            "subjects",
+            "create",
+            "--id",
+            "demo-subject",
+            "--domain",
+            "dev",
+            "--title",
+            "Demo"
+        ])
+        .status
+        .success()
+    );
+    assert!(
+        run_cold(&[
+            "subjects", "create", "--id", "other", "--domain", "dev", "--title", "Other"
+        ])
+        .status
+        .success()
+    );
+    assert!(
+        run_cold(&[
+            "changes",
+            "create",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
+            "--id",
+            "s36-demo",
+            "--subject",
+            "other",
+            "--title",
+            "Demo"
+        ])
+        .status
+        .success()
+    );
     let stored_changes = dir.path().join(".canon/ledger/kind=change");
     std::fs::set_permissions(&stored_changes, std::fs::Permissions::from_mode(0o557)).unwrap();
     if std::fs::write(stored_changes.join("probe"), "").is_ok() {
@@ -490,11 +508,13 @@ fn adopt_failing_between_its_two_writes_prints_a_repair_that_completes_the_link(
         .iter()
         .find(|s| s["subject_id"] == "demo-subject")
         .expect("the subject record");
-    assert!(demo["change_ids"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|c| c == "s36-demo"));
+    assert!(
+        demo["change_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c == "s36-demo")
+    );
 
     let repair = run_cold(&["subjects", "adopt", "demo-subject", "--change", "s36-demo"]);
     assert_eq!(repair.status.code(), Some(0), "{}", stderr(&repair));
@@ -522,21 +542,23 @@ fn adopt_into_a_read_only_change_store_is_refused_before_the_subject_record_is_w
 
     let dir = repo();
     seed_change(dir.path(), "s36-demo");
-    assert!(run(
-        dir.path(),
-        &[
-            "subjects",
-            "create",
-            "--id",
-            "demo-subject",
-            "--domain",
-            "dev",
-            "--title",
-            "Demo"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects",
+                "create",
+                "--id",
+                "demo-subject",
+                "--domain",
+                "dev",
+                "--title",
+                "Demo"
+            ]
+        )
+        .status
+        .success()
+    );
     let ledger_change = dir.path().join(".canon/ledger/kind=change");
     std::fs::set_permissions(&ledger_change, std::fs::Permissions::from_mode(0o555)).unwrap();
     if std::fs::write(ledger_change.join("probe"), "").is_ok() {
@@ -584,21 +606,23 @@ fn adopt_into_a_read_only_change_store_is_refused_before_the_subject_record_is_w
 #[test]
 fn the_forward_status_chain_advances_and_folds_to_one_row() {
     let dir = repo();
-    assert!(run(
-        dir.path(),
-        &[
-            "subjects",
-            "create",
-            "--id",
-            "demo-subject",
-            "--domain",
-            "dev",
-            "--title",
-            "Demo"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects",
+                "create",
+                "--id",
+                "demo-subject",
+                "--domain",
+                "dev",
+                "--title",
+                "Demo"
+            ]
+        )
+        .status
+        .success()
+    );
 
     for state in ["specced", "building", "verifying"] {
         let out = run(
@@ -644,21 +668,23 @@ fn the_forward_status_chain_advances_and_folds_to_one_row() {
 #[test]
 fn an_off_chain_transition_is_refused_and_the_record_is_unchanged() {
     let dir = repo();
-    assert!(run(
-        dir.path(),
-        &[
-            "subjects",
-            "create",
-            "--id",
-            "demo-subject",
-            "--domain",
-            "dev",
-            "--title",
-            "Demo"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects",
+                "create",
+                "--id",
+                "demo-subject",
+                "--domain",
+                "dev",
+                "--title",
+                "Demo"
+            ]
+        )
+        .status
+        .success()
+    );
 
     // proposed → shipped skips the chain.
     let out = run(
@@ -793,7 +819,10 @@ fn shipped_is_allowed_with_a_faithful_verdict_for_every_linked_scenario() {
 fn shipped_is_blocked_until_each_owned_surface_specifies_a_required_case() {
     let dir = repo();
     std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
-    policy::put(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
+    policy::put(
+        dir.path(),
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n",
+    );
     seed_subject_with_changes(
         dir.path(),
         "demo-subject",
@@ -847,18 +876,26 @@ fn shipped_is_blocked_until_each_owned_surface_specifies_a_required_case() {
 #[test]
 fn domain_and_status_filters_scope_the_subject_view() {
     let dir = repo();
-    assert!(run(
-        dir.path(),
-        &["subjects", "create", "--id", "alpha", "--domain", "dev", "--title", "A"]
-    )
-    .status
-    .success());
-    assert!(run(
-        dir.path(),
-        &["subjects", "create", "--id", "beta", "--domain", "planning", "--title", "B"]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects", "create", "--id", "alpha", "--domain", "dev", "--title", "A"
+            ]
+        )
+        .status
+        .success()
+    );
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects", "create", "--id", "beta", "--domain", "planning", "--title", "B"
+            ]
+        )
+        .status
+        .success()
+    );
 
     // --domain filters to one row.
     let dev = query_subjects(dir.path(), &["--domain", "dev"]);
@@ -1263,21 +1300,23 @@ fn require_review_refuses_entering_its_scope_without_a_review() {
 fn require_review_skips_and_says_so_outside_its_scope() {
     let dir = repo();
     write_policy(dir.path(), REQUIRE_REVIEW);
-    assert!(run(
-        dir.path(),
-        &[
-            "subjects",
-            "create",
-            "--id",
-            "demo-subject",
-            "--domain",
-            "dev",
-            "--title",
-            "Demo"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &[
+                "subjects",
+                "create",
+                "--id",
+                "demo-subject",
+                "--domain",
+                "dev",
+                "--title",
+                "Demo"
+            ]
+        )
+        .status
+        .success()
+    );
 
     let out = run(
         dir.path(),
@@ -1463,9 +1502,11 @@ fn a_session_on_one_side_only_leaves_the_actor_rule_in_charge() {
         write_policy(dir.path(), REQUIRE_REVIEW);
         seed_attested_subject_in_session(dir.path(), evidence_session);
         if review_session.is_some() {
-            assert!(review_via_cli(dir.path(), "reviewer-2", review_session)
-                .status
-                .success());
+            assert!(
+                review_via_cli(dir.path(), "reviewer-2", review_session)
+                    .status
+                    .success()
+            );
         } else {
             // Historical pre-0.58 sessionless reviews remain valid in `canon-gate` even though
             // 0.58 CLI refuses creating new sessionless signed reviews.
@@ -1736,12 +1777,14 @@ fn an_override_records_the_reason_and_gate_check_lists_an_advisory() {
 
     // The waiver belongs to the transition that needed it: the next
     // write (retired is outside the default scope) drops it.
-    assert!(run(
-        dir.path(),
-        &["subjects", "move", "demo-subject", "--to", "retired"]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &["subjects", "move", "demo-subject", "--to", "retired"]
+        )
+        .status
+        .success()
+    );
     assert!(current_subject(dir.path()).get("status_override").is_none());
 }
 
@@ -1795,7 +1838,10 @@ fn an_override_never_waives_the_ship_gate_and_a_blank_reason_is_refused() {
 fn an_absent_require_review_is_byte_identical() {
     let outputs = |with_review_records: bool| {
         let dir = repo();
-        write_policy(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+        write_policy(
+            dir.path(),
+            "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+        );
         assert!(
             run(dir.path(), &["policy", "approve", "--approver", "alice"])
                 .status
@@ -2855,12 +2901,14 @@ fn subject_lifecycle_30_reopening_outside_an_approved_scope_is_refused() {
     let dir = repo();
     seed_shipped(dir.path());
     seed_change(dir.path(), "c-next");
-    assert!(run(
-        dir.path(),
-        &["subjects", "adopt", "demo-subject", "--change", "c-next"]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &["subjects", "adopt", "demo-subject", "--change", "c-next"]
+        )
+        .status
+        .success()
+    );
     write_brief(dir.path(), "c-next", "Status: draft, awaiting the human.\n");
     // A scenario the subject owns is tagged for the draft, so it is the
     // subject's scope rather than a pending draft (subject.lifecycle.38).
@@ -3086,12 +3134,16 @@ fn latest_change(repo: &Path, id: &str) -> Value {
 fn subject_lifecycle_34_a_pre_0_18_change_reads_as_a_one_element_list_and_a_second_adopt_appends() {
     let dir = repo();
     for id in ["perception", "editing"] {
-        assert!(run(
-            dir.path(),
-            &["subjects", "create", "--id", id, "--domain", "dev", "--title", id]
-        )
-        .status
-        .success());
+        assert!(
+            run(
+                dir.path(),
+                &[
+                    "subjects", "create", "--id", id, "--domain", "dev", "--title", id
+                ]
+            )
+            .status
+            .success()
+        );
     }
     let old = serde_json::json!({
         "schema": 1,
@@ -3199,7 +3251,10 @@ fn the_ship_guard_refuses_brief_blockers_and_only_the_briefs_own_waiver_clears_t
         "verifying"
     );
 
-    let waiver = format!("---\nwaive:\n  - rule: brief.flow-uncovered\n    section: flow\n    reason: \"world.demo.01 predates flow tags\"\n---\n\n{}", prd_brief_with(""));
+    let waiver = format!(
+        "---\nwaive:\n  - rule: brief.flow-uncovered\n    section: flow\n    reason: \"world.demo.01 predates flow tags\"\n---\n\n{}",
+        prd_brief_with("")
+    );
     std::fs::write(dir.path().join(".canon/changes/c-demo/brief.md"), &waiver).unwrap();
     support::seed_approved_change_state(dir.path(), "c-demo", &waiver);
     let out = run(

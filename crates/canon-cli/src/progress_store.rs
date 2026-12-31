@@ -10,7 +10,7 @@ use std::path::Path;
 
 use canon_model::RecordKind;
 use canon_store::sqlite_tier::SqliteTier;
-use canon_store::storage::{placement, Placement, PROGRESS_DB};
+use canon_store::storage::{PROGRESS_DB, Placement, placement};
 use canon_store::tier::{Tier, TierQuery};
 
 /// The sqlite file that holds the records a work tree keeps out of git.

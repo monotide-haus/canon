@@ -806,8 +806,6 @@ pub fn compute_receipt_sha256(
     basis_rev: Option<&str>,
     issuer_session: Option<&str>,
 ) -> String {
-    use sha2::{Digest as _, Sha256};
-
     let payload = serde_json::json!({
         "command": command,
         "exit_code": exit_code,
@@ -817,8 +815,7 @@ pub fn compute_receipt_sha256(
     });
     let canonical =
         crate::jcs::canonicalize_value(&payload).unwrap_or_else(|_| payload.to_string());
-    let hash = Sha256::digest(canonical.as_bytes());
-    format!("sha256:{hash:x}")
+    crate::sha256_digest(canonical.as_bytes())
 }
 
 /// One narrative change entry recorded on a closed work (0.78).
@@ -1142,7 +1139,7 @@ impl CanonRecord for WorkEvent {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::*;
 

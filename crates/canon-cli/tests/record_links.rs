@@ -405,15 +405,17 @@ fn finding_add_38_a_finding_added_with_a_review_id_points_at_that_review_and_a_q
     let dir = fixture();
     let repo = dir.path();
     let id = review_ids(&review(repo, &["cart.add.01"]))[0].1.clone();
-    assert!(add_finding(
-        repo,
-        "kept",
-        "1",
-        "blocker",
-        &["--introduced-unknown", "--review", &id]
-    )
-    .status
-    .success());
+    assert!(
+        add_finding(
+            repo,
+            "kept",
+            "1",
+            "blocker",
+            &["--introduced-unknown", "--review", &id]
+        )
+        .status
+        .success()
+    );
     assert!(add_finding(repo, "kept", "2", "note", &[]).status.success());
     let found = ledger(repo, "finding");
     assert_eq!(
@@ -423,9 +425,11 @@ fn finding_add_38_a_finding_added_with_a_review_id_points_at_that_review_and_a_q
             .count(),
         1
     );
-    assert!(found
-        .iter()
-        .any(|(_, v)| v["seq"] == 2 && v.get("review_id").is_none()));
+    assert!(
+        found
+            .iter()
+            .any(|(_, v)| v["seq"] == 2 && v.get("review_id").is_none())
+    );
     let doc = json(&canon(&["query", "--kind", "finding", "--json"], repo));
     assert!(
         doc["data"]["records"]
@@ -472,9 +476,11 @@ fn finding_add_40_the_id_of_a_review_that_moved_to_the_archive_is_still_accepted
             .any(|(_, v)| v["review_id"] == old.as_str()),
         "the earlier review is archived"
     );
-    assert!(!ledger(repo, "review")
-        .iter()
-        .any(|(_, v)| v["review_id"] == old.as_str()));
+    assert!(
+        !ledger(repo, "review")
+            .iter()
+            .any(|(_, v)| v["review_id"] == old.as_str())
+    );
     let out = add_finding(repo, "kept", "1", "note", &["--review", &old]);
     assert!(out.status.success(), "{}", text(&out));
 }
@@ -484,15 +490,17 @@ fn finding_close_88_closing_a_finding_twice_copies_its_review_id_and_its_unknown
     let dir = fixture();
     let repo = dir.path();
     let id = review_ids(&review(repo, &["cart.add.01"]))[0].1.clone();
-    assert!(add_finding(
-        repo,
-        "kept",
-        "1",
-        "blocker",
-        &["--introduced-unknown", "--review", &id]
-    )
-    .status
-    .success());
+    assert!(
+        add_finding(
+            repo,
+            "kept",
+            "1",
+            "blocker",
+            &["--introduced-unknown", "--review", &id]
+        )
+        .status
+        .success()
+    );
     let close = |disposition: &str| {
         canon(
             &[
@@ -527,8 +535,8 @@ fn finding_close_88_closing_a_finding_twice_copies_its_review_id_and_its_unknown
 }
 
 #[test]
-fn finding_add_41_a_new_blocker_or_should_fix_with_no_introducing_commit_and_no_unknown_mark_is_refused(
-) {
+fn finding_add_41_a_new_blocker_or_should_fix_with_no_introducing_commit_and_no_unknown_mark_is_refused()
+ {
     let dir = fixture();
     let repo = dir.path();
     for (seq, severity) in [("1", "blocker"), ("2", "should-fix")] {
@@ -549,8 +557,8 @@ fn finding_add_41_a_new_blocker_or_should_fix_with_no_introducing_commit_and_no_
 }
 
 #[test]
-fn finding_add_42_a_new_defect_finding_is_recorded_with_an_introducing_commit_or_the_unknown_mark_and_a_note_needs_neither(
-) {
+fn finding_add_42_a_new_defect_finding_is_recorded_with_an_introducing_commit_or_the_unknown_mark_and_a_note_needs_neither()
+ {
     let dir = fixture();
     let repo = dir.path();
     assert!(
@@ -634,14 +642,16 @@ fn finding_close_89_a_blocker_written_before_0_30_with_neither_field_still_close
         .map(|(_, v)| v)
         .collect();
     assert_eq!(versions.len(), 3);
-    assert!(versions
-        .iter()
-        .all(|v| v.get("introduced_by").is_none() && v.get("introduced_unknown").is_none()));
+    assert!(
+        versions
+            .iter()
+            .all(|v| v.get("introduced_by").is_none() && v.get("introduced_unknown").is_none())
+    );
 }
 
 #[test]
-fn inventory_sync_53_a_scenario_index_record_holds_the_steps_in_source_order_with_inherited_ones_marked(
-) {
+fn inventory_sync_53_a_scenario_index_record_holds_the_steps_in_source_order_with_inherited_ones_marked()
+ {
     let dir = fixture();
     let steps = scenario_record(dir.path(), "cart.add.03")["steps"].clone();
     let shown: Vec<(String, String, Option<String>)> = steps
@@ -668,11 +678,13 @@ fn inventory_sync_53_a_scenario_index_record_holds_the_steps_in_source_order_wit
             step("But", "nothing is lost", None),
         ]
     );
-    assert!(scenario_record(dir.path(), "cart.add.01")["steps"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|s| s["keyword"] == "And"));
+    assert!(
+        scenario_record(dir.path(), "cart.add.01")["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["keyword"] == "And")
+    );
 
     // `scenario_digest` is what it was before steps were indexed: a 0.29 record (no `steps`) re-synced keeps its digest.
     let digests = |repo: &Path| -> Vec<(String, Value)> {
@@ -690,9 +702,11 @@ fn inventory_sync_53_a_scenario_index_record_holds_the_steps_in_source_order_wit
     assert!(before.iter().all(|(_, d)| d.is_string()), "{before:?}");
     downgrade_index_to_0_29(dir.path());
     assert!(canon(&["inventory", "sync"], dir.path()).status.success());
-    assert!(ledger(dir.path(), "scenario")
-        .iter()
-        .all(|(_, v)| v.get("steps").is_some()));
+    assert!(
+        ledger(dir.path(), "scenario")
+            .iter()
+            .all(|(_, v)| v.get("steps").is_some())
+    );
     let mut after = digests(dir.path());
     let mut before = before;
     before.sort_by(|a, b| a.0.cmp(&b.0));
@@ -778,11 +792,13 @@ fn inventory_sync_55_an_edited_step_replaces_the_record_and_the_old_record_goes_
     std::fs::write(feature_path(repo), feature("Given an edited step")).unwrap();
     assert!(canon(&["inventory", "sync"], repo).status.success());
     let now = scenario_record(repo, "cart.add.01");
-    assert!(now["steps"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|s| s["text"] == "an edited step"));
+    assert!(
+        now["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["text"] == "an edited step")
+    );
     assert!(
         archive(repo, "scenario")
             .iter()
@@ -803,9 +819,11 @@ fn query_read_83_a_query_marks_a_reference_to_a_source_that_is_not_committed_and
     let dir = fixture();
     let repo = dir.path();
     assert!(add_finding(repo, "kept", "1", "note", &[]).status.success());
-    assert!(add_finding(repo, "gone-change", "1", "note", &[])
-        .status
-        .success());
+    assert!(
+        add_finding(repo, "gone-change", "1", "note", &[])
+            .status
+            .success()
+    );
     let doc = query_findings(repo);
     let dangling = &doc["data"]["dangling"];
     assert_eq!(dangling["count"], 1, "{doc}");
@@ -923,8 +941,8 @@ fn rewrite_ledger(repo: &Path, kind: &str, edit: impl Fn(&mut Value)) {
 }
 
 #[test]
-fn context_status_84_status_counts_references_to_missing_sources_per_kind_and_gives_the_same_json_on_every_checkout_of_one_commit(
-) {
+fn context_status_84_status_counts_references_to_missing_sources_per_kind_and_gives_the_same_json_on_every_checkout_of_one_commit()
+ {
     let dir = fixture();
     let repo = dir.path();
     std::fs::write(
@@ -1256,7 +1274,11 @@ fn hand_written_findings_create_blocker_and_should_fix_examples_name_the_introdu
         }
     }
     assert!(seen > 0, "found no `canon findings create` examples");
-    assert!(problems.is_empty(), "these examples raise a blocker or should-fix without --introduced-rev or --introduced-unknown:\n{}", problems.join("\n"));
+    assert!(
+        problems.is_empty(),
+        "these examples raise a blocker or should-fix without --introduced-rev or --introduced-unknown:\n{}",
+        problems.join("\n")
+    );
 }
 
 /// ingest.plans.14: the progress store line names only a write that went there. `subject new` writes the subject to the ledger

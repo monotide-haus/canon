@@ -1,7 +1,7 @@
 //! The refusal of a call on a work that was brought in and that nobody described.
 
 use super::find::Found;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// Refuses to give on or to end a work that was brought in before somebody says what it is about and delivers.
 pub(crate) fn require_described(found: &Found) -> Result<(), CliError> {

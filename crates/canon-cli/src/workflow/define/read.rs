@@ -4,13 +4,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use canon_model::files::workflow::{
-    ScaleFile, StepSelection, StepSelector, WorkflowFile, BUILT_IN_EVIDENCE_KINDS,
+    BUILT_IN_EVIDENCE_KINDS, ScaleFile, StepSelection, StepSelector, WorkflowFile,
 };
 
 use super::config::config;
 use super::evidence_schema::EvidenceSchema;
 use super::lock::{digest, read_lock};
-use super::{escape, Definitions, Problem, Scale, SchemaRef, Version, SCALE_KEY_PREFIX};
+use super::{Definitions, Problem, SCALE_KEY_PREFIX, Scale, SchemaRef, Version, escape};
 use crate::cli_error::CliError;
 
 impl Definitions {
@@ -303,14 +303,14 @@ impl Definitions {
             }
             if let Some(StepSelection::Some(selectors)) = &level.steps {
                 for (j, selector) in selectors.iter().enumerate() {
-                    if let StepSelector::Step(id) = selector {
-                        if !all_steps.contains(id.as_str()) {
-                            self.problems.push(Problem::new(
-                                file,
-                                format!("{at}/steps/{j}"),
-                                format!("`{id}` names no step of any workflow"),
-                            ));
-                        }
+                    if let StepSelector::Step(id) = selector
+                        && !all_steps.contains(id.as_str())
+                    {
+                        self.problems.push(Problem::new(
+                            file,
+                            format!("{at}/steps/{j}"),
+                            format!("`{id}` names no step of any workflow"),
+                        ));
                     }
                 }
             }

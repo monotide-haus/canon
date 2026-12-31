@@ -9,7 +9,7 @@ use super::{
     RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand,
     SubjectCommand, TaskCommand, TextCommand, WorkCommand, WorkflowCommand,
 };
-use crate::schema::{meta_for, CommandMeta};
+use crate::schema::{CommandMeta, meta_for};
 
 /// The canonical command path of `cmd`, e.g. `evidence add`. No wildcard arm:
 /// a new variant is a compile error until it is listed here.

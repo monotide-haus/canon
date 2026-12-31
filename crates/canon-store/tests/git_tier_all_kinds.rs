@@ -7,8 +7,8 @@
 //! scoped kind", generalized to all kinds since the fixtures already
 //! exist for free).
 
-use canon_model::envelope::RecordKind;
 use canon_model::RawRecord;
+use canon_model::envelope::RecordKind;
 use canon_store::git_tier::GitTier;
 use canon_store::tier::{RawWrite, Tier, TierQuery};
 

@@ -47,7 +47,7 @@
 
 use canon_model::{EvidenceRecord, EvidenceVerdict, TaskId};
 
-use crate::markers::{scan_fake_markers, EvidenceNote};
+use crate::markers::{EvidenceNote, scan_fake_markers};
 use crate::{FailureClass, RuleId, Violation};
 
 /// The result of one [`gate_task`] evidence decision (s35: the pure

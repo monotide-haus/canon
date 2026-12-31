@@ -1179,9 +1179,10 @@ fn gate_fix_look_26_a_look_in_the_archive_counts() {
     std::fs::create_dir_all(archived.parent().unwrap()).unwrap();
     std::fs::rename(&look, archived).unwrap();
     let left = records(repo, "review");
-    assert!(left
-        .iter()
-        .all(|(_, body)| body.get("fixes_seen").is_none()));
+    assert!(
+        left.iter()
+            .all(|(_, body)| body.get("fixes_seen").is_none())
+    );
     assert_settled(repo, "an older canon archived the look");
 }
 

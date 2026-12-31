@@ -96,7 +96,7 @@ pub struct RawWrite(pub RawRecord);
 impl StoredRecord for RawWrite {
     fn kind(&self) -> RecordKind {
         self.0
-             .0
+            .0
             .get("kind")
             .and_then(|v| v.as_str())
             .and_then(|s| RecordKind::ALL.into_iter().find(|k| k.as_str() == s))
@@ -255,9 +255,13 @@ pub fn is_former_kind(name: &str) -> bool {
 pub enum StoreError {
     #[error("layout violation: {0}")]
     Layout(#[from] EvidenceViolation),
-    #[error("{kind:?}: write to an already-occupied path {location:?} was rejected (append-only; corrections are new records, `canon migrate` is the sole exception)")]
+    #[error(
+        "{kind:?}: write to an already-occupied path {location:?} was rejected (append-only; corrections are new records, `canon migrate` is the sole exception)"
+    )]
     DuplicatePath { kind: RecordKind, location: String },
-    #[error("`{location}` already holds different content under the same key (an 8-hex digest collision, or an edited file); a key is never overwritten and nothing of this write was kept")]
+    #[error(
+        "`{location}` already holds different content under the same key (an 8-hex digest collision, or an edited file); a key is never overwritten and nothing of this write was kept"
+    )]
     KeyConflict { location: String },
     #[error("purge kind `{kind}` is not allowed; allowed kinds: run, trajectory")]
     PurgeKindUnsupported { kind: String },
@@ -295,10 +299,14 @@ pub enum StoreError {
 
 /// What a refusal of the progress database's old name says: which names exist and what to do.
 pub fn progress_renamed_text(refusal: &crate::storage::ProgressDbRefusal) -> String {
-    use crate::storage::{ProgressDbState, LEGACY_PROGRESS_DB, PROGRESS_DB};
+    use crate::storage::{LEGACY_PROGRESS_DB, PROGRESS_DB, ProgressDbState};
     match refusal.state {
-        ProgressDbState::Both => format!("both `{LEGACY_PROGRESS_DB}` and `{PROGRESS_DB}` exist; canon 0.51 reads only `{PROGRESS_DB}`"),
-        _ => format!("the progress database is at `{LEGACY_PROGRESS_DB}`, its name before canon 0.51; canon reads only `{PROGRESS_DB}`, and `canon migrate` moves it"),
+        ProgressDbState::Both => format!(
+            "both `{LEGACY_PROGRESS_DB}` and `{PROGRESS_DB}` exist; canon 0.51 reads only `{PROGRESS_DB}`"
+        ),
+        _ => format!(
+            "the progress database is at `{LEGACY_PROGRESS_DB}`, its name before canon 0.51; canon reads only `{PROGRESS_DB}`, and `canon migrate` moves it"
+        ),
     }
 }
 

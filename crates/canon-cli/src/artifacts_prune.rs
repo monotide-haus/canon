@@ -49,10 +49,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use canon_gate::artifact_store::{
-    bound_files, is_sha256_hex, store_dir, ArtifactStoreError, Binder, StoreLock,
-};
 use canon_gate::GateContext;
+use canon_gate::artifact_store::{
+    ArtifactStoreError, Binder, StoreLock, bound_files, is_sha256_hex, store_dir,
+};
 use canon_model::{EvidenceRecord, RecordKind, Review};
 use canon_policy::SchemaRegistry;
 use canon_store::git_tier::GitTier;
@@ -65,8 +65,8 @@ use crate::artifacts::local_blobs;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
-use crate::paging::{paginate, Page};
-use crate::safety::{digest_of, Effect, Mode, Plan, Preview, Reads};
+use crate::paging::{Page, paginate};
+use crate::safety::{Effect, Mode, Plan, Preview, Reads, digest_of};
 use crate::stale_temps;
 
 const CMD: &str = "canon artifacts prune";
@@ -440,7 +440,8 @@ pub fn run_prune(
     let context = match GateContext::load_to_judge(ctx, &SchemaRegistry::load(), Utc::now()) {
         Ok(context) => context,
         Err(e) => {
-            return crate::read_cause::repo_error(e.to_string()).emit("canon artifacts prune", json)
+            return crate::read_cause::repo_error(e.to_string())
+                .emit("canon artifacts prune", json);
         }
     };
     let bindings = match read_bindings(&context, keep_days) {
@@ -617,14 +618,14 @@ pub fn run_prune(
             break;
         }
         #[cfg(debug_assertions)]
-        if done.blobs == 1 {
-            if let Some(e) = crate::incomplete::injected_stop("artifacts-prune-after-delete") {
-                stopped = Some(Stop {
-                    message: format!("failed to delete the next blob: {e}"),
-                    hint: "fix what the message names, then preview and commit again".to_string(),
-                });
-                break;
-            }
+        if done.blobs == 1
+            && let Some(e) = crate::incomplete::injected_stop("artifacts-prune-after-delete")
+        {
+            stopped = Some(Stop {
+                message: format!("failed to delete the next blob: {e}"),
+                hint: "fix what the message names, then preview and commit again".to_string(),
+            });
+            break;
         }
     }
     // Then the temp files of the plan, and only those: each is checked again now that the lock is held (a file that is gone, no longer a
@@ -645,17 +646,15 @@ pub fn run_prune(
                 }
             }
             #[cfg(debug_assertions)]
-            if done_temps.files == 1 {
-                if let Some(e) =
+            if done_temps.files == 1
+                && let Some(e) =
                     crate::incomplete::injected_stop("artifacts-prune-temp-after-delete")
-                {
-                    stopped = Some(Stop {
-                        message: format!("failed to delete the next stale temp file: {e}"),
-                        hint: "fix what the message names, then preview and commit again"
-                            .to_string(),
-                    });
-                    break;
-                }
+            {
+                stopped = Some(Stop {
+                    message: format!("failed to delete the next stale temp file: {e}"),
+                    hint: "fix what the message names, then preview and commit again".to_string(),
+                });
+                break;
             }
         }
     }
@@ -676,7 +675,10 @@ pub fn run_prune(
             .hint(atip::Hint::text(stop.hint))
             .emit("canon artifacts prune", json);
         }
-        crate::incomplete::read_first("canon artifacts verify --json", "read what the stopped prune left: what it deleted is gone and no blob a record binds was touched");
+        crate::incomplete::read_first(
+            "canon artifacts verify --json",
+            "read what the stopped prune left: what it deleted is gone and no blob a record binds was touched",
+        );
         crate::json_out::prepend_next(crate::status::NextStep {
             command: format!("canon artifacts prune{} --json", keep_days.map_or_else(String::new, |days| format!(" --keep-days={days}"))),
             why: "preview a new plan: what this run deleted is no longer in it (the same --plan-digest is stale now)".into(),
@@ -700,10 +702,20 @@ pub fn run_prune(
         canon_model::paths::ARTIFACTS_SHA256_DIR
     );
     if done.blobs > 0 && !crate::served::served() {
-        crate::say!(json, "commit the removal of {} blob(s) from {}/ with the ledger; they stay in git history until the repo owner shrinks it", done.blobs, canon_model::paths::ARTIFACTS_SHA256_DIR);
+        crate::say!(
+            json,
+            "commit the removal of {} blob(s) from {}/ with the ledger; they stay in git history until the repo owner shrinks it",
+            done.blobs,
+            canon_model::paths::ARTIFACTS_SHA256_DIR
+        );
     }
     if done_temps.files > 0 {
-        crate::say!(json, "deleted {} stale temp file(s) ({} bytes) a write that died left; they were no finished blobs, so no record changed", done_temps.files, done_temps.bytes);
+        crate::say!(
+            json,
+            "deleted {} stale temp file(s) ({} bytes) a write that died left; they were no finished blobs, so no record changed",
+            done_temps.files,
+            done_temps.bytes
+        );
         if !crate::served::served() {
             crate::say!(json, "{TEMP_GIT_NOTE}");
         }
@@ -773,7 +785,13 @@ fn preview(
         crate::say!(json, "  {note}");
     }
     if report.stale_temps.files > 0 {
-        crate::say!(json, "  delete {} stale temp file(s) ({} bytes) a write that died left in {}/; they are no finished blobs", report.stale_temps.files, report.stale_temps.bytes, canon_model::paths::ARTIFACTS_SHA256_DIR);
+        crate::say!(
+            json,
+            "  delete {} stale temp file(s) ({} bytes) a write that died left in {}/; they are no finished blobs",
+            report.stale_temps.files,
+            report.stale_temps.bytes,
+            canon_model::paths::ARTIFACTS_SHA256_DIR
+        );
         for temp in &report.stale_temps.items {
             crate::say!(json, "    {} ({} bytes)", temp.name, temp.bytes);
         }

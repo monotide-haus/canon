@@ -607,9 +607,11 @@ fn evidence_that_differs_is_a_new_record_and_only_the_latest_one_counts_as_the_r
     let dir = repo();
     assert!(evidence(dir.path(), &[]).status.success());
     // A different verdict is a new fact.
-    assert!(evidence(dir.path(), &["--verification", "divergent"])
-        .status
-        .success());
+    assert!(
+        evidence(dir.path(), &["--verification", "divergent"])
+            .status
+            .success()
+    );
     assert_eq!(files_under(dir.path(), "evidence"), 2);
     // Faithful again is a change from the latest (divergent), so it is written too...
     let third = evidence(dir.path(), &[]);
@@ -905,9 +907,11 @@ fn context_exits_zero_even_when_canon_yaml_is_unreadable_and_says_so() {
 fn evidence_vault_exits_zero_and_lists_the_files_it_could_not_store() {
     let dir = repo();
     std::fs::write(dir.path().join("trace.log"), "ran\n").unwrap();
-    assert!(evidence(dir.path(), &["--artifact", "trace.log"])
-        .status
-        .success());
+    assert!(
+        evidence(dir.path(), &["--artifact", "trace.log"])
+            .status
+            .success()
+    );
     // The bytes are gone from the working tree and from the store.
     std::fs::remove_file(dir.path().join("trace.log")).unwrap();
     let store = dir.path().join(".canon/artifacts");

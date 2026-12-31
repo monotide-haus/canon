@@ -49,7 +49,6 @@ use canon_ingest::contract;
 use canon_model::{ApprovalRelay, ChangeId, ReferenceWaiver};
 use schemars::JsonSchema;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 use crate::brief::approval_value;
 use crate::brief_check::Finding;
@@ -64,7 +63,7 @@ mod command;
 mod policy;
 mod write;
 
-pub use approve::{approve, approve_all, approve_all_with, Many};
+pub use approve::{Many, approve, approve_all, approve_all_with};
 pub use check::approval_blockers;
 pub(crate) use check::split_blockers;
 pub(crate) use command::{check_approve, shown_digests};
@@ -74,7 +73,9 @@ pub use command::{denied_call, run_approve};
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ApprovedTextError {
     /// The brief ends inside an open code fence or HTML comment.
-    #[error("the brief ends inside an open code fence or HTML comment, so an `Approved:` line appended there would not be read; close it first")]
+    #[error(
+        "the brief ends inside an open code fence or HTML comment, so an `Approved:` line appended there would not be read; close it first"
+    )]
     UnreadableLine,
 }
 
@@ -278,13 +279,32 @@ fn hint_for(code: &str) -> Cow<'static, str> {
         return format!("fix the brief{} as the message says (`canon briefs check` re-reads it), then run `canon briefs approve` again", crate::served::within(canon_model::paths::CHANGES_DIR)).into();
     }
     Cow::Borrowed(match code {
-        "APPROVAL_INVALID" => "pass --approver <name> and --note <the human's answer>, each one non-empty line",
-        "BRIEF_DENIED" => crate::served::or("make brief.md readable by this user, then run `canon briefs approve` again", "whoever runs the server makes the brief readable to it, then approve again"),
-        "BRIEF_UNAVAILABLE" => crate::served::or("the system failed the read of brief.md in a way a repeat can pass: wait a moment, then run `canon briefs approve` again", "the server failed to read the brief in a way a repeat can pass: wait a moment, then approve again"),
-        "BRIEF_NOT_FOUND" => crate::served::or("check that the change has a brief.md, then run `canon briefs approve` again", "check that the change has a brief (`canon texts list` names them), then approve again"),
-        "RELAY_DIGEST_STALE" => "run `canon briefs get <change> --body` again, put the brief in front of the human, ask again, and run the approval again: it takes the text just shown (a `--digest` given names the one just printed)",
-        "POLICY_APPROVAL_FAILED" => crate::served::or("check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again", "the server keeps the policy approval: whoever runs the server repairs it, then approve again"),
-        _ => crate::served::or("check that the change's brief.md is writable, then run `canon briefs approve` again", "whoever runs the server makes the brief writable, then approve again"),
+        "APPROVAL_INVALID" => {
+            "pass --approver <name> and --note <the human's answer>, each one non-empty line"
+        }
+        "BRIEF_DENIED" => crate::served::or(
+            "make brief.md readable by this user, then run `canon briefs approve` again",
+            "whoever runs the server makes the brief readable to it, then approve again",
+        ),
+        "BRIEF_UNAVAILABLE" => crate::served::or(
+            "the system failed the read of brief.md in a way a repeat can pass: wait a moment, then run `canon briefs approve` again",
+            "the server failed to read the brief in a way a repeat can pass: wait a moment, then approve again",
+        ),
+        "BRIEF_NOT_FOUND" => crate::served::or(
+            "check that the change has a brief.md, then run `canon briefs approve` again",
+            "check that the change has a brief (`canon texts list` names them), then approve again",
+        ),
+        "RELAY_DIGEST_STALE" => {
+            "run `canon briefs get <change> --body` again, put the brief in front of the human, ask again, and run the approval again: it takes the text just shown (a `--digest` given names the one just printed)"
+        }
+        "POLICY_APPROVAL_FAILED" => crate::served::or(
+            "check that .canon/policy.yaml is readable and writable, then run `canon briefs approve` again",
+            "the server keeps the policy approval: whoever runs the server repairs it, then approve again",
+        ),
+        _ => crate::served::or(
+            "check that the change's brief.md is writable, then run `canon briefs approve` again",
+            "whoever runs the server makes the brief writable, then approve again",
+        ),
     })
 }
 
@@ -294,7 +314,7 @@ fn refuse(code: &'static str, message: &str) -> CliError {
 
 /// `sha256` of `bytes` as lowercase hex.
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 /// How a call records its approval beyond the human's own: the relay (0.32)

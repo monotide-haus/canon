@@ -561,8 +561,8 @@ mod tests {
     }
 
     #[test]
-    fn report_generation_18_the_inputs_table_shows_eight_digits_and_longer_only_where_two_are_alike(
-    ) {
+    fn report_generation_18_the_inputs_table_shows_eight_digits_and_longer_only_where_two_are_alike()
+     {
         assert_eq!(
             inputs_shown("be4de02cd338", "0123456789ab", "811d889442b9"),
             ["be4de02c", "01234567", "811d8894"]

@@ -256,7 +256,10 @@ pub fn evidence_has_a_key(json: &Value) -> bool {
 /// The error of an evidence record with no `task_id`, `scenario_id` or
 /// `run_id` (F5): the model refuses it, so no store can hold one.
 pub fn keyless_evidence() -> EvidenceViolation {
-    malformed("evidence", "an evidence record needs a `task_id`, a `scenario_id` or a `run_id`; none was given, so it names nothing and no store accepts it")
+    malformed(
+        "evidence",
+        "an evidence record needs a `task_id`, a `scenario_id` or a `run_id`; none was given, so it names nothing and no store accepts it",
+    )
 }
 
 /// This kind's name components, read from the record's own body (the
@@ -436,7 +439,7 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::Divergence => "{project_id}_{scenario_id}_{run_seq}_{round}",
         RecordKind::StrategyItem => "{regime_key}",
         RecordKind::Evidence => {
-            return "kind=evidence/month={yyyy-mm}/{time}_{digest8}.jsonl".to_string()
+            return "kind=evidence/month={yyyy-mm}/{time}_{digest8}.jsonl".to_string();
         }
         RecordKind::Subject => "{subject_id}",
         RecordKind::Finding => "change={change_id}/{change_id}_{round}_{seq}",

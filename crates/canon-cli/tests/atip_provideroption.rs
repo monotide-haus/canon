@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::sync::LazyLock;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// The four commands that take the harness options.
@@ -367,8 +367,8 @@ fn atip_provideroption_01_harness_names_given_once_each_in_any_order_are_one_sel
 }
 
 #[test]
-fn atip_provideroption_02_a_name_that_is_not_one_of_the_four_is_refused_with_its_choices_and_nothing_is_written(
-) {
+fn atip_provideroption_02_a_name_that_is_not_one_of_the_four_is_refused_with_its_choices_and_nothing_is_written()
+ {
     for value in NOT_A_NAME {
         let given = format!("--harness={value}");
         let (dir, call) = init_fresh(&[&given]);
@@ -509,8 +509,8 @@ fn atip_provideroption_03_no_harness_records_an_empty_list_and_installs_nothing(
 }
 
 #[test]
-fn atip_provideroption_04_no_harness_beside_a_harness_or_beside_check_is_refused_and_nothing_is_written(
-) {
+fn atip_provideroption_04_no_harness_beside_a_harness_or_beside_check_is_refused_and_nothing_is_written()
+ {
     for command in SKILLS_COMMANDS {
         for args in [
             ["--no-harness", "--harness", "claude"],
@@ -955,8 +955,8 @@ fn atip_provideroption_09_the_old_providers_is_refused_with_a_hint_whose_step_ru
 }
 
 #[test]
-fn atip_provideroption_10_a_providers_value_the_old_spelling_did_not_take_is_refused_and_the_hint_names_the_options_only(
-) {
+fn atip_provideroption_10_a_providers_value_the_old_spelling_did_not_take_is_refused_and_the_hint_names_the_options_only()
+ {
     for value in [
         "Claude",
         "claude,",
@@ -1019,8 +1019,8 @@ fn atip_provideroption_10_a_providers_value_the_old_spelling_did_not_take_is_ref
 // atip.provideroption.12 - 13 (F6): the declarations.
 
 #[test]
-fn atip_provideroption_12_the_four_commands_declare_one_repeatable_enumeration_and_the_values_agree_with_the_parser(
-) {
+fn atip_provideroption_12_the_four_commands_declare_one_repeatable_enumeration_and_the_values_agree_with_the_parser()
+ {
     let docs = docs();
     let problems = harness_problems(&docs);
     assert!(
@@ -1071,13 +1071,13 @@ fn atip_provideroption_12_the_four_commands_declare_one_repeatable_enumeration_a
         "gemini",
     ];
     for command in COMMANDS {
-        let declared: Vec<String> = option_of(doc_of(command), "harness").expect("--harness")
-            ["possibleValues"]
-            .as_array()
-            .expect("possibleValues")
-            .iter()
-            .map(|name| name.as_str().expect("a name").to_string())
-            .collect();
+        let declared: Vec<String> =
+            option_of(doc_of(command), "harness").expect("--harness")["possibleValues"]
+                .as_array()
+                .expect("possibleValues")
+                .iter()
+                .map(|name| name.as_str().expect("a name").to_string())
+                .collect();
         for value in values {
             let given = format!("--harness={value}");
             let mut argv: Vec<&str> = command.split(' ').collect();
@@ -1102,8 +1102,8 @@ fn atip_provideroption_12_the_four_commands_declare_one_repeatable_enumeration_a
 }
 
 #[test]
-fn atip_provideroption_13_a_command_that_declares_other_names_a_pattern_or_the_old_option_fails_the_check(
-) {
+fn atip_provideroption_13_a_command_that_declares_other_names_a_pattern_or_the_old_option_fails_the_check()
+ {
     let real: Vec<Value> = docs().into_iter().cloned().collect();
     let seed = |command: &str, change: &dyn Fn(&mut Value)| -> Vec<String> {
         let mut seeded = real.clone();

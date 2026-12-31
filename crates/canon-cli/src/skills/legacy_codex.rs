@@ -108,7 +108,7 @@ pub(crate) mod legacy_fs {
     use std::os::fd::OwnedFd;
     use std::path::Path;
 
-    use rustix::fs::{openat, unlinkat, AtFlags, Mode, OFlags, CWD};
+    use rustix::fs::{AtFlags, CWD, Mode, OFlags, openat, unlinkat};
     use rustix::io::Errno;
 
     use crate::skills::disk::content_hash;
@@ -317,10 +317,12 @@ mod tests {
                 outside_file.is_file(),
                 "swapping {swapped} let the unlink follow it"
             );
-            assert!(fs::symlink_metadata(target.join(swapped))
-                .unwrap()
-                .file_type()
-                .is_symlink());
+            assert!(
+                fs::symlink_metadata(target.join(swapped))
+                    .unwrap()
+                    .file_type()
+                    .is_symlink()
+            );
         }
     }
 }

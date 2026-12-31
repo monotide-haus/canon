@@ -8,7 +8,7 @@ mod support;
 use canon_model::records::TaskStatus;
 use chrono::{Duration, Utc};
 use serde_json::Value;
-use support::{stderr, stdout, Fixture};
+use support::{Fixture, stderr, stdout};
 
 fn json(output: &std::process::Output) -> Value {
     serde_json::from_str(&stdout(output)).unwrap_or_else(|e| {
@@ -327,7 +327,11 @@ fn purge_preview_then_commit_deletes_and_a_stale_digest_deletes_nothing() {
         .expect("a preview carries a planDigest")
         .to_string();
     assert_eq!(preview_body["data"]["committed"], false, "{preview_body}");
-    assert_eq!(preview_body["data"]["effects"].as_array().unwrap().len(), 3, "one effect per record the plan removes, and the audit line the commit appends: {preview_body}");
+    assert_eq!(
+        preview_body["data"]["effects"].as_array().unwrap().len(),
+        3,
+        "one effect per record the plan removes, and the audit line the commit appends: {preview_body}"
+    );
     // The one step after a preview is the exact commit, digest filled in.
     assert_eq!(preview_body["meta"]["operation"], "purge", "{preview_body}");
     let repo = fixture.root.path().display().to_string();

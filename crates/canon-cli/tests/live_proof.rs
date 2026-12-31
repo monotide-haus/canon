@@ -14,7 +14,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// What GitHub Actions sets, and what `--from-ci` reads.
@@ -858,7 +858,10 @@ fn gate_proof_15_a_malformed_proof_rule_fails_the_gate() {
 /// gate.proof.16 (F3): with no `proof-level` a `@proof:live` scenario on package evidence passes as in 0.55.
 #[test]
 fn gate_proof_16_without_the_section_nothing_changes() {
-    for policy in ["", "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n"] {
+    for policy in [
+        "",
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    ] {
         let dir = proof_repo(policy, [Some("live"), None]);
         let repo = dir.path();
         record(repo, "game.run.01", &[]);
@@ -891,8 +894,10 @@ fn gate_proof_17_status_and_subjects_get_count_the_scenarios_waiting_for_live_ev
     );
     let got = json_of(&ok(repo, &["subjects", "get", "run", "--json"]));
     assert_eq!(got["data"]["live_proof_waiting"], 1, "{got}");
-    assert!(text(&ok(repo, &["subjects", "get", "run"]))
-        .contains("@proof:live waiting for live evidence: 1"));
+    assert!(
+        text(&ok(repo, &["subjects", "get", "run"]))
+            .contains("@proof:live waiting for live evidence: 1")
+    );
 
     // A scenario with no evidence at all is waiting too; none waiting leaves no key.
     let dir = proof_repo("", [Some("live"), None]);
@@ -1068,7 +1073,10 @@ fn gate_proof_20_a_mistyped_proof_tag_is_a_violation_not_package() {
     let line = gate_line(repo, "game.run.01").unwrap();
     assert!(line.contains("proof_tag_invalid"), "{line}");
     assert_eq!(gate(repo).status.code(), Some(1));
-    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     assert_eq!(gate(repo).status.code(), Some(0), "{}", text(&gate(repo)));
 
     // The fixed tag on live evidence passes.

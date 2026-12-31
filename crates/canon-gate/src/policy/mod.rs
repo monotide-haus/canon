@@ -57,12 +57,12 @@ mod risk_tiers;
 mod signers;
 mod value;
 
-pub use advisory::{advisory_in, Advisory};
+pub use advisory::{Advisory, advisory_in};
 pub use diagnostic::PolicyDiagnostic;
 pub use names::subject_status_name;
-pub(crate) use names::{is_kebab_slug, subject_status_from_str, SUBJECT_STATUS_NAMES};
+pub(crate) use names::{SUBJECT_STATUS_NAMES, is_kebab_slug, subject_status_from_str};
 pub use risk_tiers::RiskTierRule;
-pub use signers::{allowed_signers_path, AllowedSignersError};
+pub use signers::{AllowedSignersError, allowed_signers_path};
 pub use value::{FromPolicyValue, PolicyField, PolicyResolveError};
 
 use std::collections::BTreeMap;
@@ -70,11 +70,11 @@ use std::path::Path;
 
 // The raw (pre-compile) shapes `policy.yaml` is parsed with are canon-model's (0.57): the committed
 // `policy-yaml.schema.json` is generated from them. The gate keeps its own words for them.
-use canon_model::files::policy_yaml::{
-    FlatOrCel as RawField, HotfixSection, PolicyYaml as RawPolicy, TrustLevel, KNOWN_TOP_LEVEL_KEYS,
-};
 use canon_model::RecordKind;
-use canon_policy::{bindings_for, compile, BindingSet, SchemaRegistry};
+use canon_model::files::policy_yaml::{
+    FlatOrCel as RawField, HotfixSection, KNOWN_TOP_LEVEL_KEYS, PolicyYaml as RawPolicy, TrustLevel,
+};
+use canon_policy::{BindingSet, SchemaRegistry, bindings_for, compile};
 use chrono::{DateTime, Utc};
 
 use crate::lint::options::Predicates;

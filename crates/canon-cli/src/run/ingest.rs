@@ -176,13 +176,24 @@ fn run_ingest_plans(
                 // canon.yaml, where the sources are configured, cannot be read: nothing was persisted, and it is the refusal every plan-corpus
                 // reader gives (`PLAN_CORPUS_UNAVAILABLE`, `CONFIG_DENIED` or `CONFIG_INVALID`).
                 // A source naming a dialect canon removed is refused with the replacement named (`CONFIG_INVALID`, reason `PLANS`).
-                crate::plans::PlansError::CanonYamlRead { .. } | crate::plans::PlansError::Open(_) | crate::plans::PlansError::DialectRemoved { .. } => err.cli_error().expect("a canon.yaml read has its refusal"),
+                crate::plans::PlansError::CanonYamlRead { .. }
+                | crate::plans::PlansError::Open(_)
+                | crate::plans::PlansError::DialectRemoved { .. } => {
+                    err.cli_error().expect("a canon.yaml read has its refusal")
+                }
                 // Several malformed constructs are `error.details`, one entry each: nothing was persisted.
                 crate::plans::PlansError::SourcesInvalid(causes) => crate::gate_refusal::refusal(
-                    causes.iter().map(|cause| crate::gate_refusal::Cause::new("INGEST_SOURCE_INVALID", cause.clone())).collect(),
+                    causes
+                        .iter()
+                        .map(|cause| {
+                            crate::gate_refusal::Cause::new("INGEST_SOURCE_INVALID", cause.clone())
+                        })
+                        .collect(),
                     "fix the plan source named, then run `canon ingest-plans` again; nothing was persisted",
                 ),
-                _ => crate::cli_error::failed("INGEST_FAILED", err.to_string()).hint(atip::Hint::text("check that the source is readable and run the command again")),
+                _ => crate::cli_error::failed("INGEST_FAILED", err.to_string()).hint(
+                    atip::Hint::text("check that the source is readable and run the command again"),
+                ),
             };
             ExitCode::from(error.emit("canon ingest-plans", json))
         }

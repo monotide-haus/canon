@@ -121,7 +121,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use canon_gate::lint::{At, Level, LintPolicy, Outcome, RuleId, FIXED_BRIEF_RULES, RULES};
+use canon_gate::lint::{At, FIXED_BRIEF_RULES, Level, LintPolicy, Outcome, RULES, RuleId};
 use canon_ingest::contract;
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
@@ -144,27 +144,27 @@ mod wording;
 
 use code_citations::code_citations;
 pub use commands::{
-    run_body, run_check, run_next, ApprovalView, BriefBodyReport, BriefCheckReport,
-    BriefShowReport, EmptySection, Step,
+    ApprovalView, BriefBodyReport, BriefCheckReport, BriefShowReport, EmptySection, Step, run_body,
+    run_check, run_next,
 };
 pub use flow::{
-    flow_ids, flow_scenarios, flow_tag_value, newest_change_of, FlowChangesIndex, FlowError,
-    FlowIndex, FlowScenario, FlowScenarios,
+    FlowChangesIndex, FlowError, FlowIndex, FlowScenario, FlowScenarios, flow_ids, flow_scenarios,
+    flow_tag_value, newest_change_of,
 };
-pub(crate) use flow::{flow_indexes_over, TaggedScenario};
+pub(crate) use flow::{TaggedScenario, flow_indexes_over};
 pub use load::{
-    check, check_for, check_text, check_to_read, parse_sections, ship_violations, status_report,
-    BriefSection, Checked, FlowStep, Phase,
+    BriefSection, Checked, FlowStep, Phase, check, check_for, check_text, check_to_read,
+    parse_sections, ship_violations, status_report,
 };
 pub(crate) use load::{check_change_for, resolve_change};
 pub use prose::prose_tally;
 use prose::{lengths, prose, scope_of, section_tally};
-use set_aside::set_aside_rules;
 pub use set_aside::References;
+use set_aside::set_aside_rules;
 pub(crate) use structure::excerpt;
 use structure::{
-    apply_waivers, chore_rules, coverage, flow_and_detail, placeholders, sections, structure,
-    touches_rules, Out, Section,
+    Out, Section, apply_waivers, chore_rules, coverage, flow_and_detail, placeholders, sections,
+    structure, touches_rules,
 };
 
 /// Exit code for blocker findings (D4: a finding is exit 1).
@@ -556,15 +556,15 @@ pub fn evaluate_with_approval(
     lengths(&mut out, &judged, resolved);
     let mut pins = None;
     let mut pins_changed = None;
-    if kind == ChangeKind::Feature {
-        if let Some(refs) = refs {
-            let checked = refs.check(text, &brief);
-            for found in checked.findings {
-                out.push_ref(found);
-            }
-            pins = checked.pins;
-            pins_changed = checked.changed;
+    if kind == ChangeKind::Feature
+        && let Some(refs) = refs
+    {
+        let checked = refs.check(text, &brief);
+        for found in checked.findings {
+            out.push_ref(found);
         }
+        pins = checked.pins;
+        pins_changed = checked.changed;
     }
     let required = refs.map_or_default(Refs::required_sections);
     let layout = contract::layout(text, &required);

@@ -139,8 +139,8 @@ mod tests {
     }
 
     #[test]
-    fn a_present_malformed_native_field_surfaces_as_malformed_evidence_through_the_normal_dispatcher(
-    ) {
+    fn a_present_malformed_native_field_surfaces_as_malformed_evidence_through_the_normal_dispatcher()
+     {
         // s15 P3b acceptance (a): a present-malformed native field
         // (`flagged`'s inner `flagged: bool` here holding a string)
         // fails `EvidenceRecord`'s whole-record `Deserialize` at

@@ -20,7 +20,7 @@ use canon_store::file_lock::FileLock;
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::Utc;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use support::Fixture;
 
@@ -1025,7 +1025,10 @@ fn atip_planjcs_14_the_lock_covers_the_span_between_the_check_and_the_first_effe
     let (status, ended, writer) = writer_during_the_span(root, &args, &digest);
     assert!(status.success(), "the commit committed");
     assert_eq!(writer.status.code(), Some(0), "{}", text(&writer));
-    assert!(ended, "the writer was served only after the commit had ended: it did not enter the span between the check and the effects");
+    assert!(
+        ended,
+        "the writer was served only after the commit had ended: it did not enter the span between the check and the effects"
+    );
     assert!(
         root.join(".canon/ledger/kind=subject").is_dir(),
         "and then wrote"
@@ -1065,7 +1068,10 @@ fn atip_planjcs_15_a_repository_without_the_lock_file_is_locked_from_its_first_c
     let (status, ended, writer) = writer_during_the_span(root, &args, &digest);
     assert!(status.success());
     assert_eq!(writer.status.code(), Some(0), "{}", text(&writer));
-    assert!(ended, "the first commit of a repository with no lock file held the lock: the writer waited for it");
+    assert!(
+        ended,
+        "the first commit of a repository with no lock file held the lock: the writer waited for it"
+    );
     assert!(
         root.join(LOCK).is_file(),
         "the first call made the lock file"
@@ -1399,8 +1405,8 @@ fn canon_with_stdin(root: &Path, args: &[String], env: &[(String, String)], stdi
 /// value that starts with a dash stays with its option, the command is the tool and the argv, it is the call on the line plus `--commit` and
 /// `--plan-digest`, and each way of giving the call commits that plan with the call the preview names.
 #[test]
-fn atip_planjcs_17_the_commit_call_of_a_preview_carries_a_document_as_argv_options_and_a_dash_value_with_its_option(
-) {
+fn atip_planjcs_17_the_commit_call_of_a_preview_carries_a_document_as_argv_options_and_a_dash_value_with_its_option()
+ {
     // One fresh purge for each way of giving the call: its preview, the commit call it names, and that call run as it is.
     for (way, repo_word) in [
         ("line", None),
@@ -1518,11 +1524,11 @@ fn atip_planjcs_17_the_commit_call_of_a_preview_carries_a_document_as_argv_optio
             *preview_again.last_mut().unwrap() = "--repo=-dash-again".to_string();
         }
         preview_again.push("--json".to_string());
-        let digest_again = json_of(&canon_in(again_cwd, &preview_again, &again.env))["data"]
-            ["planDigest"]
-            .as_str()
-            .unwrap()
-            .to_string();
+        let digest_again =
+            json_of(&canon_in(again_cwd, &preview_again, &again.env))["data"]["planDigest"]
+                .as_str()
+                .unwrap()
+                .to_string();
         let mut commit_again = preview_again.clone();
         commit_again.pop();
         commit_again.extend([
@@ -1544,8 +1550,8 @@ fn atip_planjcs_17_the_commit_call_of_a_preview_carries_a_document_as_argv_optio
 /// atip.planjcs.18: `--commit` without `--plan-digest` and `--plan-digest` without `--commit` are refused on each of the destructive commands, naming the option that
 /// is missing, and write nothing; both with the digest of the plan commits, and neither previews.
 #[test]
-fn atip_planjcs_18_a_commit_without_a_digest_and_a_digest_without_a_commit_are_refused_naming_the_missing_option(
-) {
+fn atip_planjcs_18_a_commit_without_a_digest_and_a_digest_without_a_commit_are_refused_naming_the_missing_option()
+ {
     for case in cases() {
         let digest = case.preview()["data"]["planDigest"]
             .as_str()
@@ -1647,8 +1653,8 @@ fn options_reversed(args: &[String], joined: bool) -> Vec<String> {
 /// call written another way is the same plan and commits with the digest, a changed value or a changed state the plan read is `PLAN_STALE`, and
 /// nothing is written by the refusal.
 #[test]
-fn atip_planjcs_19_a_digest_covers_every_input_and_only_the_order_and_spelling_of_the_options_leave_it_alone(
-) {
+fn atip_planjcs_19_a_digest_covers_every_input_and_only_the_order_and_spelling_of_the_options_leave_it_alone()
+ {
     // The same call in another order or spelling is the same plan: one digest, and that digest commits it.
     for case in cases() {
         let digest = case.preview()["data"]["planDigest"]

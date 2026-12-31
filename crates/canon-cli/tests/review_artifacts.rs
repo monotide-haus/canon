@@ -10,8 +10,6 @@ mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use sha2::{Digest, Sha256};
-
 fn canon(repo: &Path, args: &[&str]) -> Output {
     hermetic::canon()
         .args(args)
@@ -36,7 +34,7 @@ fn ok(repo: &Path, args: &[&str]) -> String {
 }
 
 fn sha(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 fn blob(repo: &Path, bytes: &[u8]) -> PathBuf {
@@ -49,12 +47,14 @@ fn blob(repo: &Path, bytes: &[u8]) -> PathBuf {
 fn setup() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(repo)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success()
+    );
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     commit_all(repo);
     ok(
@@ -173,18 +173,20 @@ fn review_add_stores_each_artifact_and_records_its_path_and_digest() {
 fn a_missing_or_altered_review_artifact_is_stale_evidence_naming_the_review() {
     let dir = setup();
     let repo = dir.path();
-    assert!(review(
-        repo,
-        "reviewer-2",
-        &[
-            "--artifact",
-            "reports/title.png",
-            "--artifact",
-            "reports/hud.webm"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        review(
+            repo,
+            "reviewer-2",
+            &[
+                "--artifact",
+                "reports/title.png",
+                "--artifact",
+                "reports/hud.webm"
+            ]
+        )
+        .status
+        .success()
+    );
 
     std::fs::remove_file(blob(repo, TITLE)).unwrap();
     std::fs::write(repo.join("reports/title.png"), b"a later capture").unwrap();
@@ -515,11 +517,13 @@ fn commit_all(repo: &std::path::Path) {
         &["add", "-A"],
         &["commit", "-q", "-m", "x"],
     ] {
-        assert!(std::process::Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
 }

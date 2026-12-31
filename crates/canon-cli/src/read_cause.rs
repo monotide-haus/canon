@@ -127,12 +127,20 @@ pub(crate) fn storage_error(error: &StorageError, message: impl Into<String>) ->
         return config_error(message);
     };
     let hint = match error {
-        StorageError::OldKey { .. } => if crate::served::served() {
-            format!("remove the old key{}, then run the command again", crate::served::within("canon.yaml"))
-        } else {
-            "run `canon migrate` to preview the rewrite, then `canon migrate --commit --plan-digest <digest>`".to_string()
-        },
-        _ => format!("fix `{field}` in {} (`storage: {{ mode: local, attachments: git }}`; `attachments` is `git` or `lfs`), then run the command again", crate::served::place("canon.yaml", "canon.yaml")),
+        StorageError::OldKey { .. } => {
+            if crate::served::served() {
+                format!(
+                    "remove the old key{}, then run the command again",
+                    crate::served::within("canon.yaml")
+                )
+            } else {
+                "run `canon migrate` to preview the rewrite, then `canon migrate --commit --plan-digest <digest>`".to_string()
+            }
+        }
+        _ => format!(
+            "fix `{field}` in {} (`storage: {{ mode: local, attachments: git }}`; `attachments` is `git` or `lfs`), then run the command again",
+            crate::served::place("canon.yaml", "canon.yaml")
+        ),
     };
     crate::cli_error::refused("CONFIG_INVALID", message)
         .reason("STORAGE")
@@ -640,8 +648,8 @@ mod tests {
     /// atip.reasons.11: a read the system failed before any work was done is `REPO_UNAVAILABLE` (a refusal, exit 2, retryable); any other failure has no
     /// answer here and is the caller's own `_FAILED` or `_INCOMPLETE`.
     #[test]
-    fn atip_reasons_11_only_a_read_the_system_failed_for_a_repeat_to_pass_is_unavailable_before_work(
-    ) {
+    fn atip_reasons_11_only_a_read_the_system_failed_for_a_repeat_to_pass_is_unavailable_before_work()
+     {
         let error = unavailable_before_work(&format!("io: {}", eio()))
             .expect("an EIO before any work is a refusal");
         assert_eq!(

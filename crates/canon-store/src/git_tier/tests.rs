@@ -661,14 +661,18 @@ fn scan_corpus_scans_every_recognized_kind_exactly_as_a_per_kind_read_would() {
     assert!(result.violations.is_empty());
     assert!(result.foreign_namespaces.is_empty());
     assert_eq!(result.records.len(), 2);
-    assert!(result
-        .records
-        .iter()
-        .any(|(kind, _, _)| *kind == RecordKind::Change));
-    assert!(result
-        .records
-        .iter()
-        .any(|(kind, _, _)| *kind == RecordKind::Scenario));
+    assert!(
+        result
+            .records
+            .iter()
+            .any(|(kind, _, _)| *kind == RecordKind::Change)
+    );
+    assert!(
+        result
+            .records
+            .iter()
+            .any(|(kind, _, _)| *kind == RecordKind::Scenario)
+    );
 }
 
 /// A well-formed `porting.coverage`-shaped overlay body -- canon-store's
@@ -742,7 +746,7 @@ fn write_namespaced_then_scan_namespaced_kind_round_trips() {
         "unexpected violations: {violations:?}"
     );
     assert_eq!(records.len(), 1);
-    assert_eq!(records[0].1 .0["scenario_id"], "world.hotdeal.01");
+    assert_eq!(records[0].1.0["scenario_id"], "world.hotdeal.01");
 }
 
 #[test]
@@ -884,7 +888,10 @@ fn write_namespaced_a_same_value_but_non_canonical_bytes_file_is_rejected_not_de
             body(),
         )
         .unwrap_err();
-    assert!(matches!(err, StoreError::KeyConflict { .. }), "a same-Value but non-canonical-bytes file must be a loud KeyConflict rejection, got {err:?}");
+    assert!(
+        matches!(err, StoreError::KeyConflict { .. }),
+        "a same-Value but non-canonical-bytes file must be a loud KeyConflict rejection, got {err:?}"
+    );
 }
 
 #[test]

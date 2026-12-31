@@ -65,8 +65,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::panic::AssertUnwindSafe;
-use std::sync::mpsc;
 use std::sync::Arc;
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -128,7 +128,9 @@ pub enum PolicyError {
     /// `record`'s total JSON node count exceeded [`MAX_RECORD_JSON_NODES`]
     /// — rejected before the eval thread was ever spawned (review
     /// finding #3, ReviewS13 d26bc9d7; see this module's doc for why).
-    #[error("record JSON exceeds canon-policy's {limit}-node evaluation bound ({nodes} nodes) — evaluation was never started")]
+    #[error(
+        "record JSON exceeds canon-policy's {limit}-node evaluation bound ({nodes} nodes) — evaluation was never started"
+    )]
     RecordTooLarge { nodes: usize, limit: usize },
     /// The compiled expression's comprehension NESTING depth combined
     /// with `record`'s longest list, at eval time, estimates more loop-
@@ -498,7 +500,10 @@ mod tests {
         let bindings = bindings_for(RecordKind::Task, &SchemaRegistry::load());
         let pathological =
             "[1,2,3].map(a, [1,2,3].map(b, [1,2,3].map(c, [1,2,3].map(d, a + b + c + d)))) != []";
-        assert!(compile(pathological, &bindings).is_err(), "a pathologically nested comprehension must be rejected at compile(), not reach evaluate()");
+        assert!(
+            compile(pathological, &bindings).is_err(),
+            "a pathologically nested comprehension must be rejected at compile(), not reach evaluate()"
+        );
     }
 
     #[test]
@@ -547,6 +552,9 @@ mod tests {
         let record = json!({ "scenario_ids": ids });
         let now = Utc::now();
         let result = evaluate(&compiled, &record, now, EvalBudget::default());
-        assert!(result.is_ok(), "expected a non-nested comprehension over a large-but-legal list to evaluate, got {result:?}");
+        assert!(
+            result.is_ok(),
+            "expected a non-nested comprehension over a large-but-legal list to evaluate, got {result:?}"
+        );
     }
 }

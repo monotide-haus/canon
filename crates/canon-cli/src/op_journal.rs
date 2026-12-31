@@ -19,16 +19,15 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_learn::{ParquetStrategyStore, StrategyId, StrategyLifecycle, StrategyStore as _};
-use canon_model::layout::{name, Component};
+use canon_model::layout::{Component, name};
 use canon_model::{PreservationEvent, RawRecord, RecordKind};
 use canon_store::git_tier::GitTier;
 use canon_store::storage::LEDGER_ROOT;
 use canon_store::tier::{RawWrite, Tier as _, TierQuery};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::cli_error::CliError;
 
@@ -43,7 +42,7 @@ pub fn new_operation_id() -> String {
 
 /// Compute `sha256:<hex>` over `bytes`.
 pub fn sha256_prefixed(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
+    canon_model::sha256_digest(bytes)
 }
 
 /// Fingerprint a file on disk: `"absent"` if `NotFound`, otherwise `"sha256:<hex>"`.
@@ -531,11 +530,9 @@ pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {
                         });
                     }
                 }
-                if !already_promoted {
-                    if let Some(body) = journal.event_body.as_ref() {
-                        promote_event_body(repo, body)?;
-                        summary.promoted += 1;
-                    }
+                if !already_promoted && let Some(body) = journal.event_body.as_ref() {
+                    promote_event_body(repo, body)?;
+                    summary.promoted += 1;
                 }
                 if let Some(p) = staged_path.as_deref() {
                     remove_if_exists_durable(p)?;

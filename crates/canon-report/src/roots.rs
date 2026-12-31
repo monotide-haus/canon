@@ -299,8 +299,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seeded_in_replaces_every_empty_parquet_source_with_a_seeded_scratch_copy_and_leaves_the_repo_alone(
-    ) {
+    fn seeded_in_replaces_every_empty_parquet_source_with_a_seeded_scratch_copy_and_leaves_the_repo_alone()
+     {
         let dir = tempfile::tempdir().unwrap();
         let scratch = tempfile::tempdir().unwrap();
         let roots = Roots::new(dir.path().join("git"), dir.path().join("learn"));

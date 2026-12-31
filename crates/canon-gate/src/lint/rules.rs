@@ -1,7 +1,7 @@
 //! The one table of the lint rules: their names, their defaults and what each one reads.
 
-use canon_model::files::lint::Level;
 use canon_model::RecordKind;
+use canon_model::files::lint::Level;
 use chrono::{DateTime, Utc};
 
 /// The name of a rule of [`RULES`]. Only the table makes one, so a rule that is not in it cannot be asked about.

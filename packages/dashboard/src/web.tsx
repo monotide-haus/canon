@@ -194,7 +194,7 @@ function Frame({
             <Presence
               as="span"
               kind="fade"
-              collapse={false}
+              shouldCollapse={false}
               isVisible={who !== undefined}
               className="text-muted-foreground"
             >
@@ -240,7 +240,7 @@ function Frame({
           <div className="grid">
             <Presence
               kind="fade"
-              collapse={false}
+              shouldCollapse={false}
               isVisible={view === "loading"}
               className={IN_ONE_CELL}
             >
@@ -248,7 +248,7 @@ function Frame({
             </Presence>
             <Presence
               kind="fade"
-              collapse={false}
+              shouldCollapse={false}
               isVisible={view !== "loading"}
               className={IN_ONE_CELL}
             >
@@ -274,7 +274,7 @@ function Loading({ route }: { route: Route }) {
     return () => clearTimeout(wait);
   }, []);
   return (
-    <Presence kind="fade" collapse={false} isVisible={isLong}>
+    <Presence kind="fade" shouldCollapse={false} isVisible={isLong}>
       <div role="status" aria-label="Loading" className="flex flex-col gap-4">
         <Skeleton className="h-7 w-2/3" />
         {route.page === "change" ? (

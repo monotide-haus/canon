@@ -4,11 +4,7 @@
 
 /// The exit of a registry row: a refusal exits 2, a failure 1 (ATIP-0011 1.1).
 fn exit_of(info: &atip::CodeInfo) -> i64 {
-    if info.refused {
-        2
-    } else {
-        1
-    }
+    if info.refused { 2 } else { 1 }
 }
 
 fn problem(info: &atip::CodeInfo) -> Option<String> {

@@ -1,15 +1,15 @@
 //! `canon works align`: bind an open work directly to one or more milestones, or record why it stands outside any roadmap
 //! milestone. Anybody who may write in the repository can run it, including on undescribed works and works held by another.
 
-use canon_model::work_event::WorkAlignment;
 use canon_model::WorkContent;
+use canon_model::work_event::WorkAlignment;
 
 use super::act::{self, Call};
 use super::open_state;
 use super::report::WorkEventReport;
 use crate::cli::works::WorkAlignArgs;
-use crate::cli_error::{refused, CliError};
-use crate::roadmap::membership::{canonical_milestone_refs, default_roadmap_repo, Roadmaps};
+use crate::cli_error::{CliError, refused};
+use crate::roadmap::membership::{Roadmaps, canonical_milestone_refs, default_roadmap_repo};
 use crate::works::compare::ItemRef;
 
 /// Validates the stateless arguments of `canon works align`.

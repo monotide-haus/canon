@@ -436,15 +436,15 @@ impl Refs {
             return;
         }
         for link in links {
-            if let Some(pinning) = pinning.as_deref_mut() {
-                if let Some(owner) = pinning.owner(&link.path) {
-                    // A citation that names no commit is, on an approved brief, checked as without the pin.
-                    if link.rev.is_some() || !self.approved {
-                        if std::ptr::eq(owner, design) {
-                            self.judge_pin(pinning, &link, (rule_name, &rule_note), out);
-                        }
-                        continue;
+            if let Some(pinning) = pinning.as_deref_mut()
+                && let Some(owner) = pinning.owner(&link.path)
+            {
+                // A citation that names no commit is, on an approved brief, checked as without the pin.
+                if link.rev.is_some() || !self.approved {
+                    if std::ptr::eq(owner, design) {
+                        self.judge_pin(pinning, &link, (rule_name, &rule_note), out);
                     }
+                    continue;
                 }
             }
             let written = link.written.to_string();
@@ -793,7 +793,9 @@ mod tests {
 
     #[test]
     fn links_are_markdown_targets_and_bare_tokens_once() {
-        let targets = link_targets("Source: see [the layer](docs/design/x.md#layer \"t\") and `docs/design/y.md#a`, later.");
+        let targets = link_targets(
+            "Source: see [the layer](docs/design/x.md#layer \"t\") and `docs/design/y.md#a`, later.",
+        );
         assert!(
             targets.contains(&"docs/design/x.md#layer".to_string()),
             "{targets:?}"

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use crate::directive_event::DirectiveEvent;
 use crate::envelope::RecordKind;
-use crate::evidence::{validate_envelope_shape, validate_evidence, FailureClass, RawRecord};
+use crate::evidence::{FailureClass, RawRecord, validate_envelope_shape, validate_evidence};
 use crate::item_event::ItemEvent;
 use crate::milestone_event::MilestoneEvent;
 use crate::records::*;
@@ -68,9 +68,19 @@ fn round_trip_well_formed(kind: RecordKind, json: &serde_json::Value) {
 /// spec). Returns the produced [`FailureClass`].
 fn validate_malformed_fixture(filename: &str, json: &serde_json::Value) -> FailureClass {
     match filename {
-        "missing-actor.json" => validate_envelope_shape(&RawRecord(json.clone())).expect_err("expected a violation").class,
-        "invalid-scenario-id.json" => validate_evidence(&RawRecord(json.clone())).expect_err("expected a violation").class,
-        other => panic!("no validator wired up for malformed fixture `{other}` — add a case to validate_malformed_fixture"),
+        "missing-actor.json" => {
+            validate_envelope_shape(&RawRecord(json.clone()))
+                .expect_err("expected a violation")
+                .class
+        }
+        "invalid-scenario-id.json" => {
+            validate_evidence(&RawRecord(json.clone()))
+                .expect_err("expected a violation")
+                .class
+        }
+        other => panic!(
+            "no validator wired up for malformed fixture `{other}` — add a case to validate_malformed_fixture"
+        ),
     }
 }
 

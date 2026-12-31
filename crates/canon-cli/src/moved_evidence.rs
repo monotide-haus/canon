@@ -23,7 +23,9 @@ pub(crate) fn add(mut moved: HashSet<String>, records: &mut Vec<RawRecord>) -> R
         return Ok(());
     }
     let missing = |count: usize| {
-        format!("{count} older evidence record(s) were moved to the server's store of old evidence, and their originals did not come from it")
+        format!(
+            "{count} older evidence record(s) were moved to the server's store of old evidence, and their originals did not come from it"
+        )
     };
     let Some(path) = std::env::var_os(ORIGINALS).map(PathBuf::from) else {
         return Err(missing(moved.len()));

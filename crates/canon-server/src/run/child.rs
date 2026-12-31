@@ -128,7 +128,9 @@ pub fn check_canon(canon: &Path, timeout: Duration) -> Result<usize, String> {
     .collect();
     Err(format!(
         "the canon binary {path} ({}) and this server ({}) do not have the same operations: {}; install both from one release",
-        answer["meta"]["toolVersion"].as_str().unwrap_or("version unknown"),
+        answer["meta"]["toolVersion"]
+            .as_str()
+            .unwrap_or("version unknown"),
         crate::VERSION,
         differences.join("; ")
     ))

@@ -308,7 +308,9 @@ fn diff_fact_sets(
     if missing.is_empty() && extra.is_empty() {
         Ok(())
     } else {
-        Err(format!("fact set mismatch -- missing (expected, never produced): {missing:?}; extra (produced, never expected): {extra:?}"))
+        Err(format!(
+            "fact set mismatch -- missing (expected, never produced): {missing:?}; extra (produced, never expected): {extra:?}"
+        ))
     }
 }
 

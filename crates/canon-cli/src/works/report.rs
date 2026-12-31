@@ -1,11 +1,11 @@
 //! The reports of `canon works`. A member that would be empty is left out, since an agent reads these answers often. An id is
 //! long in every one; the text beside it shows its short number.
 
+use canon_model::WorkEvent;
 use canon_model::work_event::{
     ChangeEntry, DemandOutcome, DiffHygiene, NonConvergence, NotCompared, ObservationSurface,
     RevalidationVerdict, SearchNote, UnmetEntry, WaitKind, WorkKind, WorkReceipt, WorkState,
 };
-use canon_model::WorkEvent;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

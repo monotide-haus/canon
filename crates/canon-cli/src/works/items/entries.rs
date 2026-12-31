@@ -6,8 +6,8 @@ use canon_model::files::canon_yaml::ItemSource;
 use serde_json::Value;
 
 use super::reading::Reading;
-use super::retired::{read_marks, Marks};
-use super::{invalid, is_item_name, Item, SourceRow};
+use super::retired::{Marks, read_marks};
+use super::{Item, SourceRow, invalid, is_item_name};
 use crate::cli_error::CliError;
 
 /// The text of a member that is text or a number.
@@ -67,7 +67,9 @@ fn holds_something(entry: &Value, name: &str, at: &str) -> Result<bool, CliError
         Some(Value::Object(members)) => Ok(!members.is_empty()),
         Some(Value::Bool(_) | Value::Number(_)) => Err(invalid(
             at,
-            format!("`{name}` says what is still missing, and it is a number or a boolean: write a text, a list or nothing"),
+            format!(
+                "`{name}` says what is still missing, and it is a number or a boolean: write a text, a list or nothing"
+            ),
         )),
     }
 }
@@ -88,7 +90,9 @@ fn at_star<'l>(list: &'l str, place: &str) -> Result<Option<(&'l str, &'l str)>,
         (Some((at, rest)), None) => Ok(Some((&list[..at], rest))),
         _ => Err(invalid(
             place,
-            format!("`{list}` holds two `*`: the lists inside the entries of one list are all that is read"),
+            format!(
+                "`{list}` holds two `*`: the lists inside the entries of one list are all that is read"
+            ),
         )),
     }
 }
@@ -134,7 +138,7 @@ impl Reading<'_> {
                         return Err(invalid(
                             &format!("{path} {outer}/{index}{inner}"),
                             "it is no list",
-                        ))
+                        ));
                     }
                 };
                 is_held = true;
@@ -227,7 +231,9 @@ impl Reading<'_> {
         if !is_item_name(&name) {
             return Err(invalid(
                 &at,
-                format!("`{key}` is `{name}`, which is no id of an item: it is empty or holds white space, a `#` or a control character"),
+                format!(
+                    "`{key}` is `{name}`, which is no id of an item: it is empty or holds white space, a `#` or a control character"
+                ),
             ));
         }
         let title = match &source.title {

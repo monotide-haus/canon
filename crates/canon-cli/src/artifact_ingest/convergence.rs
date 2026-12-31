@@ -1,11 +1,11 @@
 //! Writing one regime's trajectory, and converging this driver's own older copies of it.
 
-use super::identity::{trajectory_content_digest, trajectory_derivation_key, ARTIFACT_INGEST_TAG};
+use super::identity::{ARTIFACT_INGEST_TAG, trajectory_content_digest, trajectory_derivation_key};
 use super::outcome::ConvergenceConflict;
 use super::regime_evidence::RegimeEvidence;
 use canon_learn::{
-    distill_namespace, LearnError, StrategyItem, StrategyStore, Trajectory, TrajectoryId,
-    TrajectoryStore, TrajectoryVerdict,
+    LearnError, StrategyItem, StrategyStore, Trajectory, TrajectoryId, TrajectoryStore,
+    TrajectoryVerdict, distill_namespace,
 };
 use canon_model::ids::{RegimeKey, RunId};
 
@@ -579,14 +579,14 @@ pub(crate) fn plan_trajectory(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::artifact_ingest::regime_evidence::AntecedentIndex;
     use crate::artifact_ingest::regime_evidence::group_by_regime;
     use crate::artifact_ingest::regime_evidence::index_antecedents;
-    use crate::artifact_ingest::regime_evidence::AntecedentIndex;
+    use crate::artifact_ingest::tests::APP_FINDING;
+    use crate::artifact_ingest::tests::RESOLUTION;
     use crate::artifact_ingest::tests::derived_from;
     use crate::artifact_ingest::tests::native_divergence;
     use crate::artifact_ingest::tests::regime;
-    use crate::artifact_ingest::tests::APP_FINDING;
-    use crate::artifact_ingest::tests::RESOLUTION;
     use canon_ingest::verdict::VerdictRow;
     use canon_learn::ParquetStrategyStore;
     use canon_learn::ParquetTrajectoryStore;
@@ -650,7 +650,9 @@ mod tests {
         )
         .unwrap();
         let PersistPlan::Supersede(fresh) = plan else {
-            panic!("a stored pre-s38 derivation of this exact verdict set must be superseded — not skipped as a duplicate, not appended beside")
+            panic!(
+                "a stored pre-s38 derivation of this exact verdict set must be superseded — not skipped as a duplicate, not appended beside"
+            )
         };
         assert_eq!(
             fresh.id, stale_id,
@@ -659,7 +661,11 @@ mod tests {
         store.append(&fresh).unwrap();
 
         let after = store.query_by_regime_key(&key).unwrap();
-        assert_eq!(after.len(), 1, "the namespace converged rather than doubling — a second row would be distilled beside the first: {after:#?}");
+        assert_eq!(
+            after.len(),
+            1,
+            "the namespace converged rather than doubling — a second row would be distilled beside the first: {after:#?}"
+        );
         assert!(
             after[0].context.contains(RESOLUTION) && after[0].context.contains(APP_FINDING),
             "the s38/s39 evidence text replaced the driver-describing prose: {}",
@@ -1002,7 +1008,11 @@ mod tests {
         );
 
         let rows = rows_by_id(&trajectory_store, &key);
-        assert_eq!(rows.len(), 1, "the current-text sibling is this driver's own superseded copy, so it is deleted too: {rows:#?}");
+        assert_eq!(
+            rows.len(),
+            1,
+            "the current-text sibling is this driver's own superseded copy, so it is deleted too: {rows:#?}"
+        );
         assert_eq!(
             rows[0].id, canonical_id,
             "the smallest id survives whichever copy happened to hold the fresh text"
@@ -1031,8 +1041,8 @@ mod tests {
     }
 
     #[test]
-    fn an_already_distilled_stale_sibling_is_deleted_and_leaves_the_strategy_tier_with_no_raw_write(
-    ) {
+    fn an_already_distilled_stale_sibling_is_deleted_and_leaves_the_strategy_tier_with_no_raw_write()
+     {
         // The seeding where nothing needs WRITING and everything still needs
         // converging: the canonical row is already current (a store whose
         // ids are not in append order, or one an earlier pass already
@@ -1145,7 +1155,11 @@ mod tests {
         drive_one_pass(&trajectory_store, &strategy_store, &key, evidence, None);
 
         let distilled = items_by_id(&strategy_store, &key);
-        assert_eq!(distilled.len(), 2, "one strategy for the canonical row and one for the foreign row, and nothing else: {distilled:#?}");
+        assert_eq!(
+            distilled.len(),
+            2,
+            "one strategy for the canonical row and one for the foreign row, and nothing else: {distilled:#?}"
+        );
         let sources: Vec<&TrajectoryId> = distilled
             .iter()
             .flat_map(|item| &item.source_trajectory_ids)
@@ -1240,7 +1254,11 @@ mod tests {
         drive_one_pass(&trajectory_store, &strategy_store, &key, evidence, None);
 
         let converged = parquet_files(&traj_root);
-        assert_eq!(converged.len(), 1, "the raw layer converges to ONE file per logical verdict set, not merely to one distilled item");
+        assert_eq!(
+            converged.len(),
+            1,
+            "the raw layer converges to ONE file per logical verdict set, not merely to one distilled item"
+        );
         let canonical_stem = canonical_id.to_string();
         assert_eq!(
             converged[0].0.file_stem().and_then(|stem| stem.to_str()),
@@ -1631,7 +1649,10 @@ mod tests {
         );
         let existing = trajectory_store.query_by_regime_key(&key).unwrap();
         assert!(
-            matches!(plan_trajectory(&existing, &key, evidence, None).unwrap(), PersistPlan::ConvergeDistilled),
+            matches!(
+                plan_trajectory(&existing, &key, evidence, None).unwrap(),
+                PersistPlan::ConvergeDistilled
+            ),
             "an UNCHANGED retry must still select convergence, never skip as an already-converged duplicate"
         );
 

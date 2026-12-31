@@ -14,7 +14,7 @@ use canon_model::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::Utc;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// `implementer` is bound to a canon role, `reviewer` to an actor pattern; `implementer` and `owner` are kept apart.

@@ -91,7 +91,9 @@ fn atip_l0_23_no_call_site_overrides_an_exit_and_no_literal_exit_is_outside_0_1_
     for path in &sources {
         let in_canon_cli = path.starts_with(&canon_cli_src);
         canon_cli_files += usize::from(in_canon_cli);
-        let registry_file = path.ends_with("cli_error.rs") || path.ends_with("schema_codes.rs");
+        let registry_file = path.ends_with("cli_error.rs")
+            || path.ends_with("schema_codes.rs")
+            || path.components().any(|c| c.as_os_str() == "cli_error");
         let mut in_tests = false;
         for (at, line) in code_lines(path) {
             if line.contains(".with_exit(") {
@@ -110,10 +112,10 @@ fn atip_l0_23_no_call_site_overrides_an_exit_and_no_literal_exit_is_outside_0_1_
             }
             for opener in ["ExitCode::from(", "process::exit("] {
                 for argument in arguments(&line, opener) {
-                    if let Some(value) = literal(argument) {
-                        if value > 2 {
-                            stray.push(format!("{}:{at}: {opener}{argument})", path.display()));
-                        }
+                    if let Some(value) = literal(argument)
+                        && value > 2
+                    {
+                        stray.push(format!("{}:{at}: {opener}{argument})", path.display()));
                     }
                 }
             }
@@ -123,7 +125,11 @@ fn atip_l0_23_no_call_site_overrides_an_exit_and_no_literal_exit_is_outside_0_1_
         canon_cli_files > 0,
         "the scan saw no canon-cli source files"
     );
-    assert!(overrides.is_empty(), "a call site sets an exit or a retryable value; a situation that needs another exit needs another code:\n{}", overrides.join("\n"));
+    assert!(
+        overrides.is_empty(),
+        "a call site sets an exit or a retryable value; a situation that needs another exit needs another code:\n{}",
+        overrides.join("\n")
+    );
     assert!(
         stray.is_empty(),
         "an exit other than 0, 1 or 2 is built from a literal:\n{}",
@@ -303,7 +309,9 @@ fn atip_l0_24_a_directory_that_cannot_be_written_refuses_with_exit_2_and_changes
 
     // A process that can write anyway (root) cannot show the refusal.
     if fs::write(repo.join(".probe"), b"").is_ok() {
-        eprintln!("skipped: this process can write into a directory made read-only (running as root?), so the refusal cannot be shown");
+        eprintln!(
+            "skipped: this process can write into a directory made read-only (running as root?), so the refusal cannot be shown"
+        );
         let _ = fs::remove_file(repo.join(".probe"));
         return;
     }

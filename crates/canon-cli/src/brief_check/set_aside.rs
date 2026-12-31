@@ -6,7 +6,7 @@ use std::path::Path;
 
 use regex::Regex;
 
-use super::{excerpt, Out, Section};
+use super::{Out, Section, excerpt};
 use crate::language::Language;
 
 /// The rule's name.
@@ -88,7 +88,10 @@ pub(crate) fn set_aside_rules(
             (true, false) => "say what was set aside beside the reference".to_string(),
             (false, _) => {
                 let kinds: Vec<&str> = references.0.iter().map(|(kind, _)| kind.as_str()).collect();
-                format!("name the decision that set it aside: a word that matches a pattern of `workflows.patterns` in canon.yaml ({})", kinds.join(", "))
+                format!(
+                    "name the decision that set it aside: a word that matches a pattern of `workflows.patterns` in canon.yaml ({})",
+                    kinds.join(", ")
+                )
             }
         };
         let section = secs

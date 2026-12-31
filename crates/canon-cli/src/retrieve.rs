@@ -70,7 +70,7 @@ use sha2::{Digest, Sha256};
 
 use canon_learn::guidance::{retrieve_first_nonempty, retrieve_guidance};
 use canon_learn::{LearnConfig, ParquetStrategyStore};
-use canon_model::ids::{regime_key, JoinKeyError};
+use canon_model::ids::{JoinKeyError, regime_key};
 use canon_model::{RegimeKey, RoleId, StrategyRef, SubjectId};
 
 use crate::context::resolve_repo_root;
@@ -125,7 +125,9 @@ pub enum RetrieveCliError {
     /// `--subject` was given without `--domain`. A subject is scoped
     /// WITHIN its domain (the candidate area is `<domain>-<subject_id>`),
     /// so a bare `--subject` has no domain to hang off (s36).
-    #[error("--subject requires --domain — a subject is retrieved within its domain (candidate area `<domain>-<subject_id>`)")]
+    #[error(
+        "--subject requires --domain — a subject is retrieved within its domain (candidate area `<domain>-<subject_id>`)"
+    )]
     SubjectWithoutDomain,
 
     /// A derived candidate did not form a valid `regime_key` — e.g. the

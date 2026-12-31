@@ -13,10 +13,10 @@ mod policy;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output};
 
-use canon_store::git_tier::{reads_under, FileStamp};
+use canon_store::git_tier::{FileStamp, reads_under};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use clap::Parser as _;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 

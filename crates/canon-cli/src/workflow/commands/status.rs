@@ -12,7 +12,7 @@ use serde::Serialize;
 use super::progress::{StepProgress, StepStatus, WorkflowProgress};
 use super::record::{Context, Workflows};
 use super::tags::brief_workflow_tag;
-use super::waivers::{waiver_views, WaiverView};
+use super::waivers::{WaiverView, waiver_views};
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;

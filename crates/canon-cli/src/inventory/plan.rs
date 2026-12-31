@@ -10,11 +10,11 @@ use canon_model::{
 };
 use chrono::Utc;
 
+use super::InventoryError;
 use super::corpus::ScannedScenario;
 use super::index::removed_from_corpus;
 use super::roots::SpecRoot;
 use super::sync::RootSyncOutcome;
-use super::InventoryError;
 use crate::subject::enum_membership_in;
 
 /// Resolve a scanned scenario's `@subject:` tag(s) into the optional
@@ -342,7 +342,9 @@ pub(crate) fn plan_checked_root(
                 .unwrap_or(&candidate.path)
                 .display()
                 .to_string();
-            let diagnostic = format!("`{shown}` was refused by the Gherkin parser ({error}); its scenarios are indexed without steps");
+            let diagnostic = format!(
+                "`{shown}` was refused by the Gherkin parser ({error}); its scenarios are indexed without steps"
+            );
             if !tag_diagnostics.contains(&diagnostic) {
                 tag_diagnostics.push(diagnostic);
             }

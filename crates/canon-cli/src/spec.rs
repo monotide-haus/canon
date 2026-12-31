@@ -29,11 +29,11 @@ use atip::doc::{
 use atip::{ArgRow, Catalog, Collection, Op, Projection, Table};
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, Command};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::role::Role;
 use crate::schema::{error_codes, example_for, meta_for};
-use crate::spec_facts::{facts_for, OutputKind, OutputMeta};
+use crate::spec_facts::{OutputKind, OutputMeta, facts_for};
 
 /// The version of this document's own layout: `5` holds the ATIP self-description `answers` array (`{arguments, data}` per `canon schema` answer, matching `atip check --static --spec`); `4` held top-level `tree`/`collections`/`operations`/`schemas`/`errors`/`warnings`; `3` held the atip/1 1.4 documents.
 pub const SPEC_VERSION: &str = "5";
@@ -51,14 +51,38 @@ struct EnvVar {
 /// `crates/` that is neither here nor in [`INTERNAL_ENV`] fails
 /// `tests/cli_spec.rs`.
 const ENV_VARS: &[EnvVar] = &[
-    EnvVar { name: "CANON_ACTOR", about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`" },
-    EnvVar { name: "CANON_DECISION_VERIFIER", about: "External verifier for `decision:<ref>` deliverables in `works close`: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `works.decision_verifier` in `canon.yaml`" },
-    EnvVar { name: "CANON_REPOSITORY", about: "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it" },
-    EnvVar { name: "CANON_ROLE", about: "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it" },
-    EnvVar { name: "CANON_SERVER", about: "The URL of the canon server commands work on instead of the files here; `--server` overrides it, and the `remote:` block of canon.yaml stands behind it. Also the server of `login` and `logout`" },
-    EnvVar { name: "CANON_SESSION", about: "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief" },
-    EnvVar { name: "CANON_SKILLS_SOURCE", about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)" },
-    EnvVar { name: "CANON_TOKEN_FILE", about: "An absolute path to a file with the identity token a platform gives the machine. When set, a canon server is sent the token of this file, read for each request, and no kept one: only over https (or to this machine), and only a token whose audience is that server" },
+    EnvVar {
+        name: "CANON_ACTOR",
+        about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`",
+    },
+    EnvVar {
+        name: "CANON_DECISION_VERIFIER",
+        about: "External verifier for `decision:<ref>` deliverables in `works close`: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `works.decision_verifier` in `canon.yaml`",
+    },
+    EnvVar {
+        name: "CANON_REPOSITORY",
+        about: "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it",
+    },
+    EnvVar {
+        name: "CANON_ROLE",
+        about: "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it",
+    },
+    EnvVar {
+        name: "CANON_SERVER",
+        about: "The URL of the canon server commands work on instead of the files here; `--server` overrides it, and the `remote:` block of canon.yaml stands behind it. Also the server of `login` and `logout`",
+    },
+    EnvVar {
+        name: "CANON_SESSION",
+        about: "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief",
+    },
+    EnvVar {
+        name: "CANON_SKILLS_SOURCE",
+        about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)",
+    },
+    EnvVar {
+        name: "CANON_TOKEN_FILE",
+        about: "An absolute path to a file with the identity token a platform gives the machine. When set, a canon server is sent the token of this file, read for each request, and no kept one: only over https (or to this machine), and only a token whose audience is that server",
+    },
 ];
 
 /// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the
@@ -163,10 +187,22 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
 /// How a default that clap does not hold is found, for the arguments whose help promises one: `(command or "*", argument
 /// name, note)`. Used only where the argument has no typed default and is not required; a command's own row wins over `*`.
 const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
-    ("*", "repo", "the nearest ancestor directory holding a canon.yaml"),
-    ("*", "actor", "the CANON_ACTOR environment variable, with --relayed-via"),
+    (
+        "*",
+        "repo",
+        "the nearest ancestor directory holding a canon.yaml",
+    ),
+    (
+        "*",
+        "actor",
+        "the CANON_ACTOR environment variable, with --relayed-via",
+    ),
     ("*", "role", "the role declared with --as or CANON_ROLE"),
-    ("*", "promote", "on under canon.yaml `write: { promote: auto }`"),
+    (
+        "*",
+        "promote",
+        "on under canon.yaml `write: { promote: auto }`",
+    ),
     ("*", "kind", "every kind"),
     ("*", "change", "the repo's only live change"),
     ("*", "dir", "every configured specs.roots[] entry"),
@@ -176,39 +212,135 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("dashboard", "snapshot", "regenerated fresh each run"),
     ("changes list", "pullRequest", "every change"),
     ("files put", "expected", "the file is written as it is"),
-    ("works open", "workKind", "`fix` for one item without a list"),
+    (
+        "works open",
+        "workKind",
+        "`fix` for one item without a list",
+    ),
     ("works open", "title", "the title of the first item"),
     ("works open", "work", "canon makes one"),
-    ("works describe", "workKind", "`fix` for one item without a list"),
+    (
+        "works describe",
+        "workKind",
+        "`fix` for one item without a list",
+    ),
     ("works describe", "title", "the title it came with"),
-    ("works describe", "forRepository", "the repositories it came with"),
-    ("works save", "number", "the hold this actor and session have"),
-    ("works hand", "number", "the hold this actor and session have"),
-    ("works close", "number", "the hold this actor and session have"),
+    (
+        "works describe",
+        "forRepository",
+        "the repositories it came with",
+    ),
+    (
+        "works save",
+        "number",
+        "the hold this actor and session have",
+    ),
+    (
+        "works hand",
+        "number",
+        "the hold this actor and session have",
+    ),
+    (
+        "works close",
+        "number",
+        "the hold this actor and session have",
+    ),
     ("works hand", "rows", "as last saved"),
     ("works hand", "stage", "the work's active stage"),
     ("works check-dispatch", "stage", "the work's active stage"),
     ("works close", "rows", "as last saved"),
-    ("works close", "work", "the one work this actor and session hold"),
-    ("works release", "work", "every work this actor and session hold"),
+    (
+        "works close",
+        "work",
+        "the one work this actor and session hold",
+    ),
+    (
+        "works release",
+        "work",
+        "every work this actor and session hold",
+    ),
     ("works settle", "event", "the only one that stands"),
-    ("migrate-revert", "backup", "the newest under .canon/migrate-backup/"),
-    ("scenarios create", "change", "the --subject's newest adopted change"),
-    ("scenarios create", "feature", "derived from the scenario tag"),
-    ("findings create", "resolutionRev", "HEAD when --disposition is fixed"),
-    ("findings create", "role", "`reviewer`, and no declaration of it"),
-    ("findings close", "resolutionRev", "HEAD when --disposition is fixed"),
+    (
+        "migrate-revert",
+        "backup",
+        "the newest under .canon/migrate-backup/",
+    ),
+    (
+        "scenarios create",
+        "change",
+        "the --subject's newest adopted change",
+    ),
+    (
+        "scenarios create",
+        "feature",
+        "derived from the scenario tag",
+    ),
+    (
+        "findings create",
+        "resolutionRev",
+        "HEAD when --disposition is fixed",
+    ),
+    (
+        "findings create",
+        "role",
+        "`reviewer`, and no declaration of it",
+    ),
+    (
+        "findings close",
+        "resolutionRev",
+        "HEAD when --disposition is fixed",
+    ),
     ("evidence add", "class", "test-run when a --report is given"),
-    ("evidence add", "ref", "the --report paths, comma-separated, when one is given"),
-    ("evidence add", "verdict", "derived from the bound cases when a --report is given, else faithful"),
-    ("login", "server", "CANON_SERVER, else the `remote:` block of canon.yaml"),
-    ("logout", "server", "CANON_SERVER, else the `remote:` block of canon.yaml"),
-    ("skills-check", "skillsSource", "CANON_SKILLS_SOURCE, else canon/skills"),
-    ("skills-doctor", "skillsSource", "CANON_SKILLS_SOURCE, else canon/skills"),
-    ("skills-install", "skillsSource", "CANON_SKILLS_SOURCE, else the text built into the binary"),
-    ("skills-install", "harness", "canon.yaml `skills.providers`, else the install lock's harnesses, else the detected harness directories"),
-    ("skills-check", "harness", "the harnesses `skills-install` would use"),
-    ("skills-doctor", "harness", "the harnesses `skills-install` would use"),
+    (
+        "evidence add",
+        "ref",
+        "the --report paths, comma-separated, when one is given",
+    ),
+    (
+        "evidence add",
+        "verdict",
+        "derived from the bound cases when a --report is given, else faithful",
+    ),
+    (
+        "login",
+        "server",
+        "CANON_SERVER, else the `remote:` block of canon.yaml",
+    ),
+    (
+        "logout",
+        "server",
+        "CANON_SERVER, else the `remote:` block of canon.yaml",
+    ),
+    (
+        "skills-check",
+        "skillsSource",
+        "CANON_SKILLS_SOURCE, else canon/skills",
+    ),
+    (
+        "skills-doctor",
+        "skillsSource",
+        "CANON_SKILLS_SOURCE, else canon/skills",
+    ),
+    (
+        "skills-install",
+        "skillsSource",
+        "CANON_SKILLS_SOURCE, else the text built into the binary",
+    ),
+    (
+        "skills-install",
+        "harness",
+        "canon.yaml `skills.providers`, else the install lock's harnesses, else the detected harness directories",
+    ),
+    (
+        "skills-check",
+        "harness",
+        "the harnesses `skills-install` would use",
+    ),
+    (
+        "skills-doctor",
+        "harness",
+        "the harnesses `skills-install` would use",
+    ),
 ];
 
 fn default_note(command: &str, name: &str) -> Option<&'static str> {
@@ -588,13 +720,13 @@ fn arg_row(path: &str, arg: &Arg) -> Built<Option<ArgRow>> {
         row = row.value_type(*value_type);
         said = true;
     }
-    if arg.get_action().takes_values() && arg.get_possible_values().is_empty() {
-        if let Some(domain) =
+    if arg.get_action().takes_values()
+        && arg.get_possible_values().is_empty()
+        && let Some(domain) =
             crate::arg_rules::domain_for(path, &table_name(arg), value_name.as_deref())
-        {
-            row = row.domain(domain.domain.to_value());
-            said = true;
-        }
+    {
+        row = row.domain(domain.domain.to_value());
+        said = true;
     }
     let required = REQUIRED
         .iter()
@@ -602,11 +734,11 @@ fn arg_row(path: &str, arg: &Arg) -> Built<Option<ArgRow>> {
     if required {
         row = row.required(true);
         said = true;
-    } else if arg.get_default_values().is_empty() {
-        if let Some(note) = default_note(path, &name) {
-            row = row.default_note(note);
-            said = true;
-        }
+    } else if arg.get_default_values().is_empty()
+        && let Some(note) = default_note(path, &name)
+    {
+        row = row.default_note(note);
+        said = true;
     }
     Ok(said.then_some(row))
 }
@@ -717,10 +849,10 @@ fn document_of(cmd: &mut Command, path: &str, line: &str) -> Built<Value> {
 }
 
 fn typed_value(arg: &Arg, raw: &str) -> Value {
-    if parses_integer(arg) {
-        if let Ok(number) = raw.parse::<i64>() {
-            return json!(number);
-        }
+    if parses_integer(arg)
+        && let Ok(number) = raw.parse::<i64>()
+    {
+        return json!(number);
     }
     Value::String(raw.to_string())
 }
@@ -809,14 +941,14 @@ fn op_of(root: &mut Command, path: &str, stage: Stage) -> Built<Op> {
     if let Some(note) = meta.effect_note {
         op = op.note(note);
     }
-    if let Some((_, verb)) = path.split_once(' ') {
-        if !atip::id::is_standard_verb(verb) {
-            op = op.on(if ITEM_ACTIONS.contains(&path) {
-                On::Item
-            } else {
-                On::Collection
-            });
-        }
+    if let Some((_, verb)) = path.split_once(' ')
+        && !atip::id::is_standard_verb(verb)
+    {
+        op = op.on(if ITEM_ACTIONS.contains(&path) {
+            On::Item
+        } else {
+            On::Collection
+        });
     }
     let args: Vec<&Arg> = cmd
         .get_arguments()

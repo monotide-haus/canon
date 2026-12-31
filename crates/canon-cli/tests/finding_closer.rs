@@ -174,10 +174,10 @@ fn versions(repo: &Path) -> Vec<Value> {
             let path = entry.path();
             if path.is_dir() {
                 walk(&path, out);
-            } else if let Ok(text) = std::fs::read_to_string(&path) {
-                if let Ok(value) = serde_json::from_str::<Value>(&text) {
-                    out.push(value);
-                }
+            } else if let Ok(text) = std::fs::read_to_string(&path)
+                && let Ok(value) = serde_json::from_str::<Value>(&text)
+            {
+                out.push(value);
             }
         }
     }
@@ -223,9 +223,11 @@ fn finding_closer_01_an_implementer_or_orchestrator_closes_fixed_and_the_record_
     for (seq, role) in [("1", "implementer"), ("2", "orchestrator")] {
         let out = close(dir.path(), Some(role), seq, "fixed", &[]);
         assert!(out.status.success(), "{role}: {}", stderr(&out));
-        assert!(canon(dir.path(), None, &["gate", "promote"])
-            .status
-            .success());
+        assert!(
+            canon(dir.path(), None, &["gate", "promote"])
+                .status
+                .success()
+        );
         let closed = latest_of(dir.path(), seq.parse().unwrap());
         assert_eq!(closed["disposition"], "fixed");
         assert_eq!(closed["actor"]["role"], role, "{closed}");
@@ -239,9 +241,11 @@ fn finding_closer_01_an_implementer_or_orchestrator_closes_fixed_and_the_record_
     open_finding(dir.path(), "3");
     let out = close(dir.path(), None, "3", "fixed", &["--as", "planner"]);
     assert!(out.status.success(), "{}", stderr(&out));
-    assert!(canon(dir.path(), None, &["gate", "promote"])
-        .status
-        .success());
+    assert!(
+        canon(dir.path(), None, &["gate", "promote"])
+            .status
+            .success()
+    );
     assert_eq!(latest_of(dir.path(), 3)["actor"]["role"], "planner");
 }
 
@@ -326,7 +330,10 @@ fn finding_closer_04_after_the_refusal_the_finding_is_open_and_its_blocker_still
     let dir = repo();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     let envelope = Envelope::current(
         RecordKind::Subject,
         Utc::now(),
@@ -383,9 +390,11 @@ fn finding_closer_05_a_reviewer_closes_with_any_disposition_and_the_record_says_
         open_finding(dir.path(), seq);
         let out = close(dir.path(), Some("reviewer"), seq, disposition, &[]);
         assert!(out.status.success(), "{disposition}: {}", stderr(&out));
-        assert!(canon(dir.path(), None, &["gate", "promote"])
-            .status
-            .success());
+        assert!(
+            canon(dir.path(), None, &["gate", "promote"])
+                .status
+                .success()
+        );
         let closed = latest_of(dir.path(), seq.parse().unwrap());
         assert_eq!(closed["disposition"], disposition);
         assert_eq!(closed["actor"]["role"], "reviewer", "{closed}");
@@ -397,9 +406,11 @@ fn finding_closer_05_a_reviewer_closes_with_any_disposition_and_the_record_says_
             .status
             .success()
     );
-    assert!(canon(dir.path(), None, &["gate", "promote"])
-        .status
-        .success());
+    assert!(
+        canon(dir.path(), None, &["gate", "promote"])
+            .status
+            .success()
+    );
     assert_eq!(latest_of(dir.path(), 4)["actor"]["role"], "reviewer");
 }
 
@@ -433,9 +444,11 @@ fn finding_closer_07_a_call_with_no_role_closes_fixed_and_the_record_carries_no_
     open_finding(dir.path(), "1");
     let out = close(dir.path(), None, "1", "fixed", &[]);
     assert!(out.status.success(), "{}", stderr(&out));
-    assert!(canon(dir.path(), None, &["gate", "promote"])
-        .status
-        .success());
+    assert!(
+        canon(dir.path(), None, &["gate", "promote"])
+            .status
+            .success()
+    );
     let closed = latest_of(dir.path(), 1);
     assert_eq!(closed["disposition"], "fixed");
     assert!(
@@ -470,16 +483,22 @@ fn finding_closer_09_the_list_names_who_closed_each_closed_finding_and_under_whi
     for seq in ["1", "2", "3", "4"] {
         open_finding(dir.path(), seq);
     }
-    assert!(close(dir.path(), Some("reviewer"), "1", "rejected", &[])
-        .status
-        .success());
-    assert!(close(dir.path(), Some("implementer"), "2", "fixed", &[])
-        .status
-        .success());
+    assert!(
+        close(dir.path(), Some("reviewer"), "1", "rejected", &[])
+            .status
+            .success()
+    );
+    assert!(
+        close(dir.path(), Some("implementer"), "2", "fixed", &[])
+            .status
+            .success()
+    );
     assert!(close(dir.path(), None, "3", "fixed", &[]).status.success());
-    assert!(canon(dir.path(), None, &["gate", "promote"])
-        .status
-        .success());
+    assert!(
+        canon(dir.path(), None, &["gate", "promote"])
+            .status
+            .success()
+    );
 
     let rows = listed(dir.path(), &[]);
     let by_seq = |seq: u64| {

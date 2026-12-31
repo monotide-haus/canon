@@ -366,17 +366,21 @@ fn a_bare_feature_new_stub_is_fmt_dirty_until_scenario_new_adds_a_tagged_scenari
 fn inventory_sync_materializes_exactly_the_tagged_scenario_identical_to_a_hand_authored_entry() {
     let scaffolded = tempfile::tempdir().unwrap();
     write_canon_yaml(scaffolded.path());
-    assert!(feature_new(scaffolded.path(), "world.hotdeal", "Hotdeal")
+    assert!(
+        feature_new(scaffolded.path(), "world.hotdeal", "Hotdeal")
+            .status
+            .success()
+    );
+    assert!(
+        scenario_new(
+            scaffolded.path(),
+            "world.hotdeal.42",
+            "Apply a hotdeal coupon",
+            HOTDEAL_FEATURE_PATH
+        )
         .status
-        .success());
-    assert!(scenario_new(
-        scaffolded.path(),
-        "world.hotdeal.42",
-        "Apply a hotdeal coupon",
-        HOTDEAL_FEATURE_PATH
-    )
-    .status
-    .success());
+        .success()
+    );
 
     let hand_authored = tempfile::tempdir().unwrap();
     write_canon_yaml(hand_authored.path());
@@ -384,7 +388,9 @@ fn inventory_sync_materializes_exactly_the_tagged_scenario_identical_to_a_hand_a
     // the exact style a human author would type, mirroring
     // `tests/plugin_sync.rs::write_repo`'s own `feature_text` literal.
     let prov = "  # canon: {\"schema\":1,\"at\":\"2026-07-10T00:00:00Z\",\"actor\":{\"agent_id\":\"a-human\"}}";
-    let feature_text = format!("Feature: world hotdeal\n{prov}\n\n  @world.hotdeal.42\n  Scenario: Apply a hotdeal coupon\n{prov}\n    Given a step\n");
+    let feature_text = format!(
+        "Feature: world hotdeal\n{prov}\n\n  @world.hotdeal.42\n  Scenario: Apply a hotdeal coupon\n{prov}\n    Given a step\n"
+    );
     write(hand_authored.path(), HOTDEAL_FEATURE_PATH, &feature_text);
 
     for dir in [scaffolded.path(), hand_authored.path()] {
@@ -514,17 +520,21 @@ fn neither_command_writes_any_ledger_record() {
     write_canon_yaml(dir.path());
     let ledger_dir = dir.path().join(".canon/ledger");
 
-    assert!(feature_new(dir.path(), "world.hotdeal", "Hotdeal")
+    assert!(
+        feature_new(dir.path(), "world.hotdeal", "Hotdeal")
+            .status
+            .success()
+    );
+    assert!(
+        scenario_new(
+            dir.path(),
+            "world.hotdeal.42",
+            "Apply a hotdeal coupon",
+            HOTDEAL_FEATURE_PATH
+        )
         .status
-        .success());
-    assert!(scenario_new(
-        dir.path(),
-        "world.hotdeal.42",
-        "Apply a hotdeal coupon",
-        HOTDEAL_FEATURE_PATH
-    )
-    .status
-    .success());
+        .success()
+    );
 
     assert!(
         !ledger_dir.exists() || files_under(&ledger_dir).is_empty(),
@@ -538,9 +548,11 @@ fn neither_command_writes_any_ledger_record() {
 fn scenario_new_against_an_already_existing_tag_is_rejected_loud_with_no_duplicate_written() {
     let dir = tempfile::tempdir().unwrap();
     write_canon_yaml(dir.path());
-    assert!(feature_new(dir.path(), "world.hotdeal", "Hotdeal")
-        .status
-        .success());
+    assert!(
+        feature_new(dir.path(), "world.hotdeal", "Hotdeal")
+            .status
+            .success()
+    );
 
     let first = scenario_new(
         dir.path(),
@@ -632,8 +644,7 @@ fn feature_new_against_an_already_existing_file_is_rejected_loud_with_the_file_u
 
 // ── s19 `derived-validated-scenario-feature`: --feature is optional, tag-derived, validated ──
 
-const CANON_YAML_TWO_ROOTS: &str =
-    "storage:\n  mode: local\n  attachments: git\nspecs:\n  roots:\n    - id: root\n      root: specs\n    - id: extra\n      root: specs2\n";
+const CANON_YAML_TWO_ROOTS: &str = "storage:\n  mode: local\n  attachments: git\nspecs:\n  roots:\n    - id: root\n      root: specs\n    - id: extra\n      root: specs2\n";
 
 #[test]
 fn omitting_feature_derives_the_identical_path_feature_new_would_scaffold() {

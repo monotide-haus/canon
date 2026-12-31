@@ -69,7 +69,7 @@ fn tree_hash(roots: &[&Path]) -> String {
             hasher.update([0]);
         }
     }
-    format!("{:x}", hasher.finalize())
+    canon_model::hex_lower(hasher.finalize())
 }
 
 fn json_of(output: &Output) -> Value {
@@ -332,7 +332,9 @@ fn porting_repo() -> tempfile::TempDir {
     write(
         dir.path(),
         ".canon/specs/kind=feature/area=idolive/hub.feature",
-        &format!("Feature: idolive hub\n{prov}\n\n  @idolive.hub.01\n  Scenario: Opening the hub\n{prov}\n    Given a step\n"),
+        &format!(
+            "Feature: idolive hub\n{prov}\n\n  @idolive.hub.01\n  Scenario: Opening the hub\n{prov}\n    Given a step\n"
+        ),
     );
     write(
         dir.path(),

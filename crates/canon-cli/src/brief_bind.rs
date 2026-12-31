@@ -7,8 +7,8 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use canon_ingest::contract::{self, Standing};
-use canon_model::files::brief::{BriefRead, TouchEntry};
 use canon_model::ChangeId;
+use canon_model::files::brief::{BriefRead, TouchEntry};
 
 use crate::brief_history;
 use crate::cli_error::CliError;
@@ -27,7 +27,7 @@ pub fn required_now(repo: &Path) -> Result<Vec<String>, CliError> {
             return Err(crate::read_cause::config_error(format!(
                 "cannot read `{}`: {e}",
                 path.display()
-            )))
+            )));
         }
     };
     let doc = one_answer::parse_config(&text)

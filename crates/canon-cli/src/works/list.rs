@@ -11,16 +11,16 @@ use super::db::one_moment;
 use super::event::{self, Stop};
 use super::find::{self, Found};
 use super::leftover::Leftovers;
-use super::place::{db_error, reader, Place};
+use super::place::{Place, db_error, reader};
 use super::report::{AlreadyDone, Wait, WorkListReport, WorkListed};
-use super::target::{may_be_there, NONE};
+use super::target::{NONE, may_be_there};
 use super::version::Versions;
 use super::{
     hold::{self, Caller},
     look, view,
 };
 use crate::cli::works::{StateArg, WorkListArgs};
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
 use crate::paging::PageMeta;
 use crate::roadmap::membership::Roadmaps;
@@ -432,7 +432,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
-    use canon_model::{paths, WorkEvent};
+    use canon_model::{WorkEvent, paths};
     use clap::Parser as _;
     use serde_json::json;
 

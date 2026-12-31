@@ -16,15 +16,15 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use canon_model::work_event::WorkState;
 use canon_model::SubjectStatus;
+use canon_model::work_event::WorkState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::document::{Links, Release};
 use crate::items::{Fate, Ground, ItemState, Judged, Lines, Ref};
 use crate::works::compare::ItemRef;
-use crate::works::items::{is_issue, Item, SCENARIOS};
+use crate::works::items::{Item, SCENARIOS, is_issue};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -492,10 +492,10 @@ fn items(named: &[String], known: &Known<'_>) -> Tally {
         } += 1;
         if judged.state == ItemState::InWork {
             for ground in &judged.grounds {
-                if let Ground::Work { id, .. } = ground {
-                    if (known.work)(id).is_some_and(|work| work.blocked) {
-                        tally.blocked.insert(id.clone());
-                    }
+                if let Ground::Work { id, .. } = ground
+                    && (known.work)(id).is_some_and(|work| work.blocked)
+                {
+                    tally.blocked.insert(id.clone());
                 }
             }
         }
@@ -654,7 +654,7 @@ fn tagged(release: &Release, known: &Known<'_>) -> Tally {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::*;
 

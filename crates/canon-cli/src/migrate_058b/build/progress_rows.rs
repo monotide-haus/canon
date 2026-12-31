@@ -5,8 +5,8 @@ use canon_store::sqlite_tier::SqliteTier;
 use canon_store::tier::RowRekey;
 use std::path::Path;
 
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 use crate::migrate_058b::digests::seal_value_digest;
 use crate::migrate_058b::digests::sha256_value;
 use crate::migrate_058b::journal::SqliteRowFingerprint;

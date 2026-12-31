@@ -7,7 +7,7 @@ mod hermetic;
 #[path = "support/works_shop.rs"]
 mod works_shop;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use works_shop::*;
 
 #[test]

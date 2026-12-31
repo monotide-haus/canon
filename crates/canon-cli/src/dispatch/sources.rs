@@ -8,8 +8,8 @@ use canon_model::ids::{RunId, TaskId};
 use canon_model::records::Run;
 use serde_json::Value;
 
-use super::diff::TaskEdge;
 use super::DISPATCH_DIR;
+use super::diff::TaskEdge;
 
 fn str_field<'a>(record: &'a Value, field: &str) -> Option<&'a str> {
     record.get(field).and_then(Value::as_str)

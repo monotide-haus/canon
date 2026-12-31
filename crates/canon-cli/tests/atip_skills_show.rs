@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use rule_support::run_empty_with;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn canon_in(dir: &Path, args: &[&str]) -> std::process::Output {
     hermetic::canon()
@@ -245,8 +245,10 @@ fn atip_skillsshow_04_the_old_members_are_gone_and_the_schema_is_held() {
     // A document of the old shape, and a changed one, break the schema.
     let node = harness::leaf("skills get");
     let validator = harness::schema_validator(node, "Guide");
-    assert!(!validator
-        .is_valid(&json!({ "name": "canon", "version": "0.34.0", "markdown": "# canon" })));
+    assert!(
+        !validator
+            .is_valid(&json!({ "name": "canon", "version": "0.34.0", "markdown": "# canon" }))
+    );
     let mut no_id = document["data"].clone();
     no_id.as_object_mut().expect("data").remove("id");
     assert!(!validator.is_valid(&no_id), "an id is required");
@@ -261,8 +263,8 @@ fn atip_skillsshow_04_the_old_members_are_gone_and_the_schema_is_held() {
     assert!(!validator.is_valid(&extra), "only `x-` members are open");
     // The operation refers to the schema by the contract's `$id`.
     assert_eq!(
-        canon_cli::spec::operation_schemas(harness::spec(), "skills.get").unwrap()["schemas"]
-            ["Guide"]["$ref"],
+        canon_cli::spec::operation_schemas(harness::spec(), "skills.get").unwrap()["schemas"]["Guide"]
+            ["$ref"],
         "https://atip.chorok.dev/2/guide.schema.json"
     );
     assert_eq!(node["outputs"][0]["schemaRef"], "#/schemas/Guide");
@@ -408,6 +410,9 @@ fn atip_skillsshow_10_the_first_line_of_every_help_is_the_pointer_and_the_line_b
         let below = lines
             .find(|line| !line.trim().is_empty())
             .unwrap_or_default();
-        assert!(!points_at_both(below), "`{words}`: the line below the pointer is the introduction, not a second pointer: {below}");
+        assert!(
+            !points_at_both(below),
+            "`{words}`: the line below the pointer is the introduction, not a second pointer: {below}"
+        );
     }
 }

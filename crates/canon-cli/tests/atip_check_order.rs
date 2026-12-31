@@ -17,9 +17,9 @@ use std::sync::Mutex;
 
 use rule_support::calls::{self, Source};
 use rule_support::search::{
-    complete, constraints, parse_call, walk_pairs, Assignment, Found, Goal,
+    Assignment, Found, Goal, complete, constraints, parse_call, walk_pairs,
 };
-use rule_support::{declared_role, given_from, run_empty_with, violations, Outcome};
+use rule_support::{Outcome, declared_role, given_from, run_empty_with, violations};
 use serde_json::Value;
 
 /// The call that breaks rule `at` of `doc` and, when it can, nothing else: read from the stored table (`tests/atip/rule_calls.jsonl`), which
@@ -144,14 +144,12 @@ fn broken_value(doc: &Value, argument: &Value) -> Option<String> {
     let name = argument["name"].as_str().unwrap_or_default();
     let operand = is_operand(doc, name);
     if let Some(row) = canon_cli::arg_rules::domain_for(path, name, argument["valueName"].as_str())
-    {
-        if let Some(value) = row
+        && let Some(value) = row
             .outside
             .iter()
             .find(|value| !(operand && value.starts_with('-')))
-        {
-            return Some((*value).to_string());
-        }
+    {
+        return Some((*value).to_string());
     }
     if argument["valueType"] == "integer" {
         if let Some(minimum) = argument["domain"]["minimum"].as_i64() {
@@ -198,16 +196,18 @@ fn in_parallel<T: Sync>(jobs: &[T], work: impl Fn(&T) -> Vec<String> + Sync) -> 
     let problems = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..6 {
-            scope.spawn(|| loop {
-                let at = {
-                    let mut next = next.lock().expect("the counter");
-                    let at = *next;
-                    *next += 1;
-                    at
-                };
-                let Some(job) = jobs.get(at) else { return };
-                let found = work(job);
-                problems.lock().expect("the problems").extend(found);
+            scope.spawn(|| {
+                loop {
+                    let at = {
+                        let mut next = next.lock().expect("the counter");
+                        let at = *next;
+                        *next += 1;
+                        at
+                    };
+                    let Some(job) = jobs.get(at) else { return };
+                    let found = work(job);
+                    problems.lock().expect("the problems").extend(found);
+                }
             });
         }
     });
@@ -340,8 +340,8 @@ fn atip_checkorder_02_a_value_of_the_wrong_type_before_an_unknown_option_answers
 /// atip.checkorder.03: a failure to parse answers before a missing required argument, and a missing required argument answers
 /// before a broken domain or constraint; among several missing, the operands come first and then the options in declaration order.
 #[test]
-fn atip_checkorder_03_a_missing_required_argument_is_answered_after_a_failure_to_parse_and_before_the_rest(
-) {
+fn atip_checkorder_03_a_missing_required_argument_is_answered_after_a_failure_to_parse_and_before_the_rest()
+ {
     let docs: Vec<&Value> = commands()
         .into_iter()
         .filter(|doc| !required(doc).is_empty())
@@ -480,14 +480,17 @@ fn atip_checkorder_03_a_missing_required_argument_is_answered_after_a_failure_to
 
 /// atip.checkorder.04 (the failure path): only a required argument missing is `USAGE` naming it; only a domain broken is the domain's code.
 #[test]
-fn atip_checkorder_04_a_missing_required_argument_alone_and_a_broken_domain_alone_keep_their_own_codes(
-) {
+fn atip_checkorder_04_a_missing_required_argument_alone_and_a_broken_domain_alone_keep_their_own_codes()
+ {
     let missing = empty(
         "canon findings create --round 1 --seq 1 --severity note --actor a --summary s",
         &[("CANON_ROLE", "implementer")],
     );
     assert_answer(&missing, "INPUT_INVALID", "/change");
-    let domain = empty("canon findings create --change add-login --round 0 --seq 1 --severity note --actor a --summary s", &[("CANON_ROLE", "implementer")]);
+    let domain = empty(
+        "canon findings create --change add-login --round 0 --seq 1 --severity note --actor a --summary s",
+        &[("CANON_ROLE", "implementer")],
+    );
     assert_answer(&domain, "INPUT_INVALID", "/round");
     let both = empty(
         "canon findings create --round 0 --seq 1 --severity note --actor a --summary s",
@@ -587,7 +590,10 @@ fn atip_checkorder_05_a_broken_domain_is_answered_before_a_constraint_and_before
         problems
     });
     let (domains, with_constraints) = *pairs.lock().expect("count");
-    assert!(domains > 10 && with_constraints > 20, "the sweep is not empty: {domains} pairs of domains, {with_constraints} of a domain and a constraint");
+    assert!(
+        domains > 10 && with_constraints > 20,
+        "the sweep is not empty: {domains} pairs of domains, {with_constraints} of a domain and a constraint"
+    );
     assert!(
         problems.is_empty(),
         "{} problems:\n{}",
@@ -617,7 +623,10 @@ fn atip_checkorder_06_the_round_domain_answers_before_the_promote_conflict() {
     );
     assert_answer(&constraint, "INPUT_INVALID", "/noPromote");
     // Two domains broken: the first in the document's order (`--round` before `--seq`), though `--seq` is written first.
-    let two = empty("canon findings create --change add-login --seq 0 --round 0 --severity note --actor a --summary s", &[("CANON_ROLE", "implementer")]);
+    let two = empty(
+        "canon findings create --change add-login --seq 0 --round 0 --severity note --actor a --summary s",
+        &[("CANON_ROLE", "implementer")],
+    );
     assert_answer(&two, "INPUT_INVALID", "/round");
 }
 
@@ -861,7 +870,12 @@ fn atip_checkorder_09_an_unknown_role_in_the_environment_answers_after_every_oth
     // The relayed approval's own role validator names the variable too, after the constraints.
     let digest =
         "add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-    let relay = empty(&format!("canon briefs approve add-login --relayed-via ask --actor a --approver alice --note ok --digest {digest}"), &bogus);
+    let relay = empty(
+        &format!(
+            "canon briefs approve add-login --relayed-via ask --actor a --approver alice --note ok --digest {digest}"
+        ),
+        &bogus,
+    );
     assert_role_invalid(&relay);
     let relay_constraint = empty(
         "canon briefs approve add-login --actor a --approver alice --note ok",
@@ -955,16 +969,44 @@ fn atip_checkorder_11_the_field_of_each_kind_of_rule_follows_the_contracts_table
         "/approver",
     );
     // atMostOne: the second of the names the call gives, in the rule's order, whatever order the line gives them in.
-    assert_answer(&empty("canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --no-promote --promote", &implementer), "INPUT_INVALID", "/noPromote");
-    assert_answer(&empty("canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --promote --no-promote", &implementer), "INPUT_INVALID", "/noPromote");
+    assert_answer(
+        &empty(
+            "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --no-promote --promote",
+            &implementer,
+        ),
+        "INPUT_INVALID",
+        "/noPromote",
+    );
+    assert_answer(
+        &empty(
+            "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --promote --no-promote",
+            &implementer,
+        ),
+        "INPUT_INVALID",
+        "/noPromote",
+    );
     // exactlyOne, several given: the second given in the rule's order; none given: the first name of the rule.
-    assert_answer(&empty("canon retrieve --for-role reviewer --domain dev --regime reviewer/canon/join-spine/9c93d024b1a2", &[]), "INPUT_INVALID", "/domain");
+    assert_answer(
+        &empty(
+            "canon retrieve --for-role reviewer --domain dev --regime reviewer/canon/join-spine/9c93d024b1a2",
+            &[],
+        ),
+        "INPUT_INVALID",
+        "/domain",
+    );
     assert_answer(
         &empty("canon retrieve --for-role reviewer", &[]),
         "INPUT_INVALID",
         "/regime",
     );
-    assert_answer(&empty("canon reviews scenario auth.login.01 --actor a --original-spec-ref HEAD --upstream-ref HEAD", &implementer), "INPUT_INVALID", "/originalSpecRef");
+    assert_answer(
+        &empty(
+            "canon reviews scenario auth.login.01 --actor a --original-spec-ref HEAD --upstream-ref HEAD",
+            &implementer,
+        ),
+        "INPUT_INVALID",
+        "/originalSpecRef",
+    );
     assert_answer(
         &empty(
             "canon reviews scenario auth.login.01 --actor a",
@@ -1063,11 +1105,36 @@ fn atip_checkorder_19_a_call_that_satisfies_a_rule_is_not_answered_with_the_rule
     let implementer = [("CANON_ROLE", "implementer")];
     // (rule kind, the call that satisfies the rule, the call that breaks it, the field the broken call names)
     let pairs: [(&str, &str, &str, &str); 5] = [
-        ("requires", "canon ingest-plans --dialect superpowers --plan-source plans", "canon ingest-plans --dialect superpowers", "/planSource"),
-        ("forbids", "canon briefs approve add-login --approver alice --note ok", "canon briefs approve add-login --delegated --approver alice", "/approver"),
-        ("atMostOne", "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --promote", "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --promote --no-promote", "/noPromote"),
-        ("exactlyOne", "canon retrieve --for-role reviewer --regime reviewer/canon/join-spine/9c93d024b1a2", "canon retrieve --for-role reviewer", "/regime"),
-        ("atLeastOne", "canon evidence add --scenario auth.login.01 --class test-run --ref r", "canon evidence add --scenario auth.login.01", "/class"),
+        (
+            "requires",
+            "canon ingest-plans --dialect superpowers --plan-source plans",
+            "canon ingest-plans --dialect superpowers",
+            "/planSource",
+        ),
+        (
+            "forbids",
+            "canon briefs approve add-login --approver alice --note ok",
+            "canon briefs approve add-login --delegated --approver alice",
+            "/approver",
+        ),
+        (
+            "atMostOne",
+            "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --promote",
+            "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --promote --no-promote",
+            "/noPromote",
+        ),
+        (
+            "exactlyOne",
+            "canon retrieve --for-role reviewer --regime reviewer/canon/join-spine/9c93d024b1a2",
+            "canon retrieve --for-role reviewer",
+            "/regime",
+        ),
+        (
+            "atLeastOne",
+            "canon evidence add --scenario auth.login.01 --class test-run --ref r",
+            "canon evidence add --scenario auth.login.01",
+            "/class",
+        ),
     ];
     for (kind, satisfied, broken, field) in pairs {
         let outcome = empty(broken, &implementer);
@@ -1076,7 +1143,11 @@ fn atip_checkorder_19_a_call_that_satisfies_a_rule_is_not_answered_with_the_rule
             "{kind}: `{broken}` names {field}: {outcome:?}"
         );
         let outcome = empty(satisfied, &implementer);
-        assert_ne!(outcome.field.as_deref(), Some(field), "{kind}: `{satisfied}` satisfies the rule and is not answered with {field}: {outcome:?}");
+        assert_ne!(
+            outcome.field.as_deref(),
+            Some(field),
+            "{kind}: `{satisfied}` satisfies the rule and is not answered with {field}: {outcome:?}"
+        );
         assert!(
             outcome.changed.is_empty(),
             "{kind}: a call the stateless stage lets through wrote {:?}",
@@ -1092,7 +1163,10 @@ fn atip_checkorder_19_a_call_that_satisfies_a_rule_is_not_answered_with_the_rule
 #[test]
 fn atip_checkorder_13_the_order_is_the_same_through_an_input_document() {
     let implementer = [("CANON_ROLE", "implementer")];
-    let flag = empty("canon findings create --change add-login --seq 1 --severity note --actor a --summary s --round 0 --promote --no-promote", &implementer);
+    let flag = empty(
+        "canon findings create --change add-login --seq 1 --severity note --actor a --summary s --round 0 --promote --no-promote",
+        &implementer,
+    );
     let document = empty(
         r#"canon findings create --input '{"change":"add-login","seq":1,"severity":"note","actor":"a","summary":"s","round":0,"promote":true,"noPromote":true}'"#,
         &implementer,
@@ -1126,7 +1200,10 @@ fn atip_checkorder_13_the_order_is_the_same_through_an_input_document() {
             .is_some_and(|field| field.ends_with("change")),
         "{missing_document:?}"
     );
-    let constraint_flag = empty("canon findings create --change add-login --seq 1 --severity note --actor a --summary s --round 1 --promote --no-promote", &implementer);
+    let constraint_flag = empty(
+        "canon findings create --change add-login --seq 1 --severity note --actor a --summary s --round 1 --promote --no-promote",
+        &implementer,
+    );
     let constraint_document = empty(
         r#"canon findings create --input '{"change":"add-login","seq":1,"severity":"note","actor":"a","summary":"s","round":1,"promote":true,"noPromote":true}'"#,
         &implementer,

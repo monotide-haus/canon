@@ -352,7 +352,10 @@ pub fn select(command: &str, raw: Option<&str>, hint: Option<&str>) -> Result<()
 
 /// The crate's refusal of a selection, with canon's hint.
 fn refusal(command: &str, error: CliError, hint: Option<&str>) -> CliError {
-    let mut text = format!("--fields takes a comma list of the paths `canon schema {} --json` declares under outputs[].fields.paths; a path is the record's own key, written as it is", crate::spec::op_id(command));
+    let mut text = format!(
+        "--fields takes a comma list of the paths `canon schema {} --json` declares under outputs[].fields.paths; a path is the record's own key, written as it is",
+        crate::spec::op_id(command)
+    );
     if let Some(hint) = hint {
         text.push_str("; ");
         text.push_str(hint);
@@ -385,12 +388,16 @@ mod tests {
             .expect_err("snake_case is not a path of a report");
         assert_eq!(refused.code(), "INPUT_INVALID");
         assert_eq!(refused.field_pointer(), Some("/fields/0"));
-        assert!(refused
-            .expected_values()
-            .iter()
-            .any(|path| path == "resolutionSha"));
-        assert!(choose("findings list", Some("resolutionSha,summary"), None)
-            .expect("declared")
-            .is_some());
+        assert!(
+            refused
+                .expected_values()
+                .iter()
+                .any(|path| path == "resolutionSha")
+        );
+        assert!(
+            choose("findings list", Some("resolutionSha,summary"), None)
+                .expect("declared")
+                .is_some()
+        );
     }
 }

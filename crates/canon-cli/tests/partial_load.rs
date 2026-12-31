@@ -19,7 +19,7 @@ mod records;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use canon_store::git_tier::{reads_under, FileStamp};
+use canon_store::git_tier::{FileStamp, reads_under};
 use clap::Parser as _;
 use regex::Regex;
 use tempfile::TempDir;

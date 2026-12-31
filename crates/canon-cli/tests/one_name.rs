@@ -773,8 +773,8 @@ fn context_capability_18_help_and_schema_show_only_the_one_name() {
 
 /// context.capability.19: only a token clap reads as a flag is a removed spelling.
 #[test]
-fn context_capability_19_a_token_after_the_separator_or_an_option_value_is_never_a_removed_spelling(
-) {
+fn context_capability_19_a_token_after_the_separator_or_an_option_value_is_never_a_removed_spelling()
+ {
     let dir = repo_with_change();
     let repo = dir.path();
 

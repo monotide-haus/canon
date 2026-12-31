@@ -256,8 +256,8 @@ fn created_before_works_since(
         earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
     }
 
-    if earliest.is_none_or(|at| at >= works_since) {
-        if let Some(at) = [
+    if earliest.is_none_or(|at| at >= works_since)
+        && let Some(at) = [
             canon_model::envelope::RecordKind::ChangeState,
             canon_model::envelope::RecordKind::WorkflowEvent,
             canon_model::envelope::RecordKind::Review,
@@ -266,9 +266,8 @@ fn created_before_works_since(
         .into_iter()
         .filter_map(|kind| earliest_in_kind(records, kind, change))
         .min()
-        {
-            earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
-        }
+    {
+        earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
     }
 
     if earliest.is_none_or(|at| at >= works_since) {
@@ -297,10 +296,10 @@ fn earliest_brief_git_commit(repo: &Path, rel: &str) -> Option<chrono::DateTime<
     static CACHE: OnceLock<Mutex<BriefCommitCache>> = OnceLock::new();
     let key = (repo.to_path_buf(), rel.to_string());
     let map = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Ok(guard) = map.lock() {
-        if let Some(hit) = guard.get(&key) {
-            return *hit;
-        }
+    if let Ok(guard) = map.lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return *hit;
     }
     let computed = canon_store::git::GitCall::new(repo)
         .args(["log"])

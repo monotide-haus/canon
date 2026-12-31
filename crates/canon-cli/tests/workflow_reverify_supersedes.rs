@@ -16,7 +16,6 @@ use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::Utc;
 use serde_json::Value;
-use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 
 const CHANGE: &str = "chg-one";
@@ -442,7 +441,7 @@ fn commit_verify(
     if !artifact.is_empty() {
         let bytes = std::fs::read(repo.join(artifact)).expect("read artifact");
         event.evidence = Some(artifact.to_string());
-        event.evidence_digest = Some(format!("sha256:{:x}", Sha256::digest(bytes)));
+        event.evidence_digest = Some(canon_model::sha256_digest(bytes));
     }
     let mut val = serde_json::to_value(&event).expect("serialize synthetic workflow_event");
     canon_store::seal_record(RecordKind::WorkflowEvent, &mut val)

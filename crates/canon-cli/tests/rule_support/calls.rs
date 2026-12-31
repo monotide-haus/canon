@@ -20,12 +20,11 @@ use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 
 use atip::doc::Constraint;
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use serde_json::{Value, json};
 
 use super::search::{
-    candidates, constraints, doc_example, exercised, names_of, parse_call, solve, walk_pairs,
-    Found, Goal,
+    Found, Goal, candidates, constraints, doc_example, exercised, names_of, parse_call, solve,
+    walk_pairs,
 };
 use super::{given_from, violated};
 
@@ -106,7 +105,7 @@ pub fn lock_atip_version() -> String {
 }
 
 fn hex(text: &str) -> String {
-    format!("{:x}", Sha256::digest(text.as_bytes()))
+    canon_model::sha256_hex(text.as_bytes())
 }
 
 /// What a check reads besides the documents.
@@ -268,7 +267,11 @@ impl Table {
         let rules = constraints(doc);
         let digest = digest_of(doc, &rules, example, &self.atip);
         if row.digest != digest {
-            return Err(format!("the rule-call table row for {} was made from other inputs (digest {} now {digest}); {REMEDY}", key.describe(), row.digest));
+            return Err(format!(
+                "the rule-call table row for {} was made from other inputs (digest {} now {digest}); {REMEDY}",
+                key.describe(),
+                row.digest
+            ));
         }
         Ok(row.found.clone())
     }
@@ -282,7 +285,10 @@ pub fn table() -> &'static Table {
         let table = Table::parse(&text)?;
         let lock = lock_atip_version();
         if table.atip != lock {
-            return Err(format!("the rule-call table was made with atip `{}` and Cargo.lock names `{lock}`; {REMEDY}", table.atip));
+            return Err(format!(
+                "the rule-call table was made with atip `{}` and Cargo.lock names `{lock}`; {REMEDY}",
+                table.atip
+            ));
         }
         Ok(table)
     });
@@ -421,16 +427,18 @@ fn parallel<T: Sync, R: Send>(jobs: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<
     let done: Mutex<Vec<Option<R>>> = Mutex::new(jobs.iter().map(|_| None).collect());
     std::thread::scope(|scope| {
         for _ in 0..6 {
-            scope.spawn(|| loop {
-                let at = {
-                    let mut next = next.lock().expect("the counter");
-                    let at = *next;
-                    *next += 1;
-                    at
-                };
-                let Some(job) = jobs.get(at) else { return };
-                let answer = work(job);
-                done.lock().expect("the answers")[at] = Some(answer);
+            scope.spawn(|| {
+                loop {
+                    let at = {
+                        let mut next = next.lock().expect("the counter");
+                        let at = *next;
+                        *next += 1;
+                        at
+                    };
+                    let Some(job) = jobs.get(at) else { return };
+                    let answer = work(job);
+                    done.lock().expect("the answers")[at] = Some(answer);
+                }
             });
         }
     });

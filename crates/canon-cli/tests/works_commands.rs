@@ -11,7 +11,7 @@ use std::path::Path;
 use std::process::{Output, Stdio};
 
 use canon_model::paths;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use works_shop::*;
 
 fn closing(commit: &str) -> Value {
@@ -204,10 +204,12 @@ fn works_open_06_to_10_and_23_each_refusal_comes_in_its_order_and_alone() {
         "text=no word of it",
     ]);
     let error = refused(&args, "WORK_REOPEN_REASON_REQUIRED");
-    assert!(error["message"]
-        .as_str()
-        .unwrap()
-        .contains("commit 3f2a91bc"));
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("commit 3f2a91bc")
+    );
     assert_eq!(error["expected"].as_array().unwrap().len(), 5);
     args.extend(["--because", "wrong:finished"]);
     refused(&args, "WORK_ANSWER_REQUIRED");

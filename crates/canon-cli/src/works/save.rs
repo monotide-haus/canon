@@ -6,7 +6,7 @@ use rusqlite::params;
 
 use super::find::Found;
 use super::hold::Caller;
-use super::place::{db_error, writer, Place};
+use super::place::{Place, db_error, writer};
 use super::report::WorkSaveReport;
 use super::{found, lines, open_state, own, view};
 use crate::cli::works::WorkSaveArgs;
@@ -171,7 +171,7 @@ pub(crate) fn run(args: &WorkSaveArgs) -> u8 {
 mod tests {
     use std::time::Duration;
 
-    use canon_model::{paths, WorkEvent};
+    use canon_model::{WorkEvent, paths};
     use rusqlite::{Connection, ErrorCode};
     use serde_json::json;
 

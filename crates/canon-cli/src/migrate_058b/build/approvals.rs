@@ -1,10 +1,10 @@
 //! Stage 3: folding legacy approvals into `change_state` chains, and chaining the rest.
 
+use canon_model::ChangeId;
 use canon_model::envelope::RecordKind;
 use canon_model::paths;
 use canon_model::records::ChangeDecision;
 use canon_model::records::ChangeState;
-use canon_model::ChangeId;
 use canon_store::partition::resolve_name;
 use chrono::SecondsFormat;
 use serde_json::Value;
@@ -15,8 +15,8 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use super::Draft;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 use crate::migrate_058b::approval_state::compute_pre_migration_approval_state;
 use crate::migrate_058b::approval_state::is_read_by_record;
 use crate::migrate_058b::approval_state::legacy_approval_line;
@@ -115,12 +115,11 @@ pub(crate) fn fold_approval_lines(
             // Collect existing `change_state` records for this change from planned_records
             let mut existing_for_change: Vec<(String, ChangeState)> = Vec::new();
             for (rpath, (kind, val, _)) in &*planned_records {
-                if *kind == RecordKind::ChangeState {
-                    if let Ok(cs) = serde_json::from_value::<ChangeState>(val.clone()) {
-                        if cs.change_id == change_id {
-                            existing_for_change.push((rpath.clone(), cs));
-                        }
-                    }
+                if *kind == RecordKind::ChangeState
+                    && let Ok(cs) = serde_json::from_value::<ChangeState>(val.clone())
+                    && cs.change_id == change_id
+                {
+                    existing_for_change.push((rpath.clone(), cs));
                 }
             }
 
@@ -252,15 +251,14 @@ pub(crate) fn chain_change_states(
     // lines or a `brief.md`, so 0.58b never leaves disconnected roots (`change-state-fork`).
     let mut unchained_by_change: BTreeMap<ChangeId, Vec<(String, ChangeState)>> = BTreeMap::new();
     for (rpath, (kind, val, _)) in &*planned_records {
-        if *kind == RecordKind::ChangeState {
-            if let Ok(cs) = serde_json::from_value::<ChangeState>(val.clone()) {
-                if !chained_changes.contains(&cs.change_id) {
-                    unchained_by_change
-                        .entry(cs.change_id.clone())
-                        .or_default()
-                        .push((rpath.clone(), cs));
-                }
-            }
+        if *kind == RecordKind::ChangeState
+            && let Ok(cs) = serde_json::from_value::<ChangeState>(val.clone())
+            && !chained_changes.contains(&cs.change_id)
+        {
+            unchained_by_change
+                .entry(cs.change_id.clone())
+                .or_default()
+                .push((rpath.clone(), cs));
         }
     }
     for (change_id, mut group) in unchained_by_change {

@@ -156,8 +156,8 @@ fn status(repo: &Path) -> Value {
 }
 
 #[test]
-fn atip_release050_11_a_relayed_approval_carries_its_ref_in_the_answer_and_in_status_and_not_on_the_line(
-) {
+fn atip_release050_11_a_relayed_approval_carries_its_ref_in_the_answer_and_in_status_and_not_on_the_line()
+ {
     let dir = repo();
     let repo = dir.path();
     let out = relayed(repo, &["--relay-ref", "ticket:169"]);
@@ -298,8 +298,8 @@ fn atip_release050_12_no_ref_and_no_entry_creates_no_file_and_a_human_approval_h
 }
 
 #[test]
-fn atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refused_and_nothing_is_written(
-) {
+fn atip_release050_12_a_ref_without_relayed_via_and_a_ref_with_a_space_are_refused_and_nothing_is_written()
+ {
     let dir = repo();
     let repo = dir.path();
     let before = std::fs::read(brief_path(repo)).unwrap();
@@ -650,9 +650,11 @@ fn atip_release050_17_the_inputs_digest_is_stable_and_follows_a_read_file() {
         files.iter().all(|file| !file.starts_with('/')),
         "repository-relative: {files:?}"
     );
-    assert!(inputs["digest"]
-        .as_str()
-        .is_some_and(|digest| digest.starts_with("sha256:")));
+    assert!(
+        inputs["digest"]
+            .as_str()
+            .is_some_and(|digest| digest.starts_with("sha256:"))
+    );
     assert_eq!(
         status(repo)["data"]["inputs"],
         inputs,
@@ -677,8 +679,8 @@ fn atip_release050_17_the_inputs_digest_is_stable_and_follows_a_read_file() {
 }
 
 #[test]
-fn atip_release050_18_a_file_nothing_read_leaves_the_digest_and_an_unreadable_file_is_not_in_the_list(
-) {
+fn atip_release050_18_a_file_nothing_read_leaves_the_digest_and_an_unreadable_file_is_not_in_the_list()
+ {
     let dir = repo_with_junit();
     let repo = dir.path();
     let first = status(repo)["data"]["inputs"].clone();

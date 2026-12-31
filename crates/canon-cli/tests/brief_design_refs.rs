@@ -210,8 +210,8 @@ fn refusal(out: &Output) -> Value {
 }
 
 #[test]
-fn authoring_brief_refs_01_a_brief_with_none_of_the_citations_has_three_blockers_and_cannot_be_approved(
-) {
+fn authoring_brief_refs_01_a_brief_with_none_of_the_citations_has_three_blockers_and_cannot_be_approved()
+ {
     let dir = repo(ALL_THREE);
     let r = dir.path();
     write_brief(r, "add-login", &brief_text("", "", ""));
@@ -270,10 +270,25 @@ fn authoring_brief_refs_01_a_brief_with_none_of_the_citations_has_three_blockers
 fn authoring_brief_refs_02_a_require_refs_section_that_does_not_read_is_refused_naming_the_key() {
     let design = "    design:\n      paths: [\"docs/design/**/*.md\"]\n";
     let cases: [(String, &str); 4] = [
-        (format!("briefs:\n  require_refs:\n{design}    modules:\n      map: docs/design/x.md#nope\n"), "briefs.require_refs.modules.map"),
-        (format!("briefs:\n  require_refs:\n{design}      anchr: true\n"), "briefs.require_refs.design.anchr"),
-        ("briefs:\n  require_refs:\n    design:\n      paths: []\n".to_string(), "briefs.require_refs.design.paths"),
-        ("briefs:\n  require_refs:\n    modules:\n      map: docs/design/gone.md#module-map\n".to_string(), "briefs.require_refs.modules.map"),
+        (
+            format!(
+                "briefs:\n  require_refs:\n{design}    modules:\n      map: docs/design/x.md#nope\n"
+            ),
+            "briefs.require_refs.modules.map",
+        ),
+        (
+            format!("briefs:\n  require_refs:\n{design}      anchr: true\n"),
+            "briefs.require_refs.design.anchr",
+        ),
+        (
+            "briefs:\n  require_refs:\n    design:\n      paths: []\n".to_string(),
+            "briefs.require_refs.design.paths",
+        ),
+        (
+            "briefs:\n  require_refs:\n    modules:\n      map: docs/design/gone.md#module-map\n"
+                .to_string(),
+            "briefs.require_refs.modules.map",
+        ),
     ];
     for (config, key) in cases {
         let dir = repo(&config);
@@ -443,8 +458,8 @@ fn rename_layer(repo: &Path) {
 }
 
 #[test]
-fn authoring_brief_refs_08_a_renamed_design_anchor_is_a_blocker_on_an_unapproved_brief_and_an_advisory_on_an_approved_one(
-) {
+fn authoring_brief_refs_08_a_renamed_design_anchor_is_a_blocker_on_an_unapproved_brief_and_an_advisory_on_an_approved_one()
+ {
     let dir = repo(ALL_THREE);
     let r = dir.path();
     ok(
@@ -1061,7 +1076,9 @@ fn authoring_design_pin_08_the_branch_commit_of_squashed_design_blocks_and_canno
 }
 
 fn waiver_of(matched: &str) -> String {
-    format!("---\nwaive:\n  - rule: brief.design-ref\n    section: brief\n    reason: the design lands with this change\n    match: \"{matched}\"\n---\n")
+    format!(
+        "---\nwaive:\n  - rule: brief.design-ref\n    section: brief\n    reason: the design lands with this change\n    match: \"{matched}\"\n---\n"
+    )
 }
 
 fn listed(matched: &str) -> Value {
@@ -1241,7 +1258,9 @@ fn authoring_design_pin_15_a_short_commit_matching_several_is_told_to_write_more
         let design = git_fed(dir, &["mktree"], &format!("100644 blob {blob}\tx.md\n"));
         let docs = git_fed(dir, &["mktree"], &format!("040000 tree {design}\tdesign\n"));
         let root = git_fed(dir, &["mktree"], &format!("040000 tree {docs}\tdocs\n"));
-        let body = format!("tree {root}\nauthor t <t@example.com> 0 +0000\ncommitter t <t@example.com> 0 +0000\n\n{message}\n");
+        let body = format!(
+            "tree {root}\nauthor t <t@example.com> 0 +0000\ncommitter t <t@example.com> 0 +0000\n\n{message}\n"
+        );
         git_fed(
             dir,
             &["hash-object", "-t", "commit", "-w", "--stdin"],

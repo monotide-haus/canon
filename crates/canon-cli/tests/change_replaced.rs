@@ -11,7 +11,7 @@ mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const AGENT: [&str; 4] = ["--actor", "impl", "--session", "s1"];

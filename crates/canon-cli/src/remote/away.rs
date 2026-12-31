@@ -7,19 +7,19 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use atip::Hint;
+use canon_model::WorkId;
 use canon_model::server::Run;
 use canon_model::work_event::WorkState;
-use canon_model::WorkId;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::client::{self, Sending};
 use super::http::NoAnswer;
-use super::kept::{is_named, Call, Copy, Entry, Refusal, Request, Shelf, Shown, Who};
+use super::kept::{Call, Copy, Entry, Refusal, Request, Shelf, Shown, Who, is_named};
 use super::patience::{self, Patience};
 use super::pending::Key;
-use crate::cli_error::{refused, with_message, CliError};
+use crate::cli_error::{CliError, refused, with_message};
 use crate::json_out::{self, Warning};
 use crate::works::record::work_of_key;
 use crate::works::report::{KeptCall, KeptRefusal, WorkReport, WorkWithdrawReport};
@@ -370,10 +370,15 @@ impl Away<'_> {
         let work = &call.work;
         let message = if call.is_opening() {
             let held = hold.map_or_default(|number| format!("; you hold it (number {number})"));
-            format!("the work {work} is open now: this machine kept its opening until the server answered{held}")
+            format!(
+                "the work {work} is open now: this machine kept its opening until the server answered{held}"
+            )
         } else {
             self.saved(&entry, run);
-            format!("the draft of {work} from {} is saved now: this machine kept it until the server answered", call.at)
+            format!(
+                "the draft of {work} from {} is saved now: this machine kept it until the server answered",
+                call.at
+            )
         };
         let who = call.who.clone();
         self.tell(&who, Warning::new("WORK_KEPT_SENT", message));

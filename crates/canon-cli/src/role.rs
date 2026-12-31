@@ -201,8 +201,12 @@ pub fn warn_if_unknown(role: &canon_model::RoleId, repo: &std::path::Path) {
         .collect();
     let nearest = crate::suggest::nearest(value, known.iter().copied());
     let message = match nearest.first() {
-        Some(closest) => format!("role `{value}` is not a known role (planner, implementer, reviewer, orchestrator, or one the policy names); did you mean `{closest}`?"),
-        None => format!("role `{value}` is not a known role (planner, implementer, reviewer, orchestrator, or one the policy names); it is recorded as given"),
+        Some(closest) => format!(
+            "role `{value}` is not a known role (planner, implementer, reviewer, orchestrator, or one the policy names); did you mean `{closest}`?"
+        ),
+        None => format!(
+            "role `{value}` is not a known role (planner, implementer, reviewer, orchestrator, or one the policy names); it is recorded as given"
+        ),
     };
     crate::json_out::warn("ROLE_UNKNOWN_RECORDED", message);
 }

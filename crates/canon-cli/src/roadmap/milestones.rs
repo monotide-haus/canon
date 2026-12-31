@@ -5,8 +5,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
-use canon_gate::spec_coverage::{change_subjects, latest_subjects};
 use canon_gate::GateContext;
+use canon_gate::spec_coverage::{change_subjects, latest_subjects};
 use canon_model::work_event::WorkState;
 use canon_model::{ChangeId, SubjectStatus};
 use canon_policy::SchemaRegistry;
@@ -16,18 +16,18 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::count::{
-    counted_items, judge, progress_of, ChangeSeen, Counted, Judgement, Known, Left,
-    MilestoneProgress, MilestoneState, Tree, Unread, WorkSeen,
+    ChangeSeen, Counted, Judgement, Known, Left, MilestoneProgress, MilestoneState, Tree, Unread,
+    WorkSeen, counted_items, judge, progress_of,
 };
 use super::cpm::{self, CpmMilestoneInput, MilestoneCpm};
 use super::document::{self, Milestone};
-use super::events::{summarize_by_milestone, MilestoneEventSummary};
+use super::events::{MilestoneEventSummary, summarize_by_milestone};
 use super::{
-    collect_live_changes, contained_text, is_design_ref, load_effective_roadmap_section,
-    normalize_rel_str, RoadmapUnchecked, DESIGN_PATTERN,
+    DESIGN_PATTERN, RoadmapUnchecked, collect_live_changes, contained_text, is_design_ref,
+    load_effective_roadmap_section, normalize_rel_str,
 };
 use crate::cli::milestones::{MilestoneGetArgs, MilestoneListArgs};
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
 use crate::gate::checked_ctx;
 use crate::items::{Fate, Ground, Judged, Lines, Ref, States};
@@ -35,8 +35,8 @@ use crate::paging::PageMeta;
 use crate::reports::Report;
 use crate::works::compare::ItemRef;
 use crate::works::db::one_moment;
-use crate::works::items::{is_issue, Items, LeftOut};
-use crate::works::place::{self, db_error, Place};
+use crate::works::items::{Items, LeftOut, is_issue};
+use crate::works::place::{self, Place, db_error};
 use crate::works::report::Wait;
 use crate::works::target::may_be_there;
 use crate::works::{find, view};

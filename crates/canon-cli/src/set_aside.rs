@@ -18,8 +18,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_gate::set_aside::{IgnoredReason, IgnoredTag};
 use canon_gate::GateContext;
+use canon_gate::set_aside::{IgnoredReason, IgnoredTag};
 use canon_model::{ChangeId, ProjectId, ScenarioId};
 use canon_store::code_commit;
 use canon_store::git::GitCall;

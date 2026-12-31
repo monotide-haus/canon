@@ -22,12 +22,12 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::sync::LazyLock;
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
-use canon_model::approval::{ed25519_spki_der, ED25519_ALGORITHM};
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use canon_model::approval::{ED25519_ALGORITHM, ed25519_spki_der};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// What canon 0.36.0 accepted, per option and class of value.
@@ -351,14 +351,14 @@ fn forms_problems(docs: &[&Value]) -> Vec<String> {
     // One declaration for each option: the same domain in every command that has it.
     let mut domains: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     for (option, command) in places() {
-        if let Some(doc) = docs.iter().find(|doc| doc["command"] == command) {
-            if let Some(declared) = option_of(doc, option) {
-                domains.entry(option).or_default().insert(
-                    declared
-                        .get("domain")
-                        .map_or_else(|| "none".to_string(), ToString::to_string),
-                );
-            }
+        if let Some(doc) = docs.iter().find(|doc| doc["command"] == command)
+            && let Some(declared) = option_of(doc, option)
+        {
+            domains.entry(option).or_default().insert(
+                declared
+                    .get("domain")
+                    .map_or_else(|| "none".to_string(), ToString::to_string),
+            );
         }
     }
     for (option, set) in domains {
@@ -395,8 +395,8 @@ fn signed_payload_args(at: &str) -> Vec<&str> {
 }
 
 #[test]
-fn atip_optionforms_01_an_instant_in_any_rfc_3339_spelling_is_one_payload_and_the_payload_reads_no_clock(
-) {
+fn atip_optionforms_01_an_instant_in_any_rfc_3339_spelling_is_one_payload_and_the_payload_reads_no_clock()
+ {
     let first = bare(&payload_args(ONE_INSTANT[0]));
     assert_eq!(first.0, 0, "{}", String::from_utf8_lossy(&first.1));
     assert!(first.2.is_empty(), "a payload is a read: {:?}", first.2);
@@ -438,8 +438,8 @@ fn atip_optionforms_01_an_instant_in_any_rfc_3339_spelling_is_one_payload_and_th
 }
 
 #[test]
-fn atip_optionforms_02_a_date_or_a_padded_or_loose_time_is_refused_for_approval_at_with_exit_2_and_no_bytes(
-) {
+fn atip_optionforms_02_a_date_or_a_padded_or_loose_time_is_refused_for_approval_at_with_exit_2_and_no_bytes()
+ {
     for at in NOT_A_DATE_TIME {
         let value = format!("--approval-at={at}");
         let mut argv = payload_args("x");
@@ -655,8 +655,8 @@ impl Signed {
 }
 
 #[test]
-fn atip_optionforms_03_evidence_add_records_the_approval_signed_over_the_time_written_in_any_rfc_3339_spelling(
-) {
+fn atip_optionforms_03_evidence_add_records_the_approval_signed_over_the_time_written_in_any_rfc_3339_spelling()
+ {
     let signed = Signed::new();
     let signature = signed.signature("2030-01-01T10:00:00Z");
     // The time as signed, and the same instant in other spellings: each is the one record.
@@ -946,8 +946,8 @@ fn atip_optionforms_07_the_date_options_take_a_full_date_or_a_date_time_and_a_da
 }
 
 #[test]
-fn atip_optionforms_08_a_loose_or_impossible_time_is_refused_for_each_date_option_and_nothing_is_recorded(
-) {
+fn atip_optionforms_08_a_loose_or_impossible_time_is_refused_for_each_date_option_and_nothing_is_recorded()
+ {
     let mut cells = 0;
     for (option, commands) in DATE_OPTIONS {
         for command in commands {
@@ -1019,8 +1019,8 @@ fn selection_args(names: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn atip_optionforms_09_init_and_the_three_skills_commands_take_no_provider_and_each_name_as_the_list_of_0_37_was_taken(
-) {
+fn atip_optionforms_09_init_and_the_three_skills_commands_take_no_provider_and_each_name_as_the_list_of_0_37_was_taken()
+ {
     for names in A_SELECTION {
         let given = selection_args(names);
         // `init` records the list it is given.
@@ -1074,14 +1074,16 @@ fn atip_optionforms_09_init_and_the_three_skills_commands_take_no_provider_and_e
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(std::fs::read_to_string(repo.join("canon.yaml"))
-        .expect("canon.yaml")
-        .contains("providers: []"));
+    assert!(
+        std::fs::read_to_string(repo.join("canon.yaml"))
+            .expect("canon.yaml")
+            .contains("providers: []")
+    );
 }
 
 #[test]
-fn atip_optionforms_10_a_provider_name_that_is_not_exact_is_refused_by_the_four_commands_and_nothing_is_written(
-) {
+fn atip_optionforms_10_a_provider_name_that_is_not_exact_is_refused_by_the_four_commands_and_nothing_is_written()
+ {
     for value in NOT_A_NAME {
         let given = format!("--harness={value}");
         // `init` in a new directory writes nothing.
@@ -1218,8 +1220,8 @@ fn value_table() -> Vec<(&'static str, &'static str, String, bool)> {
 }
 
 #[test]
-fn atip_optionforms_12_the_table_of_values_inside_and_outside_each_domain_agrees_with_the_real_parser(
-) {
+fn atip_optionforms_12_the_table_of_values_inside_and_outside_each_domain_agrees_with_the_real_parser()
+ {
     let table = value_table();
     assert!(!table.is_empty());
     for (command, option, value, taken) in &table {
@@ -1566,8 +1568,8 @@ fn refused_places(value: &str) -> Vec<(String, String, String)> {
 }
 
 #[test]
-fn atip_daterefusals_01_a_leap_second_is_refused_in_every_place_and_the_second_before_and_the_next_day_are_taken(
-) {
+fn atip_daterefusals_01_a_leap_second_is_refused_in_every_place_and_the_second_before_and_the_next_day_are_taken()
+ {
     for value in [
         "2030-01-01T23:59:60Z",
         "1998-12-31T23:59:60Z",

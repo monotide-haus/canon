@@ -4,18 +4,18 @@
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
+use canon_model::SubjectStatus;
 use canon_model::files::lint::Level;
 use canon_model::files::policy_yaml::FlatOrCel;
-use canon_model::SubjectStatus;
-use canon_policy::{bindings_for, compile, BindingSet, SchemaRegistry};
+use canon_policy::{BindingSet, SchemaRegistry, bindings_for, compile};
 use serde_json::json;
 use serde_yaml::Value;
 
 use super::resolve::LintProblem;
 use super::rules::RuleId;
 use crate::policy::{
-    is_kebab_slug, subject_status_from_str, subject_status_name, PolicyField, POLICY_BINDING_KIND,
-    SUBJECT_STATUS_NAMES,
+    POLICY_BINDING_KIND, PolicyField, SUBJECT_STATUS_NAMES, is_kebab_slug, subject_status_from_str,
+    subject_status_name,
 };
 
 /// How many commits passing evidence may be behind, where `evidence-stale` says nothing of it.

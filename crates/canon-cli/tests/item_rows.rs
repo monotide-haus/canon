@@ -17,10 +17,9 @@ use canon_model::{
 };
 use canon_store::store::Store;
 use chrono::SecondsFormat;
-use serde_json::{json, Value};
-use sha2::{Digest as _, Sha256};
+use serde_json::{Value, json};
 use works_shop::{
-    envelope, git, review, said, served, ship, ship_at, ship_changes, shop, write, Shop,
+    Shop, envelope, git, review, said, served, ship, ship_at, ship_changes, shop, write,
 };
 
 const SETTINGS: &str = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/*.md\"}\n    - {id: research, json: research.json, list: /items, item: id, title: title, built_by: scenarios, scenarios: scenarios, open_while: lacks}\n";
@@ -119,7 +118,7 @@ fn bound(shop: &Shop, project: &str, task: Option<&str>, path: &str) {
     write(shop.repo(), path, "ok\n");
     let file = EvidenceAttachment {
         path: path.to_string(),
-        sha256: format!("{:x}", Sha256::digest("ok\n")),
+        sha256: canon_model::sha256_hex("ok\n"),
         format: None,
         case: None,
         outcome: None,
@@ -690,7 +689,10 @@ fn works_items_12_stale_evidence_is_no_ground_and_a_test_the_gate_only_misses_co
     assert_eq!(state(&shop, &scenario(1)), "built");
 
     // evidence of code that has moved on is stale too
-    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 0 } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 0 } }\n",
+    );
     assert_eq!(state(&shop, "research#1"), "built");
     write(repo, "src/session.rs", "fn session() { }\n");
     git(repo, &["commit", "-qam", "moved on"]);

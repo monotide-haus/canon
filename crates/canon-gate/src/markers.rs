@@ -344,8 +344,8 @@ mod tests {
     /// note is still fabricated, and the flip it was meant to justify is
     /// blocked.
     #[test]
-    fn a_standalone_marker_beside_a_path_holding_its_letters_is_still_a_finding_and_blocks_the_flip(
-    ) {
+    fn a_standalone_marker_beside_a_path_holding_its_letters_is_still_a_finding_and_blocks_the_flip()
+     {
         let note = EvidenceNote::new(task_id(), "loaded pack.json/atlas; GPU path: n/a", None);
         let violations = scan_fake_markers(&note);
         assert_eq!(violations.len(), 1, "{violations:?}");

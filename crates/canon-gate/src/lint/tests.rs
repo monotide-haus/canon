@@ -202,10 +202,11 @@ fn a_policy_nobody_approved_judges_what_is_written_now_and_no_earlier_record() {
         Outcome::Broken(Level::Error)
     );
     assert_eq!(lint.since(RuleId::EVIDENCE_STEPS), Since::Beginning);
-    assert!(lint
-        .settings_at(record("2026-01-01"))
-        .risk_routing()
-        .is_empty());
+    assert!(
+        lint.settings_at(record("2026-01-01"))
+            .risk_routing()
+            .is_empty()
+    );
     assert_eq!(lint.settings_at(At::Now).risk_routing().len(), 1);
 }
 
@@ -397,7 +398,9 @@ fn every_old_key_becomes_the_rule_that_asks_the_same() {
     let empty_scope = less("spec_coverage: { require_evidence: true, scope: [], require_review: { scope: [], block_on_findings: false } }\n").unwrap();
     assert_eq!(
         serde_yaml::to_value(&empty_scope.lint).unwrap(),
-        yaml("rules: { evidence-missing: { level: error, options: { scope: all } }, evidence-divergent: { level: error, options: { scope: all } }, review-missing: { level: error, options: { scope: all } } }")
+        yaml(
+            "rules: { evidence-missing: { level: error, options: { scope: all } }, evidence-divergent: { level: error, options: { scope: all } }, review-missing: { level: error, options: { scope: all } } }"
+        )
     );
 }
 
@@ -596,20 +599,76 @@ fn gate_lint_06_each_wrong_entry_is_named_with_what_is_allowed() {
         ("{ rule: {} }", "lint.rule", "exclude_lanes"),
         ("{ exclude_lanes: process }", "lint.exclude_lanes", "a list"),
         ("{ rules: [ci-run] }", "lint.rules", "a mapping"),
-        ("{ rules: { evidence-mising: warn } }", "lint.rules.evidence-mising", "evidence-missing"),
-        ("{ rules: { record-digest-mismatch: warn } }", "lint.rules.record-digest-mismatch", "no lint rule"),
-        ("{ rules: { brief.unattributed: warn } }", "lint.rules.brief.unattributed", "takes no level"),
-        ("{ rules: { ci-run: loud } }", "lint.rules.ci-run", "off, hint, info, warn, error"),
-        ("{ rules: { ci-run: { options: {} } } }", "lint.rules.ci-run.level", "off, hint, info, warn, error"),
-        ("{ rules: { ci-run: { level: warn, scope: all } } }", "lint.rules.ci-run.scope", "`options`"),
-        ("{ rules: { ci-run: { level: warn, options: { max_rounds: 3 } } } }", "lint.rules.ci-run.options.max_rounds", "scope, min_cases"),
-        ("{ rules: { task-evidence: { level: warn, options: { scope: all } } } }", "lint.rules.task-evidence.options.scope", "no options"),
-        ("{ rules: { ci-run: { level: warn, options: { scope: [done] } } } }", "lint.rules.ci-run.options.scope", "verifying"),
-        ("{ rules: { evidence-stale: { level: warn, options: { max_commits_behind: lots } } } }", "lint.rules.evidence-stale.options.max_commits_behind", "a whole number"),
-        ("{ rules: { evidence-stale: { level: warn, options: { surface_scoped: { cel: \"record.nothing\" } } } } }", "lint.rules.evidence-stale.options.surface_scoped", "record.nothing"),
-        ("{ rules: { audit-missing: error } }", "lint.rules.audit-missing.options.rate", "from 0 to 1"),
-        ("{ rules: { audit-missing: { level: error, options: { rate: 2 } } } }", "lint.rules.audit-missing.options.rate", "from 0 to 1"),
-        ("{ rules: { review-rounds: warn } }", "lint.rules.review-rounds.options.max_rounds", "1 or more"),
+        (
+            "{ rules: { evidence-mising: warn } }",
+            "lint.rules.evidence-mising",
+            "evidence-missing",
+        ),
+        (
+            "{ rules: { record-digest-mismatch: warn } }",
+            "lint.rules.record-digest-mismatch",
+            "no lint rule",
+        ),
+        (
+            "{ rules: { brief.unattributed: warn } }",
+            "lint.rules.brief.unattributed",
+            "takes no level",
+        ),
+        (
+            "{ rules: { ci-run: loud } }",
+            "lint.rules.ci-run",
+            "off, hint, info, warn, error",
+        ),
+        (
+            "{ rules: { ci-run: { options: {} } } }",
+            "lint.rules.ci-run.level",
+            "off, hint, info, warn, error",
+        ),
+        (
+            "{ rules: { ci-run: { level: warn, scope: all } } }",
+            "lint.rules.ci-run.scope",
+            "`options`",
+        ),
+        (
+            "{ rules: { ci-run: { level: warn, options: { max_rounds: 3 } } } }",
+            "lint.rules.ci-run.options.max_rounds",
+            "scope, min_cases",
+        ),
+        (
+            "{ rules: { task-evidence: { level: warn, options: { scope: all } } } }",
+            "lint.rules.task-evidence.options.scope",
+            "no options",
+        ),
+        (
+            "{ rules: { ci-run: { level: warn, options: { scope: [done] } } } }",
+            "lint.rules.ci-run.options.scope",
+            "verifying",
+        ),
+        (
+            "{ rules: { evidence-stale: { level: warn, options: { max_commits_behind: lots } } } }",
+            "lint.rules.evidence-stale.options.max_commits_behind",
+            "a whole number",
+        ),
+        (
+            "{ rules: { evidence-stale: { level: warn, options: { surface_scoped: { cel: \"record.nothing\" } } } } }",
+            "lint.rules.evidence-stale.options.surface_scoped",
+            "record.nothing",
+        ),
+        (
+            "{ rules: { audit-missing: error } }",
+            "lint.rules.audit-missing.options.rate",
+            "from 0 to 1",
+        ),
+        (
+            "{ rules: { audit-missing: { level: error, options: { rate: 2 } } } }",
+            "lint.rules.audit-missing.options.rate",
+            "from 0 to 1",
+        ),
+        (
+            "{ rules: { review-rounds: warn } }",
+            "lint.rules.review-rounds.options.max_rounds",
+            "1 or more",
+        ),
     ] {
         let repo = Repo::new();
         repo.write(&format!("lint: {lint}\n"));

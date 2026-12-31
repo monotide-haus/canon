@@ -18,9 +18,11 @@ use harness::*;
 use serde_json::Value;
 
 /// Statements that print serialized JSON outside `json_out`, as (file, needle in the statement, why).
-const PRINTS: &[(&str, &str, &str)] = &[
-    ("learn/rollback.rs", "rollback record serializes", "human mode of `strategy rollback` prints the verbatim ledger record; `--json` goes through `json_out`"),
-];
+const PRINTS: &[(&str, &str, &str)] = &[(
+    "learn/rollback.rs",
+    "rollback record serializes",
+    "human mode of `strategy rollback` prints the verbatim ledger record; `--json` goes through `json_out`",
+)];
 
 /// Crates that are programs of their own and print no canon document, as (crate, why).
 const OTHER_PROGRAMS: &[(&str, &str)] = &[(
@@ -30,10 +32,22 @@ const OTHER_PROGRAMS: &[(&str, &str)] = &[(
 
 /// Schemas that are deliberately opaque, as (definition name, why).
 const OPAQUE: &[(&str, &str)] = &[
-    ("LedgerRecord", "a ledger record embedded verbatim keeps its own snake_case schema (crates/canon-model/schemas)"),
-    ("QueryRecord", "a ledger record of any kind: each kind keeps its own snake_case schema (crates/canon-model/schemas), and `--fields` selects the members they declare"),
-    ("BoardPassthrough", "verbatim passthrough sections from roadmap/status JSON (`stages`, `layers`, `rows`, `questionsWaiting`) whose shape is defined by the repository's document"),
-    ("PortfolioObject", "repo-tagged or forwarded JSON object embedded inside a multi-repository portfolio board report"),
+    (
+        "LedgerRecord",
+        "a ledger record embedded verbatim keeps its own snake_case schema (crates/canon-model/schemas)",
+    ),
+    (
+        "QueryRecord",
+        "a ledger record of any kind: each kind keeps its own snake_case schema (crates/canon-model/schemas), and `--fields` selects the members they declare",
+    ),
+    (
+        "BoardPassthrough",
+        "verbatim passthrough sections from roadmap/status JSON (`stages`, `layers`, `rows`, `questionsWaiting`) whose shape is defined by the repository's document",
+    ),
+    (
+        "PortfolioObject",
+        "repo-tagged or forwarded JSON object embedded inside a multi-repository portfolio board report",
+    ),
 ];
 
 fn sources(dir: &Path, out: &mut Vec<(String, String)>) {

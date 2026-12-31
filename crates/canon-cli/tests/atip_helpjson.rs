@@ -332,8 +332,8 @@ fn atip_helpjson_05_version_with_json_is_refused_and_points_at_the_version_line(
 }
 
 #[test]
-fn atip_helpjson_06_an_unknown_word_answers_before_the_version_request_and_text_version_is_one_line(
-) {
+fn atip_helpjson_06_an_unknown_word_answers_before_the_version_request_and_text_version_is_one_line()
+ {
     let dir = repo();
     assert_unknown_command(
         dir.path(),

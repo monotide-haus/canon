@@ -9,7 +9,7 @@ use std::process::{Command, Output};
 use canon_learn::{
     ParquetStrategyStore, StrategyId, StrategyItem, StrategyItemFields, StrategyStore, TrajectoryId,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::Utc;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -112,8 +112,8 @@ fn seed_strategy(repo: &Path) -> StrategyId {
 /// atip.codenames.01: the codes no other scenario raises by a call answer with their new name, the exit of the table, `retryable` false, the
 /// reason and the `field` they had. The codes with a reason are asked for it, the others for none.
 #[test]
-fn atip_codenames_01_a_call_that_raised_an_old_name_raises_the_new_one_with_the_same_exit_field_and_reason(
-) {
+fn atip_codenames_01_a_call_that_raised_an_old_name_raises_the_new_one_with_the_same_exit_field_and_reason()
+ {
     // CONTEXT_PATH_INVALID and CONTEXT_INPUT_INVALID (reason SECRET): `context-pack add`.
     let dir = repo();
     let d = dir.path();

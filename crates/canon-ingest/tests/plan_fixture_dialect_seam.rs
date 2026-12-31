@@ -216,7 +216,11 @@ fn the_fixture_dialect_resolves_and_parses_through_the_same_trait_and_outcome_ty
     assert_eq!(change.title, "A fixture-line change");
     assert_eq!(change.status, ChangeStatus::InProgress);
 
-    assert_eq!(outcome.malformed.len(), 2, "`bad basename!` (bad ChangeId) + the pipe-less line are both malformed, never a guessed mapping");
+    assert_eq!(
+        outcome.malformed.len(),
+        2,
+        "`bad basename!` (bad ChangeId) + the pipe-less line are both malformed, never a guessed mapping"
+    );
     assert_eq!(
         outcome.unmapped.get("fixture-line-unknown-status"),
         Some(&1),
@@ -231,7 +235,13 @@ fn the_fixture_dialect_resolves_and_parses_through_the_same_trait_and_outcome_ty
     // suite already covers exhaustively).
     let superpowers_entry = local_find(&local, "superpowers")
         .expect("superpowers still resolves through the SAME local_find helper");
-    assert!(superpowers_entry.adapter.resolve_source(&PlanSourceConfig::default()).is_none(), "superpowers's own resolve_source contract (None when unconfigured) is untouched by this file's existence");
+    assert!(
+        superpowers_entry
+            .adapter
+            .resolve_source(&PlanSourceConfig::default())
+            .is_none(),
+        "superpowers's own resolve_source contract (None when unconfigured) is untouched by this file's existence"
+    );
 }
 
 #[test]

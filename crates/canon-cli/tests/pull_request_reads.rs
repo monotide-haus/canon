@@ -16,8 +16,8 @@ use clap::Parser as _;
 use serde_json::Value;
 
 use two_sides::{
-    attest, command, commit, naming, note, put, repo, rewrite, sample, settle, tear, time, Side,
-    ARCHIVE, BANK, SHOP,
+    ARCHIVE, BANK, SHOP, Side, attest, command, commit, naming, note, put, repo, rewrite, sample,
+    settle, tear, time,
 };
 
 /// The exit and the answer of `canon gate check` with `args`; `whole` reads every record.
@@ -93,8 +93,8 @@ fn opens_no_record_of_the_bank(r: &Path) {
 }
 
 #[test]
-fn gate_pull_request_01_another_subjects_records_stay_closed_and_the_answer_is_that_of_every_record(
-) {
+fn gate_pull_request_01_another_subjects_records_stay_closed_and_the_answer_is_that_of_every_record()
+ {
     let dir = repo();
     let r = dir.path();
     let (code, answer) = check(r, &SHOP, &[]);
@@ -272,9 +272,11 @@ fn gate_pull_request_10_an_archived_record_of_another_change_blocks_the_range_th
     let range = format!("{base}..{head}");
     let (code, answer) = check(r, &SHOP, &["--diff", &range]);
     assert_eq!((code, tells(&answer, &theirs)), (Some(1), true), "{answer}");
-    assert!(answer["data"]["reasons"]
-        .to_string()
-        .contains(theirs.file_name().unwrap().to_str().unwrap()));
+    assert!(
+        answer["data"]["reasons"]
+            .to_string()
+            .contains(theirs.file_name().unwrap().to_str().unwrap())
+    );
 
     // a later range brings in nothing
     let after = commit(r);

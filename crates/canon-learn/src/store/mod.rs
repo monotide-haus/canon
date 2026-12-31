@@ -116,7 +116,7 @@ pub trait TrajectoryStore {
     /// verdict-write, per the donor's documented dev-reward
     /// backfill failure mode).
     fn mark_verdict(&self, id: &TrajectoryId, verdict: TrajectoryVerdict)
-        -> Result<(), LearnError>;
+    -> Result<(), LearnError>;
 
     /// Removes the ONE row stored at `(regime_key, id)` — the raw-tier
     /// deletion primitive s42 (`close-the-open-loops`) added so a caller

@@ -254,14 +254,12 @@ fn run(args: Vec<OsString>) -> ExitCode {
     if code == ExitCode::SUCCESS && write_lock.is_some() {
         canon_cli::migrate_058b::ensure_format_marker_if_clean_for_call(&parsed);
     }
-    if code == ExitCode::SUCCESS {
-        if let Some(pending) = idempotency_pending {
-            if let Err(err) = pending.commit(canon_cli::json_out::take_last_success_envelope()) {
-                if !atip::json_mode() {
-                    eprintln!("warning: could not persist idempotency receipt: {err}");
-                }
-            }
-        }
+    if code == ExitCode::SUCCESS
+        && let Some(pending) = idempotency_pending
+        && let Err(err) = pending.commit(canon_cli::json_out::take_last_success_envelope())
+        && !atip::json_mode()
+    {
+        eprintln!("warning: could not persist idempotency receipt: {err}");
     }
     // The tests' way to keep the lock held past the last effect, to see another writer wait for it and a killed holder release it.
     #[cfg(debug_assertions)]
@@ -272,10 +270,10 @@ fn run(args: Vec<OsString>) -> ExitCode {
         std::thread::sleep(std::time::Duration::from_millis(millis));
     }
     // A refusal makes no effect (spec 8.2): a call that took the lock by making its file takes the file back when it ended refused.
-    if code != ExitCode::SUCCESS {
-        if let Some(hold) = write_lock {
-            hold.leave_no_trace();
-        }
+    if code != ExitCode::SUCCESS
+        && let Some(hold) = write_lock
+    {
+        hold.leave_no_trace();
     }
     code
 }

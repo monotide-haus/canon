@@ -14,17 +14,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_gate::spec_coverage::{adopted_change_ids, latest_scenarios, latest_subjects};
 use canon_gate::GateContext;
+use canon_gate::spec_coverage::{adopted_change_ids, latest_scenarios, latest_subjects};
 use canon_model::evidence_file::{identity, is_summary};
-use canon_model::{paths, ChangeId, Finding, FindingDisposition, FindingSeverity, RecordKind};
+use canon_model::{ChangeId, Finding, FindingDisposition, FindingSeverity, RecordKind, paths};
 use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
 use canon_store::git::GitCall;
 use chrono::{DateTime, SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::brief_check::FlowChangesIndex;
 use crate::cat_file::CatFile;
@@ -1342,7 +1342,10 @@ mod tests {
             writes: 1,
             kept: vec![kept("a", 1)],
         };
-        assert_eq!(one.line(), "1 write answered as done is not in the current records: the git host was put back at 2026-12-25 10:41 UTC. The server keeps it as aaaaaaaa; \"canon records missing\" lists them, and the server's operator ends this");
+        assert_eq!(
+            one.line(),
+            "1 write answered as done is not in the current records: the git host was put back at 2026-12-25 10:41 UTC. The server keeps it as aaaaaaaa; \"canon records missing\" lists them, and the server's operator ends this"
+        );
         let several = RecordsMissing {
             writes: 3,
             kept: vec![kept("a", 1), kept("b", 2)],

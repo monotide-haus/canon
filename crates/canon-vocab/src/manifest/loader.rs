@@ -74,14 +74,14 @@ pub fn load_plugin_dir(dir: &Path) -> Result<LoadedPlugin, Vec<LoadError>> {
                 return Err(vec![LoadError::Manifest {
                     dir: dir.display().to_string(),
                     msg: e.to_string(),
-                }])
+                }]);
             }
         },
         Err(e) => {
             return Err(vec![LoadError::Manifest {
                 dir: dir.display().to_string(),
                 msg: e.to_string(),
-            }])
+            }]);
         }
     };
 
@@ -120,11 +120,7 @@ pub fn load_plugin_dir(dir: &Path) -> Result<LoadedPlugin, Vec<LoadError>> {
         }
     }
 
-    if errs.is_empty() {
-        Ok(out)
-    } else {
-        Err(errs)
-    }
+    if errs.is_empty() { Ok(out) } else { Err(errs) }
 }
 
 /// Scan `dir` for plugin packages (each immediate subdirectory containing a

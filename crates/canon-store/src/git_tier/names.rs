@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use canon_model::envelope::RecordKind;
 
-use super::cache::{load_candidates, FileStamp};
 use super::SharedRead;
+use super::cache::{FileStamp, load_candidates};
 use crate::tier::StoreError;
 #[cfg(doc)]
 use crate::tier::Tier;

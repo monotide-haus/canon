@@ -86,60 +86,60 @@ pub mod trust;
 pub mod trust_ladder;
 
 pub use approval::{
-    find_authorized_signer, find_signer_by_principal, load_allowed_signers,
-    verify_and_wrap_signature, verify_ed25519_pae, verify_risk_approval_envelope,
-    verify_strategy_promotion_envelope, verify_strategy_rollback_envelope, AllowedSigner,
-    ApprovalError, RiskApprovalBinding,
+    AllowedSigner, ApprovalError, RiskApprovalBinding, find_authorized_signer,
+    find_signer_by_principal, load_allowed_signers, verify_and_wrap_signature, verify_ed25519_pae,
+    verify_risk_approval_envelope, verify_strategy_promotion_envelope,
+    verify_strategy_rollback_envelope,
 };
 pub use artifact_store::{
-    unstored_attachments, ArtifactStoreCheck, UnstoredAttachment, DEFAULT_MAX_ARTIFACT_MIB,
-    MAX_ARTIFACT_FLAG,
+    ArtifactStoreCheck, DEFAULT_MAX_ARTIFACT_MIB, MAX_ARTIFACT_FLAG, UnstoredAttachment,
+    unstored_attachments,
 };
 pub use audit::AuditCheck;
 pub use canon_model::{FlaggedOverlay, TrustLifecycle};
-pub use checkbox::{gate_task, TaskFlipDecision};
+pub use checkbox::{TaskFlipDecision, gate_task};
 pub use context::{GateCheck, GateContext, GateContextError, GateCtx};
 pub use coverage::CoverageCheck;
 pub use derived::Derived;
 pub use dispatch::check_set;
 pub use evidence_binding::{
-    binding_summary, strength_of, BindingGap, BindingSummary, EvidenceBindingCheck,
+    BindingGap, BindingSummary, EvidenceBindingCheck, binding_summary, strength_of,
 };
-pub use failure_class::{FailureClass, Violation, FAILURE_CLASSES};
+pub use failure_class::{FAILURE_CLASSES, FailureClass, Violation};
 pub use formal_check::{
+    AddedAssumption, FormalChanges, MODEL_CHANGED, MODEL_MISSING, RemovedProperty,
     current_model_digest, formal_changes, formal_changes_scoped, is_safe_model_path,
-    model_digest_violations, read_model_bytes, AddedAssumption, FormalChanges, RemovedProperty,
-    MODEL_CHANGED, MODEL_MISSING,
+    model_digest_violations, read_model_bytes,
 };
-pub use hooks::{install_hooks, HookEntry, InstallOutcome, PRE_COMMIT_SCRIPT};
-pub use ledger::{latest_verdicts, verdicts_of, CellKey, LedgerCheck, LedgerEntry};
+pub use hooks::{HookEntry, InstallOutcome, PRE_COMMIT_SCRIPT, install_hooks};
+pub use ledger::{CellKey, LedgerCheck, LedgerEntry, latest_verdicts, verdicts_of};
 pub use lint::options::{AuditRate, BindingStrength};
 pub use lint::{LintPolicy, RuleId};
 pub use markers::{
-    evidence_note_of, scan_fake_markers, scan_note_text, EvidenceNote, FABRICATION_BLOCKLIST,
+    EvidenceNote, FABRICATION_BLOCKLIST, evidence_note_of, scan_fake_markers, scan_note_text,
 };
 pub use policy::{
-    advisory_in, allowed_signers_path, Advisory, AllowedSignersError, FromPolicyValue,
-    PolicyDiagnostic, PolicyField, PolicyResolution, PolicyResolveError, RiskTierRule,
+    Advisory, AllowedSignersError, FromPolicyValue, PolicyDiagnostic, PolicyField,
+    PolicyResolution, PolicyResolveError, RiskTierRule, advisory_in, allowed_signers_path,
 };
 pub use policy_keys::PolicyKeysCheck;
 pub use promote::{
-    promote, promote_only, promote_staged, PromoteReport, Promoted, Refused, RunSeqAssignment,
-    StagedAssignment, StagedKind, STAGED_KINDS,
+    PromoteReport, Promoted, Refused, RunSeqAssignment, STAGED_KINDS, StagedAssignment, StagedKind,
+    promote, promote_only, promote_staged,
 };
 pub use report::{GateFailureClass, GateReport, GateViolation};
 pub use review_gate::{
-    duplicate_finding_ids, review_advisories, FindingIdConflictCheck, ReviewAdvisory,
+    FindingIdConflictCheck, ReviewAdvisory, duplicate_finding_ids, review_advisories,
 };
 pub use review_round_cap::{ReviewCap, ReviewRoundCapCheck};
 pub use risk::{
-    artifact_changed_paths, collect_advisories, ArtifactPathsError, DsseEnvelopeCheck,
-    GateAdvisory, RiskApprovalCheck,
+    ArtifactPathsError, DsseEnvelopeCheck, GateAdvisory, RiskApprovalCheck, artifact_changed_paths,
+    collect_advisories,
 };
 pub use selftest::{FixtureOutcome, SelftestReport};
 pub use staleness::StalenessCheck;
 pub use trust::{
-    attempt_clear, is_human_actor, FlagClearRejected, ReleaseTrustCheck, TrustLadderCheck,
-    HUMAN_ROLE,
+    FlagClearRejected, HUMAN_ROLE, ReleaseTrustCheck, TrustLadderCheck, attempt_clear,
+    is_human_actor,
 };
 pub use trust_ladder::{TrustLadderState, TrustRung};

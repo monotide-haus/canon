@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use canon_cli::git_rev::{bind, code_tree, hold_one_reading, keep_code_trees, DEFAULT_REV};
+use canon_cli::git_rev::{DEFAULT_REV, bind, code_tree, hold_one_reading, keep_code_trees};
 use canon_store::git::GitCall;
 
 fn git(repo: &Path, args: &[&str]) -> String {

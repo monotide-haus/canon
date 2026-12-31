@@ -7,10 +7,10 @@ use std::path::PathBuf;
 use super::disk::read_to_string;
 use super::error::SkillsError;
 use super::manifest::load_manifest;
+use super::provider::ALL_PROVIDERS;
 use super::provider::Provider;
 use super::provider::ProviderOrigin;
 use super::provider::ProviderSelection;
-use super::provider::ALL_PROVIDERS;
 
 /// The provider names an option takes: `claude`, `codex`, `omp`, `pi`, in stable order (the `possibleValues` of `--harness`).
 pub fn harness_option_names() -> Vec<&'static str> {
@@ -74,7 +74,9 @@ pub enum SkillsConfigError {
     #[error("canon.yaml `skills.providers` names `{0}`; expected any of claude, codex, omp, pi")]
     UnknownProvider(String),
     /// The rewritten section would not read back as the chosen providers.
-    #[error("could not rewrite the `skills:` section of canon.yaml safely; set it by hand to `skills: {{ providers: [{providers}] }}`")]
+    #[error(
+        "could not rewrite the `skills:` section of canon.yaml safely; set it by hand to `skills: {{ providers: [{providers}] }}`"
+    )]
     Unrewritable {
         /// The chosen providers, comma-separated.
         providers: String,

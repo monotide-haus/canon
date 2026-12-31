@@ -14,9 +14,9 @@ use chrono::{DateTime, Utc};
 
 #[cfg(doc)]
 use super::run_seq::promote_with_run_seq;
+use super::{NaturalKeyRule, PromoteReport, Promoted, Scope, StagedKind, refuse, staged_in_scope};
 #[cfg(doc)]
-use super::{promote, StagedAssignment};
-use super::{refuse, staged_in_scope, NaturalKeyRule, PromoteReport, Promoted, Scope, StagedKind};
+use super::{StagedAssignment, promote};
 
 /// Promote the staged candidates in `scope` of a kind promotion assigns
 /// NOTHING to ([`StagedAssignment::Nothing`]): re-validate, commit the
@@ -224,39 +224,40 @@ pub(crate) fn promote_verbatim(
             continue;
         }
 
-        if staged_kind.natural_key == NaturalKeyRule::Unique {
-            if let Some(occupant) = committed_by_key.get(&natural_key) {
-                // The ONE exemption: the same finding, transitioned.
-                // Judged by `Finding::is_disposition_transition_of`,
-                // which lives on the record because only the kind knows
-                // which of its fields carry identity and which carry
-                // state — every identity/content field byte-equal, only
-                // the disposition (and its coupled `resolution_sha`)
-                // moved. Enforced HERE, at the authority, not merely in
-                // whichever CLI verb authored the candidate: a
-                // hand-written body must clear the same bar.
-                //
-                // Never for a body promoted earlier in THIS call: two
-                // staged transitions of one finding in one drain have no
-                // defined order between them, and picking by sorted path
-                // would be the meaningless judgement the refusal below
-                // exists to avoid.
-                let superseding = !claimed_here.contains(&natural_key)
-                    && is_disposition_transition(kind, &raw, occupant, committed);
-                if !superseding {
-                    // WHICH copy commits is the sorted-path order above:
-                    // deterministic, and deliberately meaningless. The pick
-                    // is not the point and must never be read as a judgement
-                    // between two authors — the REFUSAL is the point, and it
-                    // leaves the other body staged, named, and intact for a
-                    // human to re-number rather than dropping it the way a
-                    // natural-key fold silently would.
-                    let origin = if claimed_here.contains(&natural_key) {
-                        "a DIFFERENT staged body this same call already promoted"
-                    } else {
-                        "an already-committed record with a DIFFERENT body"
-                    };
-                    report.refused.push(refuse(
+        if staged_kind.natural_key == NaturalKeyRule::Unique
+            && let Some(occupant) = committed_by_key.get(&natural_key)
+        {
+            // The ONE exemption: the same finding, transitioned.
+            // Judged by `Finding::is_disposition_transition_of`,
+            // which lives on the record because only the kind knows
+            // which of its fields carry identity and which carry
+            // state — every identity/content field byte-equal, only
+            // the disposition (and its coupled `resolution_sha`)
+            // moved. Enforced HERE, at the authority, not merely in
+            // whichever CLI verb authored the candidate: a
+            // hand-written body must clear the same bar.
+            //
+            // Never for a body promoted earlier in THIS call: two
+            // staged transitions of one finding in one drain have no
+            // defined order between them, and picking by sorted path
+            // would be the meaningless judgement the refusal below
+            // exists to avoid.
+            let superseding = !claimed_here.contains(&natural_key)
+                && is_disposition_transition(kind, &raw, occupant, committed);
+            if !superseding {
+                // WHICH copy commits is the sorted-path order above:
+                // deterministic, and deliberately meaningless. The pick
+                // is not the point and must never be read as a judgement
+                // between two authors — the REFUSAL is the point, and it
+                // leaves the other body staged, named, and intact for a
+                // human to re-number rather than dropping it the way a
+                // natural-key fold silently would.
+                let origin = if claimed_here.contains(&natural_key) {
+                    "a DIFFERENT staged body this same call already promoted"
+                } else {
+                    "an already-committed record with a DIFFERENT body"
+                };
+                report.refused.push(refuse(
                         natural_key.clone(),
                         format!(
                             "natural key `{natural_key}` is held at `{}` by {origin}, so committing `{}` would put two {} records under one identity — the duplicate every natural-key fold then silently drops one half of, leaving a count short by one with nothing saying so. Left staged and unmodified; re-number or delete it, then retry.",
@@ -265,8 +266,7 @@ pub(crate) fn promote_verbatim(
                             kind.as_str()
                         ),
                     ));
-                    continue;
-                }
+                continue;
             }
         }
 

@@ -135,7 +135,7 @@ use canon_model::{
 use crate::asked::{asks, at_target, covers, missing_since, status_of};
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
-use crate::freshness::{current_checks, drift, scenario_evidence, Drift};
+use crate::freshness::{Drift, current_checks, drift, scenario_evidence};
 use crate::lint::{At, Level, Options, RuleId, Settings};
 use crate::policy::subject_status_name;
 use crate::spec_coverage::{
@@ -147,8 +147,8 @@ mod fixed;
 
 use fixed::fixed_blocker_violation;
 pub use fixed::{
-    closed_after_reading, fixed_blockers, fixes_read, looks_by, session_attested, waiting_blockers,
-    BriefReview, BriefStep, FixedBlocker, JudgeBriefReview, Look, Waits,
+    BriefReview, BriefStep, FixedBlocker, JudgeBriefReview, Look, Waits, closed_after_reading,
+    fixed_blockers, fixes_read, looks_by, session_attested, waiting_blockers,
 };
 
 /// One review gap a recorded waiver let through: reported by `canon gate
@@ -747,7 +747,9 @@ pub fn review_gap(
             let spec_what = match (scenario_spec, file_spec) {
                 (true, false) => Some("the scenario's digest"),
                 (false, true) => Some("the .feature file's source digest"),
-                (true, true) => Some("the scenario's digest, or the .feature file's source digest a file-pinned review saw,"),
+                (true, true) => Some(
+                    "the scenario's digest, or the .feature file's source digest a file-pinned review saw,",
+                ),
                 (false, false) => None,
             };
             let changed = match (spec_what, evidence) {
@@ -760,7 +762,13 @@ pub fn review_gap(
                 who(&|d| !d.unmigrated)
             ));
         }
-        return gap(ReviewGapKind::Stale, format!("{}; a review counts only while what it saw is current — review it again (`canon reviews scenario`)", parts.join("; ")));
+        return gap(
+            ReviewGapKind::Stale,
+            format!(
+                "{}; a review counts only while what it saw is current — review it again (`canon reviews scenario`)",
+                parts.join("; ")
+            ),
+        );
     }
 
     let outcomes = unsigned

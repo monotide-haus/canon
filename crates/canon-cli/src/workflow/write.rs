@@ -26,10 +26,10 @@ use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::commands::{check_report, version_states, VersionState};
-use super::define::{Definitions, Effective, Step, LOCK_FILE};
+use super::commands::{VersionState, check_report, version_states};
+use super::define::{Definitions, Effective, LOCK_FILE, Step};
 use super::progress::{StepProgress, StepStatus, WorkflowProgress};
-use super::record::{step_subject, Context};
+use super::record::{Context, step_subject};
 use super::roles::{Judged, RoleConflict};
 use crate::advisory::Tolerance;
 use crate::brief_check::FlowChangesIndex;
@@ -83,17 +83,17 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
         None => Vec::new(),
         Some((text, keys)) => {
             let path = repo.join(LOCK_FILE);
-            if let Some(parent) = path.parent() {
-                if let Err(e) = std::fs::create_dir_all(parent) {
-                    return crate::cli_error::failed(
-                        "WRITE_FAILED",
-                        format!("{LOCK_FILE} could not be written: {e}; nothing was written"),
-                    )
-                    .hint(atip::Hint::text(crate::served::operators(
-                        "check that .canon/ is writable, then run `canon workflows lock` again",
-                    )))
-                    .emit(CMD, json);
-                }
+            if let Some(parent) = path.parent()
+                && let Err(e) = std::fs::create_dir_all(parent)
+            {
+                return crate::cli_error::failed(
+                    "WRITE_FAILED",
+                    format!("{LOCK_FILE} could not be written: {e}; nothing was written"),
+                )
+                .hint(atip::Hint::text(crate::served::operators(
+                    "check that .canon/ is writable, then run `canon workflows lock` again",
+                )))
+                .emit(CMD, json);
             }
             if let Err(e) = canon_store::atomic::write_atomic(&path, text.as_bytes()) {
                 return crate::cli_error::failed(
@@ -478,11 +478,13 @@ fn check_reason(
     let (reason, message) = match given {
         None if reasons.is_empty() => return Ok(None),
         Some(given) if reasons.iter().any(|reason| reason == given) => {
-            return Ok(Some(given.to_string()))
+            return Ok(Some(given.to_string()));
         }
         None => (
             "MISSING_ARGUMENT",
-            format!("trigger `{id}` names the reasons a waiver stands on: pass --waive-reason with one of {listed}"),
+            format!(
+                "trigger `{id}` names the reasons a waiver stands on: pass --waive-reason with one of {listed}"
+            ),
         ),
         Some(_) if reasons.is_empty() => (
             "INVALID_VALUE",
@@ -490,7 +492,9 @@ fn check_reason(
         ),
         Some(given) => (
             "INVALID_VALUE",
-            format!("`--waive-reason {given}` is not a reason of trigger `{id}`: pass one of {listed}"),
+            format!(
+                "`--waive-reason {given}` is not a reason of trigger `{id}`: pass one of {listed}"
+            ),
         ),
     };
     let hint = if reasons.is_empty() {
@@ -1419,15 +1423,15 @@ fn check_judgement(
             forced = Some((i, met));
         }
     }
-    if let Some((heaviest, by)) = forced {
-        if heaviest > index {
-            return Err(too_low(format!(
-                "level `{}` is below `{}`, which the answers force ({})",
-                judge.level,
-                scale.levels[heaviest].id,
-                by.join(", ")
-            )));
-        }
+    if let Some((heaviest, by)) = forced
+        && heaviest > index
+    {
+        return Err(too_low(format!(
+            "level `{}` is below `{}`, which the answers force ({})",
+            judge.level,
+            scale.levels[heaviest].id,
+            by.join(", ")
+        )));
     }
     for workflow in &scale.levels[index].always {
         ctx.defs.resolve(&workflow.0)?;

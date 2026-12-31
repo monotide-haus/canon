@@ -2,13 +2,13 @@
 
 use std::collections::HashSet;
 
-use canon_model::work_event::WorkState;
 use canon_model::DirectiveContent;
+use canon_model::work_event::WorkState;
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::read::{read, Read};
+use super::read::{Read, read};
 use super::rule::{Counted, DirectiveState, Judged, Known, Line, SettledInto, Work};
 use crate::cli::directives::{DirectiveGetArgs, DirectiveListArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};

@@ -421,9 +421,11 @@ fn atip_claim20_12_the_envelope_schema_rejects_data_on_a_refusal() {
     };
     assert!(problems(&reply).is_empty());
     reply["data"] = serde_json::json!({"items": []});
-    assert!(problems(&reply)
-        .iter()
-        .any(|problem| problem.contains("a refusal carries no data")));
+    assert!(
+        problems(&reply)
+            .iter()
+            .any(|problem| problem.contains("a refusal carries no data"))
+    );
 }
 
 #[test]
@@ -432,21 +434,27 @@ fn ci_refusals_are_declared_by_evidence_add_all_only() {
     let add = call(dir.path(), &["schema", "evidence.add"], 0);
     let add_all = call(dir.path(), &["schema", "evidence.add-all"], 0);
     for code in ["CI_ENV_REQUIRED", "CI_WORKTREE_CONFLICT"] {
-        assert!(!add["data"]["errors"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|error| error == code));
-        assert!(add_all["data"]["errors"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|error| error == code));
+        assert!(
+            !add["data"]["errors"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|error| error == code)
+        );
+        assert!(
+            add_all["data"]["errors"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|error| error == code)
+        );
         let entry = call(dir.path(), &["schema", "--error", code], 0);
-        assert!(entry["data"]["error"]["meaning"]
-            .as_str()
-            .unwrap()
-            .contains("`evidence add-all --from-ci`"));
+        assert!(
+            entry["data"]["error"]["meaning"]
+                .as_str()
+                .unwrap()
+                .contains("`evidence add-all --from-ci`")
+        );
     }
 }
 
@@ -584,22 +592,24 @@ fn atip_claim20_19_the_declaration_fixture_and_ci_agree() {
         .split("[[package]]")
         .find(|package| package.contains("\nname = \"atip\"\n"))
         .unwrap();
-    assert!(atip.contains("\nversion = \"0.13.0\"\n"));
+    assert!(atip.contains("\nversion = \"0.20.1\"\n"));
     // Every place that names a version names the same two: the manifest, both lockfiles, the CI comment and the README.
-    assert!(include_str!("../../../Cargo.toml").contains("\natip = \"0.13.0\"\n"));
+    assert!(include_str!("../../../Cargo.toml").contains("\natip = \"0.20.1\"\n"));
     let bun_lock = include_str!("../../../tools/atip-check/bun.lock");
     assert!(
         bun_lock.contains("\"@monotide/atip-check\": \"0.18.0\"")
             && bun_lock.contains("@monotide/atip-check@0.18.0")
             && !bun_lock.contains("0.7.0")
     );
-    assert!(CI.contains("@monotide/atip-check 0.18.0") && CI.contains("linked with atip 0.13.0"));
+    assert!(CI.contains("@monotide/atip-check 0.18.0") && CI.contains("linked with atip 0.20.1"));
     let readme = include_str!("../../../README.md");
     assert!(
-        readme.contains("`atip` crate at 0.13.0")
+        readme.contains("`atip` crate at 0.20.1")
             && readme.contains("`@monotide/atip-check` 0.18.0")
     );
-    assert!(atip.contains("\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"));
+    assert!(
+        atip.contains("\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n")
+    );
 }
 
 #[test]
@@ -709,9 +719,11 @@ fn atip_claim20_11_registry_declares_outcomes_without_exit_codes() {
         call(dir.path(), &["briefs"], 2)["meta"]["operation"],
         "briefs"
     );
-    assert!(call(dir.path(), &["nosuch"], 2)["meta"]
-        .get("operation")
-        .is_none());
+    assert!(
+        call(dir.path(), &["nosuch"], 2)["meta"]
+            .get("operation")
+            .is_none()
+    );
 }
 
 #[test]

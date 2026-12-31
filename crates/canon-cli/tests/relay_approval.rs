@@ -294,8 +294,8 @@ fn subject_lifecycle_49_brief_show_body_refuses_an_unknown_change_and_an_unreada
 /// both `Approved:` lines and differs from a human's only by the marker;
 /// `status` and `brief show` name the relay.
 #[test]
-fn subject_lifecycle_52_a_relayed_approval_of_two_briefs_marks_both_lines_and_status_and_show_name_it(
-) {
+fn subject_lifecycle_52_a_relayed_approval_of_two_briefs_marks_both_lines_and_status_and_show_name_it()
+ {
     let relayed = repo();
     let human = repo();
     let (r, h) = (relayed.path(), human.path());
@@ -580,8 +580,8 @@ fn subject_lifecycle_54_a_relayed_approval_without_name_answer_actor_or_role_is_
 /// brief approve, policy approve and divergence accept, the hint naming the relay procedure
 /// before the human's call; nothing is written.
 #[test]
-fn subject_lifecycle_55_an_agent_role_without_the_relay_option_is_human_only_and_the_hint_names_the_procedure(
-) {
+fn subject_lifecycle_55_an_agent_role_without_the_relay_option_is_human_only_and_the_hint_names_the_procedure()
+ {
     let dir = repo();
     let r = dir.path();
     let before = snapshot(r);

@@ -2,22 +2,20 @@
 
 use canon_model::paths;
 use canon_store::atomic::write_atomic;
-use sha2::Digest as _;
-use sha2::Sha256;
 use std::path::Path;
 
+use super::Migrate058bReport;
 use super::admission::check_admission;
 use super::command::run_plan;
 use super::command::run_with_058b;
 use super::format_marker::read_format_marker;
-use super::journal::read_journal;
 use super::journal::JournalState;
+use super::journal::read_journal;
 use super::plan::layout_plan;
 use super::unmigrated::find_unmigrated_item;
-use super::Migrate058bReport;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
 use crate::cli_error::CliErrorExt as _;
+use crate::cli_error::refused;
 use crate::migrate::RelayArgs;
 use crate::migrate_layout;
 use crate::safety;
@@ -35,10 +33,10 @@ pub fn maybe_resume_active_journal(
     relay_args: &RelayArgs,
     json: bool,
 ) -> Option<u8> {
-    if let Ok(Some(journal)) = read_journal(repo) {
-        if journal.state != JournalState::Complete {
-            return Some(run_with_058b(repo, mode, relay_args, Some(journal), json));
-        }
+    if let Ok(Some(journal)) = read_journal(repo)
+        && journal.state != JournalState::Complete
+    {
+        return Some(run_with_058b(repo, mode, relay_args, Some(journal), json));
     }
     None
 }
@@ -134,7 +132,7 @@ fn served_settings(repo: &Path, mode: &Mode) -> Result<Option<Migrate058bReport>
         Err(e) => {
             return Err(crate::read_cause::config_error(format!(
                 "canon.yaml could not be read: {e}"
-            )))
+            )));
         }
     };
     if crate::migrate_storage::handoff_templates_in(&text).is_none() {
@@ -142,16 +140,15 @@ fn served_settings(repo: &Path, mode: &Mode) -> Result<Option<Migrate058bReport>
     }
     let step =
         crate::migrate_storage::plan(&text).map_err(crate::migrate_storage::Refusal::into_error)?;
-    let digest = format!(
-        "sha256:{:x}",
-        Sha256::digest([text.as_bytes(), step.text.as_bytes()].concat())
-    );
+    let digest = canon_model::sha256_digest([text.as_bytes(), step.text.as_bytes()].concat());
     let mode = safety::recall_for("migrate", mode, &digest)?;
     if let Mode::Commit(named) = &mode {
         if *named != digest {
             return Err(refused(
                 "PLAN_STALE",
-                format!("this repository has plan digest `{digest}`, not the plan digest `{named}`; re-run `canon migrate` to refresh"),
+                format!(
+                    "this repository has plan digest `{digest}`, not the plan digest `{named}`; re-run `canon migrate` to refresh"
+                ),
             ));
         }
         write_atomic(&path, step.text.as_bytes()).map_err(|e| {

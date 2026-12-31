@@ -16,7 +16,9 @@ fn record_kind_for_records_adapter(adapter_id: &str) -> Result<RecordKind, Strin
     match adapter_id {
         "review" => Ok(RecordKind::Review),
         "divergence-native" => Ok(RecordKind::Divergence),
-        other => Err(format!("no canon-store RecordKind mapping registered in canon-cli for records-source adapter `{other}`")),
+        other => Err(format!(
+            "no canon-store RecordKind mapping registered in canon-cli for records-source adapter `{other}`"
+        )),
     }
 }
 

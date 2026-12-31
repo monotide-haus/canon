@@ -6,10 +6,10 @@ use std::path::Path;
 use canon_model::files::canon_yaml::{ItemSource, ItemsSection};
 use canon_store::code_commit;
 
-use super::files::{blob, Files};
+use super::files::{Files, blob};
 use super::reading::{Reading, Sections};
-use super::{invalid, Item, Items, LeftOut, SCENARIOS, STANDING};
-use crate::cli_error::{refused, CliError};
+use super::{Item, Items, LeftOut, SCENARIOS, STANDING, invalid};
+use crate::cli_error::{CliError, refused};
 
 /// `items.sources` of the `canon.yaml` in `repo`, or of the one `commit` has; a commit without one names no source.
 pub(crate) fn configured(repo: &Path, commit: Option<&str>) -> Result<Vec<ItemSource>, CliError> {
@@ -32,7 +32,7 @@ pub(crate) fn configured(repo: &Path, commit: Option<&str>) -> Result<Vec<ItemSo
         Err(e) => {
             return Err(crate::read_cause::config_error(format!(
                 "canon.yaml could not be read: {e}"
-            )))
+            )));
         }
     };
     let document = crate::one_answer::parse_config(&text)
@@ -104,7 +104,10 @@ impl Items {
             } else {
                 Err(invalid(
                     &place,
-                    format!("the id `{}` is another source's; `{SCENARIOS}` and `{STANDING}` are canon's own", source.id),
+                    format!(
+                        "the id `{}` is another source's; `{SCENARIOS}` and `{STANDING}` are canon's own",
+                        source.id
+                    ),
                 ))
             };
             if let Err(error) = read {
@@ -196,14 +199,14 @@ impl Items {
         source: Option<&str>,
         below: Option<&str>,
     ) -> Result<Items, CliError> {
-        if let Some(id) = source {
-            if !self.sources.iter().any(|held| held.id == id) {
-                return Err(
-                    refused("ITEM_NOT_FOUND", format!("there is no source `{id}`"))
-                        .field("/source")
-                        .expected(self.sources.iter().map(|held| held.id.clone())),
-                );
-            }
+        if let Some(id) = source
+            && !self.sources.iter().any(|held| held.id == id)
+        {
+            return Err(
+                refused("ITEM_NOT_FOUND", format!("there is no source `{id}`"))
+                    .field("/source")
+                    .expected(self.sources.iter().map(|held| held.id.clone())),
+            );
         }
         if let Some(id) = below {
             if !self.items.iter().any(|item| item.id == id) {

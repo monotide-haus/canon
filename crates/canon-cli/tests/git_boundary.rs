@@ -196,7 +196,11 @@ fn stuck_git(dir: &Path, pattern: &str, log: &Path) -> std::ffi::OsString {
         .map(|d| d.join("git"))
         .find(|p| p.is_file())
         .expect("git is on the PATH");
-    let script = format!("#!/bin/sh\ncase \" $* \" in\n  {pattern})\n    echo \"$*\" >> '{}'\n    sleep 30\n    ;;\nesac\nexec '{}' \"$@\"\n", log.display(), real.display());
+    let script = format!(
+        "#!/bin/sh\ncase \" $* \" in\n  {pattern})\n    echo \"$*\" >> '{}'\n    sleep 30\n    ;;\nesac\nexec '{}' \"$@\"\n",
+        log.display(),
+        real.display()
+    );
     let wrapper = dir.join("git");
     std::fs::write(&wrapper, script).unwrap();
     // The wrapper is a `/bin/sh` script: this test is for a unix host.
@@ -217,8 +221,8 @@ fn short_deadline() -> [(&'static str, String); 1] {
 /// gate.git-boundary.01 (F1): a shell that points git at another repository does not point canon's git there. The record names the project's commit and code
 /// tree, the ones a run without the variables records.
 #[test]
-fn gate_git_boundary_01_evidence_add_records_the_repos_commit_and_code_tree_whatever_git_dir_the_shell_holds(
-) {
+fn gate_git_boundary_01_evidence_add_records_the_repos_commit_and_code_tree_whatever_git_dir_the_shell_holds()
+ {
     let dir = project();
     let repo = dir.path();
     let other = other_repo();
@@ -264,8 +268,8 @@ fn gate_git_boundary_01_evidence_add_records_the_repos_commit_and_code_tree_what
 /// gate.git-boundary.02 (F1): the three object-store variables and `GIT_INDEX_FILE` are not read either; `git status` of a context pack is not computed against the
 /// index the shell names, so the pack id (which holds the state digest) is the one a run without the variable makes.
 #[test]
-fn gate_git_boundary_02_a_git_index_file_in_the_shell_does_not_change_the_state_digest_of_a_context_pack(
-) {
+fn gate_git_boundary_02_a_git_index_file_in_the_shell_does_not_change_the_state_digest_of_a_context_pack()
+ {
     let dir = project();
     let repo = dir.path();
     let other = other_repo();
@@ -445,8 +449,8 @@ fn gate_git_boundary_04_git_dir_does_not_make_a_directory_that_is_not_a_work_tre
 /// gate.git-boundary.05 (F2): a surface named `é.rs` or `a"b.rs` is stale when the file is changed and committed: the changed-file list is read NUL-terminated, so
 /// the name git gives is the name the surface declares (git writes `"\303\251.rs"` otherwise). Spaces and directories: `canon-gate`'s unit tests.
 #[test]
-fn gate_git_boundary_05_a_declared_surface_with_a_non_ascii_name_or_a_quote_goes_stale_when_it_changes(
-) {
+fn gate_git_boundary_05_a_declared_surface_with_a_non_ascii_name_or_a_quote_goes_stale_when_it_changes()
+ {
     for name in ["é.rs", "a\"b.rs"] {
         let dir = project();
         let repo = dir.path();
@@ -682,8 +686,8 @@ fn gate_git_boundary_08_gate_check_ends_within_seconds_when_the_staleness_querie
 /// gate.git-boundary.10 (F3, failure path): `add` sleeps, so the code tree cannot be made. `evidence add` is refused as `COMMIT_REQUIRED`, the message names `git add`
 /// and the deadline, and nothing is written.
 #[test]
-fn gate_git_boundary_10_evidence_add_is_refused_with_commit_required_when_the_code_tree_cannot_be_made_in_time(
-) {
+fn gate_git_boundary_10_evidence_add_is_refused_with_commit_required_when_the_code_tree_cannot_be_made_in_time()
+ {
     let dir = project();
     let repo = dir.path();
     let before = snapshot(repo);
@@ -715,8 +719,8 @@ fn gate_git_boundary_10_evidence_add_is_refused_with_commit_required_when_the_co
 
 /// gate.git-boundary.11 (F3): a context pack that cannot ask git in time is `CONTEXT_GIT_REQUIRED`, naming the git command and the deadline.
 #[test]
-fn gate_git_boundary_11_context_pack_add_is_refused_with_context_git_required_when_git_stops_answering(
-) {
+fn gate_git_boundary_11_context_pack_add_is_refused_with_context_git_required_when_git_stops_answering()
+ {
     let dir = project();
     let repo = dir.path();
     write(repo, "doc.md", "hi\n");
@@ -789,7 +793,11 @@ fn gate_git_boundary_12_a_launch_outside_the_path_is_reported_with_file_and_line
         "crates/a/src/next.rs",
         "fn next() {\n    let _ = Command::new(\n        \"git\",\n    );\n}\n",
     );
-    write(root, "crates/b/src/fixture.rs", "pub fn x() {}\n\n#[cfg(test)]\nmod tests {\n    fn init() {\n        std::process::Command::new(\"git\").status().unwrap();\n    }\n}\n");
+    write(
+        root,
+        "crates/b/src/fixture.rs",
+        "pub fn x() {}\n\n#[cfg(test)]\nmod tests {\n    fn init() {\n        std::process::Command::new(\"git\").status().unwrap();\n    }\n}\n",
+    );
     write(
         root,
         "crates/b/src/raw.rs",
@@ -805,7 +813,11 @@ fn gate_git_boundary_12_a_launch_outside_the_path_is_reported_with_file_and_line
         "crates/a/tests/integration.rs",
         "fn fixture() { Command::new(\"git\"); }\n",
     );
-    write(root, "crates/a/src/comment.rs", "// Command::new(\"git\") is how the old code started it\n/// Command::new(\"git\")\nfn quiet() { Command::new(\"ssh-keygen\"); Command::new(\"gitk\"); }\n");
+    write(
+        root,
+        "crates/a/src/comment.rs",
+        "// Command::new(\"git\") is how the old code started it\n/// Command::new(\"git\")\nfn quiet() { Command::new(\"ssh-keygen\"); Command::new(\"gitk\"); }\n",
+    );
 
     let out = scan(root);
     let report = String::from_utf8_lossy(&out.stderr);

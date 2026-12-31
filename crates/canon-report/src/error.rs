@@ -13,7 +13,9 @@ pub enum ReportError {
     #[error("failed to build parquet seed file: {0}")]
     Seed(String),
 
-    #[error("`duckdb` binary not found on PATH — install DuckDB to run `canon report` (https://duckdb.org)")]
+    #[error(
+        "`duckdb` binary not found on PATH — install DuckDB to run `canon report` (https://duckdb.org)"
+    )]
     DuckDbMissing,
 
     #[error("duckdb exited non-zero running the view layer: {stderr}")]
@@ -22,10 +24,14 @@ pub enum ReportError {
     #[error("duckdb -json output was not valid JSON: {0}")]
     MalformedJson(#[from] serde_json::Error),
 
-    #[error("duckdb returned {got} result sets for a {want}-statement pinned batch — the batch and its parsed output must align one-to-one")]
+    #[error(
+        "duckdb returned {got} result sets for a {want}-statement pinned batch — the batch and its parsed output must align one-to-one"
+    )]
     ResultSetArity { want: usize, got: usize },
 
-    #[error("report path {path:?} MISSING — run `canon report` first, then `--check` verifies freshness at the same inputs")]
+    #[error(
+        "report path {path:?} MISSING — run `canon report` first, then `--check` verifies freshness at the same inputs"
+    )]
     ReportMissing { path: PathBuf },
 
     #[error("failed to serialize `manifest.json`: {0}")]

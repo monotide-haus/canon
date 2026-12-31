@@ -22,10 +22,10 @@ pub(crate) fn read_to_string(path: &Path) -> Result<String, SkillsError> {
 }
 
 pub(crate) fn reject_symlink_path(path: &Path) -> Result<(), SkillsError> {
-    if let Ok(metadata) = fs::symlink_metadata(path) {
-        if metadata.file_type().is_symlink() {
-            return Err(SkillsError::RefuseSymlink(path.to_path_buf()));
-        }
+    if let Ok(metadata) = fs::symlink_metadata(path)
+        && metadata.file_type().is_symlink()
+    {
+        return Err(SkillsError::RefuseSymlink(path.to_path_buf()));
     }
     Ok(())
 }
@@ -38,17 +38,17 @@ pub(crate) fn reject_symlink_path_under(target_dir: &Path, path: &Path) -> Resul
                 source,
             })?;
     let mut current = target_dir.to_path_buf();
-    if let Ok(metadata) = fs::symlink_metadata(&current) {
-        if metadata.file_type().is_symlink() {
-            return Err(SkillsError::RefuseSymlink(path.to_path_buf()));
-        }
+    if let Ok(metadata) = fs::symlink_metadata(&current)
+        && metadata.file_type().is_symlink()
+    {
+        return Err(SkillsError::RefuseSymlink(path.to_path_buf()));
     }
     for component in relative.components() {
         current.push(component);
-        if let Ok(metadata) = fs::symlink_metadata(&current) {
-            if metadata.file_type().is_symlink() {
-                return Err(SkillsError::RefuseSymlink(path.to_path_buf()));
-            }
+        if let Ok(metadata) = fs::symlink_metadata(&current)
+            && metadata.file_type().is_symlink()
+        {
+            return Err(SkillsError::RefuseSymlink(path.to_path_buf()));
         }
     }
     Ok(())
@@ -101,7 +101,7 @@ pub(crate) fn write_file(path: &Path, content: &str) -> Result<(), SkillsError> 
 pub fn content_hash(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
-    format!("sha256:{:x}", hasher.finalize())
+    format!("sha256:{}", canon_model::hex_lower(hasher.finalize()))
 }
 
 #[cfg(test)]

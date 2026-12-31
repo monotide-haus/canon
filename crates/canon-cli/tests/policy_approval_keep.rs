@@ -372,8 +372,8 @@ fn format_approvals_03_an_approval_of_the_current_policy_digest_is_kept_by_every
 /// `briefs approve` with `POLICY_APPROVAL_CORRUPT`, exit 2, every time, writing nothing: the message names the file and there is no
 /// `field` (the file is no input of the call); a call with several ids reports it for each, with the restore hint in every entry.
 #[test]
-fn format_approvals_04_an_approval_file_that_does_not_read_refuses_the_brief_approval_and_writes_nothing(
-) {
+fn format_approvals_04_an_approval_file_that_does_not_read_refuses_the_brief_approval_and_writes_nothing()
+ {
     let dir = repo(false);
     let r = dir.path();
     ok(
@@ -472,8 +472,8 @@ fn assert_restore_hint(refusal: &Value) {
 /// back (a policy that declares `delegation` holds that key while its approval does not read), and a delegated call over it is
 /// refused by the same code (0.61.6); neither writes anything.
 #[test]
-fn format_approvals_04_an_unreadable_approval_comes_before_held_keys_and_before_the_delegation_check(
-) {
+fn format_approvals_04_an_unreadable_approval_comes_before_held_keys_and_before_the_delegation_check()
+ {
     let dir = repo(true);
     let r = dir.path();
     ok(

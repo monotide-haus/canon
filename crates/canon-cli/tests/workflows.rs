@@ -1328,10 +1328,12 @@ fn workflow_order_01_a_step_before_its_required_step_is_refused() {
         );
     }
     let out = done(r, "build", &["--evidence", "cargo test"]);
-    assert!(json(&out)["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("`plan`"));
+    assert!(
+        json(&out)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("`plan`")
+    );
     assert_eq!(state(r), before);
     assert_ok(&done(r, "plan", &[]));
     assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
@@ -1408,9 +1410,11 @@ fn workflow_order_03_a_step_the_level_does_not_select_satisfies_requires() {
     assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
     assert_eq!(status_of(r, "check"), "not-selected");
     assert_ok(&done(r, "ship", &[]));
-    assert!(of_kind(r, "workflow_event")
-        .iter()
-        .all(|e| e["event"] != "skip"));
+    assert!(
+        of_kind(r, "workflow_event")
+            .iter()
+            .all(|e| e["event"] != "skip")
+    );
 }
 
 // ------------------------------------------------------------------------------------------------ F5 skips and evidence
@@ -1785,21 +1789,32 @@ fn workflow_compose_02_an_extends_cycle_fails_with_the_cycle() {
 #[test]
 fn workflow_compose_03_bad_composition_entries_fail() {
     let child = |entry: &str| {
-        format!("schema: workflow/1\nid: child\nversion: 1.0.0\ntitle: Child\nextends: org@1.0.0\nsteps:\n  - {entry}\n")
+        format!(
+            "schema: workflow/1\nid: child\nversion: 1.0.0\ntitle: Child\nextends: org@1.0.0\nsteps:\n  - {entry}\n"
+        )
     };
     const CHILD: &str = "workflows/child/1.0.0.yaml";
     for (entry, pointer) in [
-        ("{id: build, title: Build, requires: [design], next: [release], evidence: {required: false, kind: path}}", "/steps/0/id"),
-        ("{id: qa, title: QA, after: nowhere, requires: [build], next: [release], evidence: {required: false, kind: path}}", "/steps/0/after"),
-        ("{id: qa, title: QA, before: nowhere, requires: [build], next: [release], evidence: {required: false, kind: path}}", "/steps/0/before"),
-        ("{id: nowhere, override: true, title: Nowhere}", "/steps/0/id"),
+        (
+            "{id: build, title: Build, requires: [design], next: [release], evidence: {required: false, kind: path}}",
+            "/steps/0/id",
+        ),
+        (
+            "{id: qa, title: QA, after: nowhere, requires: [build], next: [release], evidence: {required: false, kind: path}}",
+            "/steps/0/after",
+        ),
+        (
+            "{id: qa, title: QA, before: nowhere, requires: [build], next: [release], evidence: {required: false, kind: path}}",
+            "/steps/0/before",
+        ),
+        (
+            "{id: nowhere, override: true, title: Nowhere}",
+            "/steps/0/id",
+        ),
         ("{id: build, remove: true}", "/steps/0/remove"),
     ] {
         let body = child(entry);
-        let problems = problems_of(
-            &[("workflows/org/1.0.0.yaml", ORG), (CHILD, &body)],
-            "",
-        );
+        let problems = problems_of(&[("workflows/org/1.0.0.yaml", ORG), (CHILD, &body)], "");
         assert!(names(&problems, CHILD, pointer), "{entry}: {problems:?}");
     }
 }
@@ -1867,10 +1882,12 @@ fn workflow_scale_02_a_level_below_the_forced_one_is_refused() {
         "{}",
         text(&out)
     );
-    assert!(json(&out)["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("touches-users"));
+    assert!(
+        json(&out)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("touches-users")
+    );
     assert_eq!(state(r), before);
 }
 
@@ -1882,10 +1899,12 @@ fn workflow_scale_03_a_missing_answer_is_refused() {
     let before = state(r);
     let out = judge(r, "full", &[]);
     assert_eq!(refusal(&out).1, "WORKFLOW_SCALE_INVALID", "{}", text(&out));
-    assert!(json(&out)["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("touches-users"));
+    assert!(
+        json(&out)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("touches-users")
+    );
     assert_eq!(state(r), before);
 }
 
@@ -2743,8 +2762,8 @@ fn workflow_gate_01_gate_check_fails_on_unlocked_or_broken_definition_even_with_
 }
 
 #[test]
-fn workflow_gate_02_subjects_move_to_shipped_refuses_incomplete_unverified_reopened_steps_unwaivably(
-) {
+fn workflow_gate_02_subjects_move_to_shipped_refuses_incomplete_unverified_reopened_steps_unwaivably()
+ {
     const VERIFY_WF: &str = "schema: workflow/1
 id: gated
 version: 1.0.0
@@ -3597,9 +3616,11 @@ fn gate_advisory_13_a_step_done_out_of_order_is_written_and_says_so() {
     assert_eq!(warned(&body), ["WORKFLOW_STEP_CONFLICT"], "{body}");
     assert_eq!(passed(r, "build"), ["WORKFLOW_STEP_OUT_OF_ORDER"]);
     assert_ok(&done(r, "plan", &[]));
-    assert!(of_kind(r, "workflow_event")
-        .iter()
-        .all(|e| (e["step"] == "build") == e.get("advisory").is_some()));
+    assert!(
+        of_kind(r, "workflow_event")
+            .iter()
+            .all(|e| (e["step"] == "build") == e.get("advisory").is_some())
+    );
     advisory::set_mode(r, -1, -10);
     assert_eq!(step_problems(r, "violations", "build"), 0);
 }
@@ -4309,12 +4330,16 @@ fn workflow_handoff_07_a_following_change_needs_a_current_from() {
 
 /// `apps/**` requires the workflows `required`, which `lead` may waive.
 fn trigger_r(required: &str) -> String {
-    format!("  triggers:\n    - id: r\n      paths: [\"apps/**\"]\n      require_workflows: [{required}]\n      waive_roles: [lead]\n")
+    format!(
+        "  triggers:\n    - id: r\n      paths: [\"apps/**\"]\n      require_workflows: [{required}]\n      waive_roles: [lead]\n"
+    )
 }
 
 /// Two workflows whose last step hands to the first step of the other.
 fn mutual(id: &str, other: &str) -> String {
-    format!("schema: workflow/1\nid: {id}\nversion: 1.0.0\ntitle: {id}\nsteps:\n  - {{id: intake, title: Intake, inputs: [report], evidence: {{required: false, kind: path}}, next: [out]}}\n  - {{id: out, title: Out, outputs: [report], handsTo: [{{workflow: {other}@1.0.0, step: intake, output: report}}], evidence: {{required: false, kind: path}}, next: []}}\n")
+    format!(
+        "schema: workflow/1\nid: {id}\nversion: 1.0.0\ntitle: {id}\nsteps:\n  - {{id: intake, title: Intake, inputs: [report], evidence: {{required: false, kind: path}}, next: [out]}}\n  - {{id: out, title: Out, outputs: [report], handsTo: [{{workflow: {other}@1.0.0, step: intake, output: report}}], evidence: {{required: false, kind: path}}, next: []}}\n"
+    )
 }
 
 /// workflow.handoff.08 (F7, #326): a waived handing workflow asks for no `--from` and none of its steps, also when
@@ -5418,8 +5443,7 @@ fn context_status_90_an_unverified_step_is_named_after_a_write_too() {
         &["--evidence", "make announce"],
     ));
     ok(r, &["gate", "promote"]);
-    let verify =
-        "canon workflows verify a --workflow gated@1.0.0 --step announce --result <pass|fail> --workflow-role reviewer";
+    let verify = "canon workflows verify a --workflow gated@1.0.0 --step announce --result <pass|fail> --workflow-role reviewer";
     let status = status_text(r);
     assert!(status.contains(verify), "{status}");
     assert!(!status.contains(SHIP), "{status}");

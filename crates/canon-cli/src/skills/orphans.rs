@@ -10,8 +10,8 @@ use super::legacy_codex::legacy_fs;
 use super::legacy_codex::remove_proven;
 use super::manifest::CanonicalManifest;
 use super::outcome::Orphan;
-use super::provider::Provider;
 use super::provider::ALL_PROVIDERS;
+use super::provider::Provider;
 
 /// `<root>/skills/canon`, the directory `provider`'s projection lives in, as
 /// a lock key prefix.

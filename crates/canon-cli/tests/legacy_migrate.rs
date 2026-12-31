@@ -373,11 +373,13 @@ fn migrate_commit_rewrites_backs_up_and_is_idempotent() {
     let lock: Value =
         serde_json::from_slice(&read(repo, ".canon/skills/.install-lock.json")).unwrap();
     assert_eq!(lock["canon_version"], env!("CARGO_PKG_VERSION"));
-    assert!(!lock["files"]
-        .as_object()
-        .unwrap()
-        .keys()
-        .any(|key| key.contains("/reference/")));
+    assert!(
+        !lock["files"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .any(|key| key.contains("/reference/"))
+    );
     ok(repo, &["skills-check"]);
 
     // AGENTS.md: the canon block is this canon's, the owner's text around it is byte-identical.
@@ -528,9 +530,11 @@ fn migrate_detection_a_gate_task_hook_entry_alone_is_detected_and_rewritten() {
         &["init", "--no-harness", "--no-agents-md", "--no-policy"],
     );
     let clean = json(&ok(repo, &["status", "--json"]));
-    assert!(clean["meta"]["next"]
-        .as_array()
-        .is_none_or(|next| next.iter().all(|step| step["operation"] != "migrate")));
+    assert!(
+        clean["meta"]["next"]
+            .as_array()
+            .is_none_or(|next| next.iter().all(|step| step["operation"] != "migrate"))
+    );
     put(
         repo,
         ".codex/hooks.json",

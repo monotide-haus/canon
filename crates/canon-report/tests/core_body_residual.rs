@@ -237,7 +237,11 @@ fn a_core_kind_body_the_rust_reader_refuses_moves_a_mart_under_an_unchanged_sour
     );
 
     // …so the digest, which is that same validated read, cannot see it.
-    assert_eq!(baseline_digest, digest(), "a record the validated read refuses contributes nothing to `source_digest` — this is the documented exception, not a wish");
+    assert_eq!(
+        baseline_digest,
+        digest(),
+        "a record the validated read refuses contributes nothing to `source_digest` — this is the documented exception, not a wish"
+    );
 
     // …and the glob, which is not that read, hands it to the mart.
     let mut expected = vec![
@@ -306,7 +310,11 @@ fn a_whitespace_only_reformat_of_a_valid_core_record_moves_neither() {
     );
     assert_eq!(read.records.len(), 1);
 
-    assert_eq!(baseline_digest, digest(), "the core half hashes the canonical re-serialization of the validated record, so whitespace cannot move `source_digest`");
+    assert_eq!(
+        baseline_digest,
+        digest(),
+        "the core half hashes the canonical re-serialization of the validated record, so whitespace cannot move `source_digest`"
+    );
     assert_eq!(
         baseline_scope,
         scope_status_carried_scenarios(&roots),

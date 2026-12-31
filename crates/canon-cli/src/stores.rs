@@ -57,7 +57,7 @@ pub fn read_storage(canon_yaml_path: &Path) -> Result<StorageConfig, StoreCliErr
         Ok(yaml) => yaml,
         // No canon.yaml is the default setting (a hook runs in any directory).
         Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(StorageConfig::default())
+            return Ok(StorageConfig::default());
         }
         Err(source) => return Err(StoreCliError::ReadCanonYaml { path, source }),
     };

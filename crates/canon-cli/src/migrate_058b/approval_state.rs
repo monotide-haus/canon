@@ -1,11 +1,11 @@
 //! The effective approval of each change before and after the migration, which must be equal.
 
 use canon_ingest::contract::Standing;
+use canon_model::ChangeId;
 use canon_model::envelope::RecordKind;
 use canon_model::files::brief::BriefRead;
 use canon_model::records::ChangeDecision;
 use canon_model::records::ChangeState;
-use canon_model::ChangeId;
 use std::path::Path;
 
 use super::plan::EffectiveApprovalState;

@@ -17,10 +17,10 @@ mod prose;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Output;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -50,12 +50,14 @@ fn pooled(dir: &Path, argvs: &[Vec<String>]) -> Vec<Output> {
     let done: Mutex<Vec<Option<Output>>> = Mutex::new(argvs.iter().map(|_| None).collect());
     std::thread::scope(|scope| {
         for _ in 0..6 {
-            scope.spawn(|| loop {
-                let at = next.fetch_add(1, Ordering::SeqCst);
-                let Some(argv) = argvs.get(at) else { break };
-                let args: Vec<&str> = argv.iter().map(String::as_str).collect();
-                let out = run(&args, dir, None);
-                done.lock().expect("the answers")[at] = Some(out);
+            scope.spawn(|| {
+                loop {
+                    let at = next.fetch_add(1, Ordering::SeqCst);
+                    let Some(argv) = argvs.get(at) else { break };
+                    let args: Vec<&str> = argv.iter().map(String::as_str).collect();
+                    let out = run(&args, dir, None);
+                    done.lock().expect("the answers")[at] = Some(out);
+                }
             });
         }
     });

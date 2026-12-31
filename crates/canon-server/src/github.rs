@@ -17,10 +17,10 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use ring::rand::SystemRandom;
-use ring::signature::{RsaKeyPair, RSA_PKCS1_SHA256};
-use serde::de::DeserializeOwned;
+use ring::signature::{RSA_PKCS1_SHA256, RsaKeyPair};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
 
 use crate::code::{Credential, Credentials};
 use crate::config::{CodeSource, Config, GithubApp};
@@ -268,10 +268,10 @@ impl App {
             .token
             .clone()
             .filter(|held| now < held.expires - LAST_USE);
-        if let Some(held) = &held {
-            if now < held.expires - RENEW_BEFORE {
-                return Ok(held.secret.clone());
-            }
+        if let Some(held) = &held
+            && now < held.expires - RENEW_BEFORE
+        {
+            return Ok(held.secret.clone());
         }
         let trouble = match &account.failed {
             // whoever waited while GitHub was down, or comes right after, does not wait for it again

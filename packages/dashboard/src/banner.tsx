@@ -1,4 +1,4 @@
-import { AlertBanner, Button, DescriptionList, InlineCode, Swap } from "@rhodeve/rhei-ui";
+import { Button, Callout, DescriptionList, InlineCode, Swap } from "@rhodeve/rhei-ui";
 import type { PageState } from "./boot";
 import { shortAmong } from "./web-view";
 
@@ -25,13 +25,13 @@ export function SnapshotBanner({ state }: { state: PageState }) {
 function Banner({ state }: { state: PageState }) {
   switch (state.status) {
     case "loading":
-      return <AlertBanner className={STANDING}>Loading snapshot…</AlertBanner>;
+      return <Callout className={STANDING}>Loading snapshot…</Callout>;
     case "ready": {
       const { generated_at, source_git_sha, source_digest } = state.manifest;
       // A commit that is `unknown` is no number, and stays as it is.
       const shown = shortAmong([source_git_sha, source_digest]);
       return (
-        <AlertBanner className={STANDING}>
+        <Callout className={STANDING}>
           <div className="flex flex-col gap-2">
             <p>
               Numbers below match canon report for the snapshot recorded at the timestamp below —
@@ -45,15 +45,15 @@ function Banner({ state }: { state: PageState }) {
                   ["source_git_sha", shown(source_git_sha)],
                   ["source_digest", shown(source_digest)],
                 ] as const
-              ).map(([label, value]) => ({ label, value, mono: true }))}
+              ).map(([label, value]) => ({ label, value, isMono: true }))}
             />
           </div>
-        </AlertBanner>
+        </Callout>
       );
     }
     case "error":
       return (
-        <AlertBanner className={STANDING} tone="destructive">
+        <Callout className={STANDING} tone="destructive" role="alert">
           {/* The part mutes its body: the ink is set here, or the button reads as one that cannot be pressed. */}
           <div className="flex flex-col items-start gap-2 text-foreground wrap-anywhere">
             <p>Failed to load snapshot: {state.message}</p>
@@ -67,18 +67,18 @@ function Banner({ state }: { state: PageState }) {
               Reload the page
             </Button>
           </div>
-        </AlertBanner>
+        </Callout>
       );
     // The repo has no snapshot (`canon dashboard`'s /api/status says so): why,
     // and the fix, in place of panels.
     case "no-snapshot":
       return (
-        <AlertBanner className={STANDING} tone="destructive" title="No snapshot to show.">
+        <Callout className={STANDING} tone="destructive" role="alert" title="No snapshot to show.">
           <div className="flex flex-col gap-2 text-foreground wrap-anywhere">
             <p>{state.reason ?? "The repo's snapshot is not available."}</p>
             <p>{state.fix}</p>
           </div>
-        </AlertBanner>
+        </Callout>
       );
   }
 }
