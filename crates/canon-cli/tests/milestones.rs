@@ -739,7 +739,7 @@ fn milestones_commands_03_list_and_get_expose_target_owner_and_transitive_root_b
 #[test]
 fn milestones_commands_04_get_matches_list_for_sibling_negative_float_and_done_milestones() {
     let shop = shop();
-    build(&shop, "design#login");
+    build(&shop, "design#lockout");
     // Sibling branch m_tight has an earlier target than m1, giving m1 negative float (OffTrack),
     // which propagates `"m1"` into m3's rootBlockers in both `list` and `get`.
     let document = json!({
@@ -751,7 +751,7 @@ fn milestones_commands_04_get_matches_list_for_sibling_negative_float_and_done_m
                 "order": 1,
                 "target": "2027-01-15",
                 "owner": "   ",
-                "links": {"items": ["design#login"]}
+                "links": {"items": ["design#lockout"]}
             },
             {
                 "id": "m1",
@@ -766,7 +766,7 @@ fn milestones_commands_04_get_matches_list_for_sibling_negative_float_and_done_m
                 "order": 3,
                 "dependsOn": ["m1"],
                 "target": "2099-06-05",
-                "links": {"items": ["design#lockout"]}
+                "links": {"items": ["design#payment"]}
             },
             {
                 "id": "m3",
@@ -774,7 +774,7 @@ fn milestones_commands_04_get_matches_list_for_sibling_negative_float_and_done_m
                 "order": 4,
                 "dependsOn": ["m1"],
                 "target": "2099-06-30",
-                "links": {"items": ["design#lockout"]}
+                "links": {"items": ["design#payment"]}
             }
         ]
     });
