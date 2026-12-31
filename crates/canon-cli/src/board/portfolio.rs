@@ -188,14 +188,16 @@ pub(crate) fn build_local(args: &BoardArgs) -> Result<PortfolioBoardReport, CliE
     let mut seen: HashSet<PathBuf> = HashSet::new();
     let mut entries: Vec<(String, PathBuf)> = Vec::new();
     for raw in &args.repos {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let repo_path = PathBuf::from(trimmed);
-        let key = std::fs::canonicalize(&repo_path).unwrap_or_else(|_| repo_path.clone());
-        if seen.insert(key) {
-            entries.push((trimmed.to_string(), repo_path));
+        for part in raw.split(',') {
+            let trimmed = part.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let repo_path = PathBuf::from(trimmed);
+            let key = std::fs::canonicalize(&repo_path).unwrap_or_else(|_| repo_path.clone());
+            if seen.insert(key) {
+                entries.push((trimmed.to_string(), repo_path));
+            }
         }
     }
     if entries.is_empty() {

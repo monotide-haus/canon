@@ -55,6 +55,9 @@ fn write_staged_repo() -> TempDir {
     let repo = init_temp_repo();
     let canon_yaml = r#"storage:
   mode: local
+items:
+  sources:
+    - {id: design, headings: "docs/*.md"}
 workflows:
   root: .canon/workflows
   required: true
@@ -117,7 +120,7 @@ steps:
     fs::create_dir_all(repo.path().join("docs")).expect("mkdir docs");
     fs::write(
         repo.path().join("docs/design.md"),
-        "# Design\n\n## Login {#login}\n\nLogin screen.\n",
+        "# Design {#design}\n\n## Login {#login}\n\nLogin screen.\n\n## Payment {#payment}\n\nPayment screen.\n\n## Trial {#trial}\n\nTrial.\n",
     )
     .expect("write design doc");
     git(repo.path(), &["add", "-A"]);
@@ -135,7 +138,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:100",
+            "design#login",
             "--actor",
             "product-owner",
             "--session",
@@ -151,7 +154,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:100",
+            "design#login",
             "--work-kind",
             "fix",
             "--actor",
@@ -169,7 +172,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:100",
+            "design#login",
             "--work-kind",
             "fix",
             "--surface",
@@ -189,7 +192,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:101",
+            "design#payment",
             "--work-kind",
             "fix",
             "--surface",
@@ -209,7 +212,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:101",
+            "design#payment",
             "--work-kind",
             "fix",
             "--surface",
@@ -242,7 +245,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:101",
+            "design#payment",
             "--work-kind",
             "fix",
             "--surface",
@@ -271,7 +274,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:101",
+            "design#payment",
             "--work-kind",
             "fix",
             "--surface",
@@ -299,7 +302,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:101",
+            "design#payment",
             "--work-kind",
             "fix",
             "--surface",
@@ -327,7 +330,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         &[
             "works",
             "open",
-            "directive:101",
+            "design#payment",
             "--work-kind",
             "fix",
             "--surface",
@@ -497,7 +500,7 @@ fn experiment_and_proof_kinds_enforce_intake_and_prior_art_receipt() {
         &[
             "works",
             "open",
-            "directive:200",
+            "design#trial",
             "--work-kind",
             "experiment",
             "--surface",
@@ -529,7 +532,7 @@ fn experiment_and_proof_kinds_enforce_intake_and_prior_art_receipt() {
         &[
             "works",
             "open",
-            "directive:200",
+            "design#trial",
             "--work-kind",
             "experiment",
             "--surface",
@@ -571,7 +574,7 @@ fn experiment_and_proof_kinds_enforce_intake_and_prior_art_receipt() {
         &[
             "works",
             "open",
-            "directive:200",
+            "design#trial",
             "--work-kind",
             "experiment",
             "--surface",
@@ -620,7 +623,7 @@ fn experiment_and_proof_kinds_enforce_intake_and_prior_art_receipt() {
         &[
             "works",
             "open",
-            "directive:201",
+            "design#payment",
             "--work-kind",
             "proof",
             "--surface",
@@ -683,7 +686,16 @@ steps:
 
     let (code, _) = run_json(
         repo.path(),
-        &["subjects", "create", "--id", "sub-1", "--title", "Sub 1"],
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "sub-1",
+            "--domain",
+            "core",
+            "--title",
+            "Sub 1",
+        ],
     );
     assert_eq!(code, 0);
     let (code, _) = run_json(
