@@ -794,6 +794,7 @@ steps:
             "feature-flow@1.0.0",
             "--step",
             "design",
+            "--promote",
         ],
     );
     write(shop.repo(), "canon.yaml", cfg);
