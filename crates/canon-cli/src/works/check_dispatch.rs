@@ -35,8 +35,7 @@ pub(crate) fn say(report: &WorkCheckDispatchReport) {
     let stage = report
         .stage
         .as_deref()
-        .map(|s| format!(" stage={s}"))
-        .unwrap_or_default();
+        .map_or_default(|s| format!(" stage={s}"));
     crate::say!(
         false,
         "{status}: {} -> {}{stage}",

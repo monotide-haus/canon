@@ -119,9 +119,7 @@ pub(crate) fn check_args(args: &WorkOpenArgs) -> Result<(), CliError> {
 }
 
 fn actor_matches_pattern(actor: &str, pattern: &str) -> bool {
-    regex::Regex::new(&format!("^(?:{pattern})$"))
-        .map(|re| re.is_match(actor))
-        .unwrap_or(false)
+    regex::Regex::new(&format!("^(?:{pattern})$")).is_ok_and(|re| re.is_match(actor))
 }
 
 fn actor_matches_any(actor: &str, patterns: &[String]) -> bool {
@@ -519,8 +517,7 @@ pub(crate) fn validate_open(
             let role_desc = rule
                 .role
                 .as_deref()
-                .map(|r| format!(" (role `{r}`)"))
-                .unwrap_or_default();
+                .map_or_default(|r| format!(" (role `{r}`)"));
             return Err(at(
                 refused(
                     "WORK_STAGE_ROLE_DENIED",
@@ -564,7 +561,7 @@ pub(crate) fn validate_open(
     let mut require_receipt = false;
     for (_, profile) in &profiles {
         for field in &profile.required_fields {
-            if !intake.get(field).is_some_and(|v| !v.trim().is_empty())
+            if intake.get(field).is_none_or(|v| v.trim().is_empty())
                 && !missing_fields.contains(field)
             {
                 missing_fields.push(field.clone());
@@ -572,7 +569,7 @@ pub(crate) fn validate_open(
         }
         if profile.require_order {
             for key in ["requester", "order"] {
-                if !intake.get(key).is_some_and(|v| !v.trim().is_empty())
+                if intake.get(key).is_none_or(|v| v.trim().is_empty())
                     && !missing_fields.iter().any(|k| k == key)
                 {
                     missing_fields.push(key.to_string());
@@ -693,10 +690,7 @@ pub(crate) fn validate_open(
                 first_rule.role.as_deref(),
                 !first_rule.allowed_actors.is_empty(),
             )?;
-            let first_owner = stage_map
-                .get(&first_rule.id)
-                .map(String::as_str)
-                .unwrap_or_default();
+            let first_owner = stage_map.get(&first_rule.id).map_or_default(String::as_str);
             let has_patterns = !first_rule.allowed_actors.is_empty() || !wf_patterns.is_empty();
             let opener_ok = if has_patterns {
                 actor_fits_stage_rule(opener, first_rule, &wf_patterns)
@@ -708,8 +702,7 @@ pub(crate) fn validate_open(
                 let role_desc = first_rule
                     .role
                     .as_deref()
-                    .map(|r| format!(" (role `{r}`)"))
-                    .unwrap_or_default();
+                    .map_or_default(|r| format!(" (role `{r}`)"));
                 return Err(at(
                     refused(
                         "WORK_STAGE_ROLE_DENIED",
@@ -926,9 +919,10 @@ pub(crate) fn evaluate_dispatch(
         role_ref,
         has_allowed_actors,
     )?;
-    let allowed_actors = rule
-        .map(|r| effective_patterns(r, &wf_patterns))
-        .unwrap_or_else(|| wf_patterns.clone());
+    let allowed_actors = rule.map_or_else(
+        || wf_patterns.clone(),
+        |r| effective_patterns(r, &wf_patterns),
+    );
 
     let allowed = if let Some(rule) = rule {
         let has_patterns = !rule.allowed_actors.is_empty() || !wf_patterns.is_empty();
@@ -946,9 +940,7 @@ pub(crate) fn evaluate_dispatch(
     let (reason, hint) = if allowed {
         (None, None)
     } else {
-        let role_desc = role_ref
-            .map(|r| format!(" (role `{r}`)"))
-            .unwrap_or_default();
+        let role_desc = role_ref.map_or_default(|r| format!(" (role `{r}`)"));
         let reason = format!(
             "actor `{actor}` is not allowed for stage `{}`{role_desc} of work {} (assigned to `{}`)",
             assigned.stage, found.id, assigned.owner
