@@ -31,6 +31,8 @@ pub struct GateCheckArgs {
     /// Active change id to evaluate unconditionally for workflow completion (paired with or independent of `--diff`)
     #[arg(long, value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
     pub change: Option<canon_model::ChangeId>,
+    #[command(flatten)]
+    pub wait: crate::cli::works::WaitArgs,
     #[arg(from_global)]
     pub json: bool,
 }

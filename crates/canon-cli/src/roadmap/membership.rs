@@ -708,7 +708,7 @@ impl<'p> Roadmaps<'p> {
         Ok(membership)
     }
 
-    /// The repositories of `targets` and `for_repositories` that ask of a work which milestone it belongs to.
+    /// The repositories of `targets`, `for_repositories`, and the current repository that ask of a work which milestone it belongs to.
     pub(crate) fn requiring(
         &self,
         targets: &[ItemRef],
@@ -719,6 +719,7 @@ impl<'p> Roadmaps<'p> {
             .filter(|target| target.is_item())
             .map(|target| target.repository.as_str())
             .chain(real_for_repositories(for_repositories))
+            .chain(std::iter::once(self.place.here.as_str()))
             .filter(|repository| {
                 self.read
                     .get(*repository)

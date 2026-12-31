@@ -165,6 +165,7 @@ pub(crate) static TABLES: Tables = Tables {
                 &[
                     "works ask",
                     "directives mark",
+                    "directives register",
                     "items defer",
                     "items mark",
                     "items replace",
@@ -212,11 +213,19 @@ pub(crate) static TABLES: Tables = Tables {
         sentence(&["works hand", "works check-dispatch"], "stage"),
         name(&["works block", "works wait"], "on"),
         DomainRow::new(
-            Scope::Arguments(&["works settle-released"], "release-repo"),
+            Scope::Arguments(
+                &["works settle-released", "directives mark"],
+                "release-repo",
+            ),
             Domain::matching(LINE_TEXT),
         )
         .inside(&["acme/shop", " acme/shop ", "\tacme/shop\n"])
         .outside(TEXT_OUTSIDE),
+        name(&["directives register"], "source-ref"),
+        name(&["directives mark"], "rev"),
+        name(&["directives mark"], "tag"),
+        name(&["docs check"], "changed-since"),
+        name(&["docs check"], "approval-ref"),
         DomainRow::new(
             Scope::Arguments(&["works settle-released"], "release-version"),
             Domain::matching(LINE_TEXT),

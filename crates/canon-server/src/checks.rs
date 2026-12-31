@@ -26,7 +26,10 @@ use canon_model::{ChangeId, ScenarioId};
 use serde_json::{Map, Value, json};
 
 use crate::github::{App, Head, Posted, Trouble, is_sha};
-use crate::run::{Code, Found, Operations, Records, Repository, StoreError, Written};
+use crate::run::{
+    Acting, Caller, Code, Found, Invocation, Kind, Operations, Output, Records, Repositories,
+    Repository, StoreError, Written,
+};
 use crate::store::CANON_YAML;
 
 /// The name of the check run.
@@ -61,12 +64,57 @@ pub trait Gate: Send + Sync {
     /// # Errors
     /// Why there is no answer.
     fn judge(&self, repository: &Repository, input: Map<String, Value>) -> Result<Value, String>;
+
+    /// Run an internal read or write operation as `canon-server` (used for webhook directive transitions).
+    ///
+    /// # Errors
+    /// Why the operation could not run.
+    fn call_system(
+        &self,
+        _repository: &Repository,
+        _operation: &str,
+        _input: Map<String, Value>,
+        _key: Option<&str>,
+    ) -> Result<Value, String> {
+        Ok(json!({"ok": true, "data": {}}))
+    }
 }
 
 impl Gate for Operations {
     fn judge(&self, repository: &Repository, input: Map<String, Value>) -> Result<Value, String> {
         self.gate(repository, input)
             .map_err(|refusal| refusal.message().to_string())
+    }
+
+    fn call_system(
+        &self,
+        repository: &Repository,
+        operation: &str,
+        input: Map<String, Value>,
+        key: Option<&str>,
+    ) -> Result<Value, String> {
+        let server = Caller {
+            kind: Kind::Person,
+            name: "canon-server".to_string(),
+            repositories: Repositories::All,
+            may_approve: false,
+            may_write: true,
+            ci: None,
+        };
+        self.call(Invocation {
+            repository,
+            operation,
+            input,
+            commit: None,
+            caller: &server,
+            acting: Acting::Person,
+            key,
+            files: Vec::new(),
+            output: Output::Json,
+        })
+        .map_err(|refusal| refusal.message().to_string())?
+        .document()
+        .map_err(|refusal| refusal.message().to_string())
     }
 }
 
@@ -84,6 +132,19 @@ pub enum Task {
         to: String,
     },
     Pull(Repository, u64),
+    /// A pull request merged into `repository`: advance linked answering directives to `merged` (never `done`).
+    PullMerged {
+        repository: Repository,
+        number: u64,
+        rev: String,
+        head_branch: Option<String>,
+    },
+    /// A tag was pushed to `repository`: advance matching `merged` directives to `released` (never `deployed`).
+    TagReleased {
+        repository: Repository,
+        tag: String,
+        rev: String,
+    },
 }
 
 impl Task {
@@ -92,7 +153,9 @@ impl Task {
             Task::Repository(repository)
             | Task::Written(repository)
             | Task::Commit { repository, .. }
-            | Task::Pull(repository, _) => repository,
+            | Task::Pull(repository, _)
+            | Task::PullMerged { repository, .. }
+            | Task::TagReleased { repository, .. } => repository,
         }
     }
 
@@ -171,6 +234,8 @@ pub struct Checks {
     code: Arc<dyn Code>,
     /// The server's own address, for links to its pages.
     url: String,
+    /// Optional hub repository where directive transitions (`merged` / `released`) are recorded.
+    directives_repo: Option<Repository>,
     queue: Mutex<Queue>,
     news: Condvar,
 }
@@ -206,9 +271,18 @@ impl Checks {
             records,
             code,
             url: url.to_string(),
+            directives_repo: None,
             queue: Mutex::default(),
             news: Condvar::new(),
         }
+    }
+
+    /// Configure the repository where webhook-driven directive transitions (`merged` / `released`)
+    /// are recorded. When unset, the event's own repository is used.
+    #[must_use]
+    pub fn with_directives_repo(mut self, repository: Option<Repository>) -> Checks {
+        self.directives_repo = repository;
+        self
     }
 
     /// Whether news about `repository` is for this server: its owner uses the app and the server holds it.
@@ -461,7 +535,179 @@ impl Worker<'_> {
                 Ok(())
             }
             Task::Pull(repository, number) => self.look_at(repository, *number, again),
+            Task::PullMerged {
+                repository,
+                number,
+                rev,
+                head_branch,
+            } => {
+                self.on_pull_merged(repository, *number, rev, head_branch.as_deref());
+                Ok(())
+            }
+            Task::TagReleased {
+                repository,
+                tag,
+                rev,
+            } => {
+                self.on_tag_released(repository, tag, rev);
+                Ok(())
+            }
         }
+    }
+
+    fn directives_target<'b>(&'b self, fallback: &'b Repository) -> &'b Repository {
+        self.checks.directives_repo.as_ref().unwrap_or(fallback)
+    }
+
+    /// On a merged PR, find answering works (never standing directives or PR-body reference mentions)
+    /// that match this PR by URL/reference or branch+repo, and record `directives.mark merged`.
+    fn on_pull_merged(
+        &self,
+        repository: &Repository,
+        number: u64,
+        rev: &str,
+        head_branch: Option<&str>,
+    ) {
+        let target_repo = self.directives_target(repository);
+        let works_doc = match self.gate.call_system(
+            target_repo,
+            "works.list",
+            json_map(json!({"all": true})),
+            None,
+        ) {
+            Ok(doc) => doc,
+            Err(err) => {
+                log(repository, &json!({"pullMerged": number, "error": err}));
+                return;
+            }
+        };
+        let standing = self.standing_directives(target_repo);
+        let repo_lower = repository.to_string().to_ascii_lowercase();
+        let pr_url_needle = format!("{repo_lower}/pull/{number}");
+        let pr_short_needle = format!("{repo_lower}#{number}");
+        let mut matched_directives = BTreeSet::new();
+
+        for work in works_doc["data"]["works"].as_array().into_iter().flatten() {
+            let linked_directives: Vec<&str> = work["directives"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .filter(|id| !standing.contains(*id))
+                .collect();
+            if linked_directives.is_empty() {
+                continue;
+            }
+            if work_matches_merged_pr(
+                work,
+                &repo_lower,
+                &pr_url_needle,
+                &pr_short_needle,
+                head_branch,
+            ) {
+                for directive in linked_directives {
+                    matched_directives.insert(directive.to_string());
+                }
+            }
+        }
+
+        for directive in matched_directives {
+            let key = format!("webhook:pr-merged:{repo_lower}:{number}:{rev}:{directive}");
+            let input = json_map(json!({
+                "directive": directive,
+                "mark": "merged",
+                "pr": number,
+                "rev": rev,
+                "releaseRepo": repository.to_string(),
+                "actor": "canon-server",
+            }));
+            match self
+                .gate
+                .call_system(target_repo, "directives.mark", input, Some(&key))
+            {
+                Ok(doc) => log(
+                    repository,
+                    &json!({"directiveMerged": directive, "pr": number, "rev": rev, "ok": doc["ok"]}),
+                ),
+                Err(err) => log(
+                    repository,
+                    &json!({"directiveMerged": directive, "pr": number, "error": err}),
+                ),
+            }
+        }
+    }
+
+    /// On a pushed release tag, advance actionable directives currently in `merged` state for
+    /// `repository` to `released` (never `deployed`).
+    fn on_tag_released(&self, repository: &Repository, tag: &str, rev: &str) {
+        let target_repo = self.directives_target(repository);
+        let list_doc = match self.gate.call_system(
+            target_repo,
+            "directives.list",
+            json_map(
+                json!({"all": true, "directiveState": "merged", "directiveKind": "actionable"}),
+            ),
+            None,
+        ) {
+            Ok(doc) => doc,
+            Err(err) => {
+                log(repository, &json!({"tagReleased": tag, "error": err}));
+                return;
+            }
+        };
+        let repo_lower = repository.to_string().to_ascii_lowercase();
+        for row in list_doc["data"]["directives"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let Some(directive) = row["directive"].as_str() else {
+                continue;
+            };
+            if !directive_matches_release_repo(row, &repo_lower) {
+                continue;
+            }
+            let key = format!("webhook:tag-released:{repo_lower}:{tag}:{rev}:{directive}");
+            let input = json_map(json!({
+                "directive": directive,
+                "mark": "released",
+                "tag": tag,
+                "rev": rev,
+                "releaseRepo": repository.to_string(),
+                "actor": "canon-server",
+            }));
+            match self
+                .gate
+                .call_system(target_repo, "directives.mark", input, Some(&key))
+            {
+                Ok(doc) => log(
+                    repository,
+                    &json!({"directiveReleased": directive, "tag": tag, "rev": rev, "ok": doc["ok"]}),
+                ),
+                Err(err) => log(
+                    repository,
+                    &json!({"directiveReleased": directive, "tag": tag, "error": err}),
+                ),
+            }
+        }
+    }
+
+    fn standing_directives(&self, target_repo: &Repository) -> BTreeSet<String> {
+        let Ok(doc) = self.gate.call_system(
+            target_repo,
+            "directives.list",
+            json_map(json!({"all": true, "directiveKind": "standing"})),
+            None,
+        ) else {
+            return BTreeSet::new();
+        };
+        doc["data"]["directives"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|row| row["directive"].as_str())
+            .map(ToString::to_string)
+            .collect()
     }
 
     fn pulls(&self, repository: &Repository, which: impl Fn(&Pull) -> bool) -> Vec<Task> {
@@ -1019,6 +1265,92 @@ pub fn commit_task(repository: &Repository, from: &str, to: &str) -> Option<Task
     })
 }
 
+/// The task of a merged pull request; `None` when `rev` is no commit.
+pub fn pull_merged_task(
+    repository: &Repository,
+    number: u64,
+    rev: &str,
+    head_branch: Option<String>,
+) -> Option<Task> {
+    let is_commit = is_sha(rev) && rev.bytes().any(|byte| byte != b'0');
+    is_commit.then(|| Task::PullMerged {
+        repository: repository.clone(),
+        number,
+        rev: rev.to_string(),
+        head_branch,
+    })
+}
+
+/// The task of a pushed tag; `None` when `tag` is empty or `rev` is no commit (deleted tag).
+pub fn tag_released_task(repository: &Repository, tag: &str, rev: &str) -> Option<Task> {
+    let is_commit = is_sha(rev) && rev.bytes().any(|byte| byte != b'0');
+    (!tag.trim().is_empty() && is_commit).then(|| Task::TagReleased {
+        repository: repository.clone(),
+        tag: tag.to_string(),
+        rev: rev.to_string(),
+    })
+}
+
+fn json_map(value: Value) -> Map<String, Value> {
+    match value {
+        Value::Object(map) => map,
+        _ => Map::new(),
+    }
+}
+
+fn work_matches_merged_pr(
+    work: &Value,
+    repo_lower: &str,
+    pr_url_needle: &str,
+    pr_short_needle: &str,
+    head_branch: Option<&str>,
+) -> bool {
+    let mentions_pr = |arr: Option<&Vec<Value>>| {
+        arr.into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|s| {
+                let lower = s.to_ascii_lowercase();
+                lower.contains(pr_url_needle) || lower.contains(pr_short_needle)
+            })
+    };
+    if mentions_pr(work["refs"].as_array()) || mentions_pr(work["results"].as_array()) {
+        return true;
+    }
+    let Some(branch) = head_branch.filter(|b| !b.is_empty()) else {
+        return false;
+    };
+    let branch_matches = work["branches"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .any(|b| b == branch);
+    if !branch_matches {
+        return false;
+    }
+    work["for"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .any(|r| r.eq_ignore_ascii_case(repo_lower))
+        || work["repository"]
+            .as_str()
+            .is_some_and(|r| r.eq_ignore_ascii_case(repo_lower))
+}
+
+fn directive_matches_release_repo(row: &Value, repo_lower: &str) -> bool {
+    if let Some(release_repo) = row["release"]["repository"].as_str() {
+        return release_repo.eq_ignore_ascii_case(repo_lower);
+    }
+    row["works"].as_array().into_iter().flatten().any(|work| {
+        work["repository"]
+            .as_str()
+            .is_some_and(|r| r.eq_ignore_ascii_case(repo_lower))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1168,6 +1500,92 @@ mod tests {
         assert!(
             said.ends_with("dates could not be read, so `touches` not counted: `b`"),
             "{said}"
+        );
+    }
+
+    #[test]
+    fn work_matches_merged_pr_by_url_short_ref_or_branch_and_repo() {
+        let work_url = json!({
+            "refs": ["https://github.com/acme/widget/pull/42"],
+            "results": [],
+            "branches": [],
+            "for": ["acme/widget"]
+        });
+        assert!(work_matches_merged_pr(
+            &work_url,
+            "acme/widget",
+            "acme/widget/pull/42",
+            "acme/widget#42",
+            None
+        ));
+
+        let work_short = json!({
+            "refs": [],
+            "results": ["code: acme/widget#42"],
+            "branches": [],
+            "for": []
+        });
+        assert!(work_matches_merged_pr(
+            &work_short,
+            "acme/widget",
+            "acme/widget/pull/42",
+            "acme/widget#42",
+            None
+        ));
+
+        let work_branch = json!({
+            "refs": [],
+            "results": [],
+            "branches": ["feat/checkout"],
+            "for": ["acme/widget"]
+        });
+        assert!(work_matches_merged_pr(
+            &work_branch,
+            "acme/widget",
+            "acme/widget/pull/42",
+            "acme/widget#42",
+            Some("feat/checkout")
+        ));
+        assert!(!work_matches_merged_pr(
+            &work_branch,
+            "acme/other",
+            "acme/other/pull/42",
+            "acme/other#42",
+            Some("feat/checkout")
+        ));
+    }
+
+    #[test]
+    fn directive_matches_release_repo_by_release_or_work_repo() {
+        let with_release = json!({
+            "directive": "d-1",
+            "release": {"repository": "Acme/Widget"}
+        });
+        assert!(directive_matches_release_repo(&with_release, "acme/widget"));
+        assert!(!directive_matches_release_repo(&with_release, "acme/other"));
+
+        let with_work = json!({
+            "directive": "d-2",
+            "works": [{"id": "w1", "repository": "acme/widget"}]
+        });
+        assert!(directive_matches_release_repo(&with_work, "acme/widget"));
+        assert!(!directive_matches_release_repo(&with_work, "acme/other"));
+    }
+
+    #[test]
+    fn pull_merged_and_tag_released_tasks_reject_zero_sha_and_empty_tag() {
+        let zero = "0".repeat(40);
+        assert!(pull_merged_task(&repository(), 5, &zero, None).is_none());
+        assert!(pull_merged_task(&repository(), 5, HEAD, Some("feat/a".into())).is_some());
+        assert!(tag_released_task(&repository(), "", HEAD).is_none());
+        assert!(tag_released_task(&repository(), "v1.0.0", &zero).is_none());
+        assert_eq!(
+            tag_released_task(&repository(), "v1.0.0", HEAD),
+            Some(Task::TagReleased {
+                repository: repository(),
+                tag: "v1.0.0".into(),
+                rev: HEAD.into(),
+            })
         );
     }
 }

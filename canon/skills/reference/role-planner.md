@@ -125,18 +125,25 @@ usage: canon directives get <ID>
 canon directives get 41 --json
 ```
 ```text
-# Say of each directive you name what became of it
-usage: canon directives list <N>+ [--directive-state <in_work|settled|answered|nothing|done|open|unknown> | --left] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+# Say of each directive what became of it
+usage: canon directives list [<N>]* [--directive-state <in_work|settled|answered|nothing|done|merged|released|deployed|open|unknown> | --left] [--directive-kind <actionable|standing>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon directives list 41 42/1 --left --json
 ```
 ```text
 # Say of a directive what no work can say
-usage: canon directives mark <N> <settled|answered|nothing|open> --actor <ACTOR_ID> [--into <ITEM_ID> (with settled)]* [--decision <REF> (with answered)] [--reason <TEXT> (with nothing or open)] [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon directives mark <N> <settled|answered|merged|released|nothing|open> --actor <ACTOR_ID> [--into <ITEM_ID> (with settled)]* [--decision <REF> (with answered)] [--reason <TEXT> (with nothing or open)] [--pr <N> (with merged)] [--rev <REV> (with merged or released)] [--tag <NAME> (with released)] [--release-repo <NAME>] [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json
+```
+```text
+# Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text)
+usage: canon directives register --id <ID> --source-ref <REF> --actor <ACTOR_ID> [--directive-kind <actionable|standing>] [--at <TIMESTAMP>] [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon directives register --id 41 --source-ref chat:msg-1 --actor ada --session s-1 --json
 ```
 ```text
 # List the current divergence burn-down state
@@ -147,7 +154,7 @@ canon divergences list --as-of 2030-01-01 --json
 ```
 ```text
 # Lint one or more design documents against the `design-doc/*` structural rules
-usage: canon docs check [<PATH>]* [--section-only] [--supersedes <FILE>]
+usage: canon docs check [<PATH>]* [--section-only] [--supersedes <FILE>] [--changed-since <REV> --until <TIMESTAMP> --approval-ref <REF>]
 ```
 ```bash
 canon docs check docs/01-design.md --json
@@ -204,7 +211,7 @@ canon format .canon/specs --json
 ```
 ```text
 # Run the coverage/ledger/staleness/trust checks (0 clean, 1 red, 2 usage)
-usage: canon gate check [--release] [--pull-request <PULL_REQUEST> | --change <CHANGE_ID>] [--rev <REV>] [--diff <REF>]
+usage: canon gate check [--release] [--pull-request <PULL_REQUEST> | --change <CHANGE_ID>] [--rev <REV>] [--diff <REF>] [--no-wait]
 ```
 ```bash
 canon gate check --json

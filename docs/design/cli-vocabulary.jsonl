@@ -13,12 +13,14 @@
 {"id": "approval", "valueName": "FILE", "concept": "approval document with the detached signature"}
 {"id": "approval-at", "valueName": "TIMESTAMP", "concept": "when the approval was given"}
 {"id": "approval-meaning", "valueName": "MEANING", "concept": "signing meaning verified inside an evidence approval's DSSE statement"}
+{"id": "approval-ref", "valueName": "REF", "concept": "approval reference authorizing a temporary migration window"}
 {"id": "approval-role", "valueName": "ROLE", "concept": "role the approval was given in"}
 {"id": "approver", "valueName": "NAME", "concept": "the human who approved"}
 {"id": "area", "valueName": "NAME", "concept": "spec area segment"}
 {"id": "artifact", "valueName": "PATH", "concept": "file bound to a record by its sha256"}
 {"id": "as", "valueName": "ROLE", "concept": "the role the invoker acts as"}
 {"id": "as-of", "valueName": "TIMESTAMP", "concept": "point in time a deferral's expiry is judged at"}
+{"id": "at", "valueName": "TIMESTAMP", "concept": "timestamp when an external directive was issued"}
 {"id": "attempts", "valueName": "N", "concept": "number of verification attempts made before escalating under non-convergence"}
 {"id": "attribution-method", "valueName": "NAME", "concept": "how token usage was attributed to a closed work"}
 {"id": "audit-result", "valueName": "RESULT", "concept": "outcome of an external audit"}
@@ -37,6 +39,7 @@
 {"id": "change", "valueName": "CHANGE_ID", "concept": "change"}
 {"id": "change-kind", "valueName": "CHANGE_KIND", "concept": "kind of a change"}
 {"id": "changed", "valueName": "ITEM_ID", "concept": "item that an item of changed meaning became"}
+{"id": "changed-since", "valueName": "REV", "concept": "git revision whose pre-existing design-doc errors in unchanged sections are temporarily grandfathered"}
 {"id": "check-assumption", "valueName": "TEXT", "concept": "assumption recorded on a formal verification check"}
 {"id": "check-axiom", "valueName": "TEXT", "concept": "axiom recorded on a proof evidence check"}
 {"id": "check-bound", "valueName": "TEXT", "concept": "bound or scope constraint recorded on a model check"}
@@ -70,6 +73,7 @@
 {"id": "diff", "valueName": "REF", "concept": "git revision range whose changed paths activate workflow triggers"}
 {"id": "digest", "valueName": "DIGEST", "concept": "the digest of a brief the human was shown or a reviewer read, as <change>=<sha256:digest>"}
 {"id": "directive", "valueName": "N", "concept": "number of a directive, as its ledger has it"}
+{"id": "directive-kind", "valueName": "KIND", "concept": "classification of a directive: actionable or standing"}
 {"id": "directive-state", "valueName": "STATE", "concept": "state of the directives listed"}
 {"id": "directives", "valueName": "N", "concept": "additional directive numbers to include in the board report"}
 {"id": "disposition", "valueName": "DISPOSITION", "concept": "what became of a finding"}
@@ -184,6 +188,7 @@
 {"id": "pointer", "valueName": "POINTER", "concept": "JSON Pointer into a committed record that a finding points at"}
 {"id": "policy", "valueName": "LEVEL", "concept": "policy level"}
 {"id": "port", "valueName": "N", "concept": "local port"}
+{"id": "pr", "valueName": "N", "concept": "pull request number that merged a directive change"}
 {"id": "prior-art-receipt", "valueName": "PATH", "concept": "JSON prior-art receipt verified and sealed when opening a staged work"}
 {"id": "private", "concept": "mode: keep in the records only the id, the state and the times"}
 {"id": "project", "valueName": "PROJECT_ID", "concept": "spec root a record belongs to"}
@@ -208,9 +213,9 @@
 {"id": "replaced-by", "valueName": "CHANGE_ID", "concept": "the change that replaced this one"}
 {"id": "repo", "valueName": "DIR", "concept": "repository to act on"}
 {"id": "repo-name", "valueName": "NAME", "concept": "repository segment of a regime key"}
-{"id": "repos", "valueName": "REPO", "concept": "repositories to aggregate into a portfolio board (comma-separated paths or <owner>/<name> names)"}
 {"id": "report", "valueName": "FORMAT:PATH", "concept": "test report in a named format"}
 {"id": "report-case", "valueName": "NAME", "concept": "case of a test report"}
+{"id": "repos", "valueName": "REPO", "concept": "repositories to aggregate into a portfolio board (comma-separated paths or <owner>/<name> names)"}
 {"id": "repro-cmd", "valueName": "TEXT", "concept": "command that reproduces a finding"}
 {"id": "requested", "valueName": "TEXT", "concept": "accounting for a requested demand on works close"}
 {"id": "resolution-rev", "valueName": "REV", "concept": "commit that resolved a finding"}
@@ -248,6 +253,7 @@
 {"id": "skills-source", "valueName": "DIR", "concept": "directory the skills are read from"}
 {"id": "snapshot", "valueName": "DIR", "concept": "dashboard snapshot directory"}
 {"id": "source", "valueName": "SOURCE_ID", "concept": "source of items"}
+{"id": "source-ref", "valueName": "REF", "concept": "provenance reference where an external directive originated"}
 {"id": "spec-root", "valueName": "DIR", "concept": "spec root directory"}
 {"id": "split", "valueName": "ITEM_ID", "concept": "one of the items an item is split into"}
 {"id": "stage", "valueName": "TEXT", "concept": "stage id of a staged work"}
@@ -264,6 +270,7 @@
 {"id": "supersedes", "valueName": "FILE", "concept": "superseding design document path consulted when checking superseded grounds"}
 {"id": "surface", "valueName": "NAME", "concept": "declared work surface or profile configured under workflows.work_stages"}
 {"id": "surface-ref", "valueName": "PATH_OR_EFFECT", "concept": "risk surface a scenario binds"}
+{"id": "tag", "valueName": "NAME", "concept": "release tag name for a released directive"}
 {"id": "target", "valueName": "TIMESTAMP", "concept": "target date of a milestone"}
 {"id": "task", "valueName": "TASK_ID", "concept": "task"}
 {"id": "test-file", "valueName": "FILE", "concept": "source test file behind a report that names none"}

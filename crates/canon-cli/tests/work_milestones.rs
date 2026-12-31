@@ -768,3 +768,87 @@ fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_
         "{milestone:#}"
     );
 }
+
+#[test]
+fn works_milestone_23_hub_roadmap_guards_open_and_merges_linked_works_with_items() {
+    let mut server = Server::of(["acme/hub".to_string(), "acme/shop".to_string()]);
+    server.without_code = Some("acme/hub");
+    let hub = server.shop("acme/hub");
+    let shop = server.shop("acme/shop");
+
+    // Hub requires milestones on work open, even when `--for-repository` points at a repo without a roadmap.
+    roadmap(
+        hub,
+        &[(
+            "m1",
+            json!({"items": ["acme/shop:design#login"], "works": ["w-extra"]}),
+        )],
+    );
+    require(hub);
+
+    // Opening an unrelated work in the hub for `acme/shop` (whose own repo has no milestone guard)
+    // is refused by the hub's own roadmap guard.
+    let refused = server.run(
+        "acme/hub",
+        "ada",
+        &[
+            "works",
+            "open",
+            "acme/shop:design#payment",
+            "--for-repository",
+            "acme/shop",
+            "--title",
+            "Unplanned task",
+        ],
+    );
+    assert_eq!(refused["ok"], false, "{refused:#}");
+    assert_eq!(
+        refused["error"]["code"], "WORK_MILESTONE_REQUIRED",
+        "{refused:#}"
+    );
+
+    // Providing `--off-roadmap` succeeds.
+    let allowed = server.run(
+        "acme/hub",
+        "ada",
+        &[
+            "works",
+            "open",
+            "acme/shop:design#payment",
+            "--for-repository",
+            "acme/shop",
+            "--title",
+            "Unplanned task",
+            "--off-roadmap",
+            "urgent hotfix",
+        ],
+    );
+    assert_eq!(allowed["ok"], true, "{allowed:#}");
+
+    // When a milestone has BOTH `links.items` and `links.works`, an open linked work prevents `done`
+    // even after the linked item is built.
+    let item_work = shop.opened("ada", &["design#login"]);
+    close(shop, &item_work);
+    let extra_open = server.run(
+        "acme/hub",
+        "ada",
+        &[
+            "works",
+            "open",
+            "directive:902",
+            "--work",
+            "w-extra",
+            "--for-repository",
+            "none",
+            "--title",
+            "Cross-repo follow-up",
+        ],
+    );
+    assert_eq!(extra_open["ok"], true, "{extra_open:#}");
+    let status = server.run("acme/hub", "ada", &["milestones", "get", "m1"]);
+    assert_eq!(status["ok"], true, "{status:#}");
+    assert_ne!(
+        status["data"]["milestone"]["state"], "done",
+        "open linked work should keep hybrid item+work milestone from becoming done: {status:#}"
+    );
+}

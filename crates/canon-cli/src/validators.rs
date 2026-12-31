@@ -470,6 +470,19 @@ pub fn refusal(
             (label, own.and_then(|()| author()))
         }
         Command::Directive { action } => match action {
+            DirectiveCommand::Register(args) => (
+                "canon directives register",
+                crate::directives::check_number("/id", &args.id)
+                    .and_then(|()| {
+                        crate::directives::register::parse_at(args.at.as_deref()).map(|_| ())
+                    })
+                    .and_then(|()| {
+                        crate::authors::check_arguments(
+                            args.author.actor.as_deref(),
+                            args.author.session_id.as_ref(),
+                        )
+                    }),
+            ),
             DirectiveCommand::List(args) => (
                 "canon directives list",
                 crate::directives::check_numbers("/directives", &args.directives),

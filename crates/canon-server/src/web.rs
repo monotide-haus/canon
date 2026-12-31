@@ -32,7 +32,8 @@ use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::config::{Config, VaultConfig};
+use crate::config::{Config, DirectivesConfig, VaultConfig};
+use crate::directives_text;
 use crate::errors::error;
 use crate::identity::{Identities, header};
 use crate::run::{
@@ -135,6 +136,7 @@ pub struct Pages {
     files: PathBuf,
     email_header: Option<String>,
     vault: Option<VaultConfig>,
+    directives: Option<DirectivesConfig>,
     identities: Arc<Identities>,
     operations: Arc<Operations>,
 }
@@ -432,6 +434,7 @@ impl Pages {
                 .as_ref()
                 .and_then(|sign_on| sign_on.email_header.clone()),
             vault: config.vault.clone(),
+            directives: config.directives.clone(),
             identities,
             operations,
         }
@@ -685,6 +688,172 @@ impl Pages {
         ))
     }
 
+    /// Keyless or filtered directive listing (`GET /web/api/directives`), assembling live verbatim
+    /// text when `settings.directives.textSourceUrl` is configured.
+    fn directives_list(&self, query: &str, caller: &Caller) -> Result<WebResponse, WebResponse> {
+        let mut repo_param: Option<String> = None;
+        let mut args = Map::new();
+        let mut ids: Vec<String> = Vec::new();
+        for pair in query.split('&').filter(|p| !p.is_empty()) {
+            let (raw_k, raw_v) = pair.split_once('=').unwrap_or((pair, ""));
+            let Some(k) = decoded(raw_k) else {
+                return Err(refusal(
+                    422,
+                    "INPUT_INVALID",
+                    "invalid query parameter encoding",
+                ));
+            };
+            let Some(v) = decoded(raw_v) else {
+                return Err(refusal(
+                    422,
+                    "INPUT_INVALID",
+                    "invalid query parameter encoding",
+                ));
+            };
+            match k.as_str() {
+                "repo" => {
+                    let trimmed = v.trim();
+                    if !trimmed.is_empty() {
+                        repo_param = Some(trimmed.to_string());
+                    }
+                }
+                "ids" => {
+                    for part in v.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                        ids.push(part.to_string());
+                    }
+                }
+                "directiveState" | "state" => {
+                    if !v.trim().is_empty() {
+                        args.insert("directiveState".to_string(), Value::String(v));
+                    }
+                }
+                "directiveKind" | "kind" => {
+                    if !v.trim().is_empty() {
+                        args.insert("directiveKind".to_string(), Value::String(v));
+                    }
+                }
+                "left" if matches!(v.as_str(), "1" | "true") => {
+                    args.insert("left".to_string(), Value::Bool(true));
+                }
+                "all" if matches!(v.as_str(), "1" | "true") => {
+                    args.insert("all".to_string(), Value::Bool(true));
+                }
+                "cursor" if !v.trim().is_empty() => {
+                    args.insert("cursor".to_string(), Value::String(v));
+                }
+                "limit" => {
+                    let parsed: u64 = v.trim().parse().map_err(|err| {
+                        refusal(
+                            422,
+                            "INPUT_INVALID",
+                            &format!("`limit` must be a positive integer: {err}"),
+                        )
+                    })?;
+                    args.insert("limit".to_string(), Value::Number(parsed.into()));
+                }
+                _ => {}
+            }
+        }
+        if !ids.is_empty() {
+            args.insert(
+                "directives".to_string(),
+                Value::Array(ids.into_iter().map(Value::String).collect()),
+            );
+        }
+        let repository = match repo_param {
+            Some(name) => Repository::parse(&name).map_err(|_parse| {
+                refusal(422, "INPUT_INVALID", "`repo` must be `<owner>/<name>`")
+            })?,
+            None => match self
+                .directives
+                .as_ref()
+                .and_then(|cfg| cfg.repository.clone())
+            {
+                Some(repo) => repo,
+                None => self
+                    .operations
+                    .repositories()
+                    .map_err(|failure| refused(&failure))?
+                    .into_iter()
+                    .find(|repo| caller.may(repo))
+                    .ok_or_else(not_found)?,
+            },
+        };
+        if !caller.may(&repository) {
+            return Err(not_found());
+        }
+        let mut document =
+            self.operation(&repository, caller, "directives.list", Value::Object(args))?;
+        directives_text::enrich_directive_envelope(
+            self.directives.as_ref(),
+            "directives.list",
+            &mut document,
+        );
+        Ok(json_response(200, &document))
+    }
+
+    /// Live batch text assembly (`GET /web/api/directives/texts?ids=...`), never persisted locally.
+    fn directives_texts(&self, query: &str) -> Result<WebResponse, WebResponse> {
+        let mut ids: Vec<String> = Vec::new();
+        for pair in query.split('&').filter(|p| !p.is_empty()) {
+            let (raw_k, raw_v) = pair.split_once('=').unwrap_or((pair, ""));
+            let Some(k) = decoded(raw_k) else {
+                return Err(refusal(
+                    422,
+                    "INPUT_INVALID",
+                    "invalid query parameter encoding",
+                ));
+            };
+            let Some(v) = decoded(raw_v) else {
+                return Err(refusal(
+                    422,
+                    "INPUT_INVALID",
+                    "invalid query parameter encoding",
+                ));
+            };
+            if k == "ids" {
+                for part in v.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    ids.push(part.to_string());
+                }
+            }
+        }
+        if ids.len() > directives_text::DIRECTIVE_TEXT_BATCH_MAX {
+            return Err(refusal(
+                422,
+                "INPUT_INVALID",
+                "at most 200 directive ids may be requested at once",
+            ));
+        }
+        let Some(cfg) = self
+            .directives
+            .as_ref()
+            .filter(|c| c.text_source_url.is_some())
+        else {
+            return Ok(json_response(
+                200,
+                &json!({"ok": true, "data": {
+                    "configured": false,
+                    "texts": {},
+                    "unavailable": ids,
+                }}),
+            ));
+        };
+        let lookup = directives_text::fetch_texts(cfg, &ids);
+        let unavailable: Vec<&String> = ids
+            .iter()
+            .filter(|id| !lookup.texts.contains_key(id.as_str()))
+            .collect();
+        let mut data = json!({
+            "configured": true,
+            "texts": lookup.texts,
+            "unavailable": unavailable,
+        });
+        if let Some(err) = lookup.upstream_error {
+            data["error"] = Value::String(err);
+        }
+        Ok(json_response(200, &json!({"ok": true, "data": data})))
+    }
+
     fn specs_of(
         &self,
         repository: &Repository,
@@ -867,6 +1036,18 @@ impl Pages {
                 return Err(wrong_method());
             }
             return self.vault_research(query);
+        }
+        if let ["directives"] = segments.as_slice() {
+            if !reads {
+                return Err(wrong_method());
+            }
+            return self.directives_list(query, caller);
+        }
+        if let ["directives", "texts"] = segments.as_slice() {
+            if !reads {
+                return Err(wrong_method());
+            }
+            return self.directives_texts(query);
         }
         if let ["me"] = segments.as_slice() {
             if !reads {

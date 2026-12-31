@@ -9,9 +9,14 @@ use crate::paging::PageFlags;
 
 #[derive(Debug, Subcommand)]
 pub enum DirectiveCommand {
-    /// Say of each directive you name what became of it: its state, the works and the line it stands on, and when it last moved
+    /// Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text)
     #[command(
-        after_help = "Examples:\n  canon directives list 41 42/1 42/2\n  canon directives list 41 42/1 42/2 --left\n  canon directives list --input numbers.json --all --json\n\ncanon keeps no list of directives, so you give the numbers: one nobody works on is in no record. A long list goes into a\nrequest document, `{\"directives\": [\"41/1\", \"42\"]}`. A number that ends in `/<n>` is the nth thing a directive asks for.\n`in_work`, `done` and `open` are computed from the works that name the number; `settled`, `answered` and `nothing` come\nfrom `canon directives mark`. `unknown` says that something could not be read."
+        after_help = "Examples:\n  canon directives register --id 41 --source-ref chat:msg-1 --actor bot --session s-1\n  canon directives register --id 42 --source-ref chat:msg-2 --directive-kind standing --at 2027-01-01T00:00:00Z --actor bot --session s-1"
+    )]
+    Register(DirectiveRegisterArgs),
+    /// Say of each directive what became of it: its state, the works and the line it stands on, and when it last moved
+    #[command(
+        after_help = "Examples:\n  canon directives list\n  canon directives list 41 42/1 42/2\n  canon directives list 41 42/1 42/2 --left\n  canon directives list --input numbers.json --all --json\n\nWith no numbers given, lists every registered or known directive newest-first. A long list goes into a\nrequest document, `{\"directives\": [\"41/1\", \"42\"]}`. A number that ends in `/<n>` is the nth thing a directive asks for.\n`in_work`, `done`, `merged`, `released` and `open` are computed from works and recorded events; `settled`, `answered` and `nothing` come\nfrom `canon directives mark`. `unknown` says that something could not be read."
     )]
     List(DirectiveListArgs),
     /// Show one directive with everything its state stands on: works, line, items, and the things it asks for
@@ -19,21 +24,68 @@ pub enum DirectiveCommand {
         after_help = "Examples:\n  canon directives get 41\n  canon directives get 41~2 --json\n\nAn id holds no `/`: the second thing directive 41 asks for, `41/2`, is `41~2` here, as `directives list` prints it under `id`."
     )]
     Get(DirectiveGetArgs),
-    /// Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that there is nothing to do, or that it is open again
+    /// Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that a PR merged or release tag shipped, that there is nothing to do, or that it is open again
     #[command(
-        after_help = "Examples:\n  canon directives mark 41/1 settled --into design#login --into design#lockout\n  canon directives mark 41/2 answered --decision '#412'\n  canon directives mark 41/3 nothing --reason 'the page has had it since May'\n  canon directives mark 41/2 open --reason 'the answer leaves out the second screen'\n\n`settled` turns into `done` by itself once each item was built after this line. The items are of the repository you call it in.\nA line is only ever added: the last one counts."
+        after_help = "Examples:\n  canon directives mark 41/1 settled --into design#login --into design#lockout\n  canon directives mark 41/2 answered --decision '#412'\n  canon directives mark 41/3 nothing --reason 'the page has had it since May'\n  canon directives mark 41/2 open --reason 'the answer leaves out the second screen'\n  canon directives mark 41 merged --pr 42 --rev aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  canon directives mark 41 released --tag v1.2.0 --rev aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n`settled` turns into `done` by itself once each item was built after this line. The items are of the repository you call it in.\nA line is only ever added: the last one counts."
     )]
     Mark(DirectiveMarkArgs),
 }
 
+/// Classification of a registered directive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
+#[value(rename_all = "snake_case")]
+pub enum DirectiveKindArg {
+    #[default]
+    Actionable,
+    Standing,
+}
+
+impl From<DirectiveKindArg> for canon_model::DirectiveKind {
+    fn from(kind: DirectiveKindArg) -> Self {
+        match kind {
+            DirectiveKindArg::Actionable => canon_model::DirectiveKind::Actionable,
+            DirectiveKindArg::Standing => canon_model::DirectiveKind::Standing,
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct DirectiveRegisterArgs {
+    /// The directive id as its source ledger has it
+    #[arg(long, value_name = "ID", value_parser = crate::cli::trimmed)]
+    pub id: String,
+    /// Provenance reference where the directive originated (never the directive text)
+    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    pub source_ref: String,
+    /// Classification of the directive: `actionable` (default) or `standing`
+    #[arg(long = "directive-kind", value_enum, default_value_t = DirectiveKindArg::Actionable, value_name = "KIND")]
+    pub directive_kind: DirectiveKindArg,
+    /// RFC 3339 timestamp when the directive was issued (defaults to now)
+    #[arg(long, value_name = "TIMESTAMP", value_parser = crate::cli::trimmed)]
+    pub at: Option<String>,
+    #[command(flatten)]
+    pub dry: crate::cli::DryRunArgs,
+    #[command(flatten)]
+    pub key: KeyArgs,
+    #[command(flatten)]
+    pub author: AuthorArgs,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
 #[derive(Debug, Args)]
 pub struct DirectiveListArgs {
-    /// The numbers of the directives as their ledger has them, `<number>/<n>` for the nth thing one asks for
+    /// Optional directive numbers to inspect; when omitted, lists every registered or known directive newest-first
     #[arg(id = "directives", value_name = "N")]
     pub directives: Vec<String>,
-    /// Only those in this state: `in_work` when an open work names it, `done` when the work ended with a result or everything it is settled into was built, `settled` while that is not so, `answered` and `nothing` as a line says, `unknown` when something could not be read, `open` for all others
+    /// Only those in this state: `in_work`, `done`, `merged`, `released`, `deployed`, `settled`, `answered`, `nothing`, `unknown`, `open`
     #[arg(long, value_enum, value_name = "STATE")]
     pub directive_state: Option<DirectiveState>,
+    /// Only directives of this kind (`actionable` or `standing`)
+    #[arg(long = "directive-kind", value_enum, value_name = "KIND")]
+    pub directive_kind: Option<DirectiveKindArg>,
     /// Only what is left: those that are `open`, `settled` or `unknown`
     #[arg(long)]
     pub left: bool,
@@ -61,6 +113,8 @@ pub struct DirectiveGetArgs {
 pub enum DirectiveMarkArg {
     Settled,
     Answered,
+    Merged,
+    Released,
     Nothing,
     Open,
 }
@@ -70,7 +124,7 @@ pub struct DirectiveMarkArgs {
     /// The number of the directive as its ledger has it, `<number>/<n>` for the nth thing it asks for
     #[arg(id = "directive", value_name = "N")]
     pub directive: String,
-    /// `settled`: items of this repository are what it asks for, with --into; `answered`: an answer ended it, or what there is will do, with --decision; `nothing`: there is nothing to do, with --reason; `open`: it is open again, with --reason, and no earlier line and no finished work counts any more
+    /// `settled` (with `--into`), `answered` (with `--decision`), `merged` (with `--pr` and `--rev`), `released` (with `--tag` and `--rev`), `nothing` (with `--reason`), or `open` (with `--reason`)
     #[arg(value_enum, value_name = "MARK")]
     pub mark: DirectiveMarkArg,
     /// An item of this repository it is settled into, as `<source>#<item>`; once for each
@@ -82,6 +136,18 @@ pub struct DirectiveMarkArgs {
     /// Why, in one line and your own words. It stays in the records for good, so it is no place for what somebody said
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub reason: Option<String>,
+    /// Pull request number that merged the change for `merged`
+    #[arg(long, value_name = "N")]
+    pub pr: Option<u64>,
+    /// Git commit SHA for `merged` or `released`
+    #[arg(long, value_name = "REV", value_parser = crate::cli::trimmed)]
+    pub rev: Option<String>,
+    /// Release tag name for `released` (e.g. `v1.2.0`)
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub tag: Option<String>,
+    /// Repository (`<owner>/<name>`) where the PR merged or release tag was pushed
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub release_repo: Option<String>,
     #[command(flatten)]
     pub dry: crate::cli::DryRunArgs,
     #[command(flatten)]

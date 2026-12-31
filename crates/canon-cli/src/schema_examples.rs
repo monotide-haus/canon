@@ -71,6 +71,10 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
         "items mark",
         "canon items mark design#login note --reason \"it only explains\" --actor ada --session s-1",
     ),
+    (
+        "directives register",
+        "canon directives register --id 41 --source-ref chat:msg-1 --actor ada --session s-1",
+    ),
     ("directives list", "canon directives list 41 42/1 --left"),
     ("directives get", "canon directives get 41"),
     (

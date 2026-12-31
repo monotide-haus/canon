@@ -25,6 +25,8 @@ use canon_model::server::{
 use serde_json::{Map, Value, json};
 
 use crate::VERSION;
+use crate::config::DirectivesConfig;
+use crate::directives_text;
 use crate::errors::error;
 use crate::run::{
     Acting, Answer, Body, Caller, Hook, Identify, Invocation, Kind, Operations, Output, Placed,
@@ -62,6 +64,7 @@ pub struct Front {
     downloads: Arc<AtomicUsize>,
     /// The server's public address, without a trailing `/`.
     url: String,
+    directives: Option<DirectivesConfig>,
     openapi: OnceLock<Value>,
 }
 
@@ -226,8 +229,10 @@ fn envelope_reply(
     call: &http::Call<'_>,
     dry: bool,
     answer: &Answer,
+    directives: Option<&DirectivesConfig>,
 ) -> Result<Reply, atip::Error> {
     let mut envelope = answer.document()?;
+    directives_text::enrich_directive_envelope(directives, call.id(), &mut envelope);
     let meta = &mut envelope["meta"];
     if !meta["x-canon"].is_object() {
         meta["x-canon"] = json!({});
@@ -300,8 +305,16 @@ impl Front {
             uploads,
             downloads: Arc::default(),
             url: url.trim_end_matches('/').to_string(),
+            directives: None,
             openapi: OnceLock::new(),
         }
+    }
+
+    /// The same, assembling live directive text from `directives` on read responses.
+    #[must_use]
+    pub fn with_directives(mut self, directives: Option<DirectivesConfig>) -> Front {
+        self.directives = directives;
+        self
     }
 
     /// The same, handing the webhook's path to `webhook`.
@@ -577,7 +590,14 @@ impl Front {
                 })?;
                 Ok(Reply::json(200, RUN_JSON, &run))
             } else {
-                envelope_reply(catalog, base, &framed, dry, &answer)
+                envelope_reply(
+                    catalog,
+                    base,
+                    &framed,
+                    dry,
+                    &answer,
+                    self.directives.as_ref(),
+                )
             }
         });
         replied.unwrap_or_else(|failure| self.refuse(base, Some(id), failure))

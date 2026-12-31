@@ -405,6 +405,11 @@
       "keyedBatches": [[{"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-items-mark"}]],
       "ok": [{"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}, {"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing more to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
+    "directives.register": {
+      "batchFailsAt": [{"input":[{"id":"41","sourceRef":"chat:msg-1","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"41","sourceRef":"chat:msg-1","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "keyedBatches": [[{"id": "41", "sourceRef": "chat:msg-1", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-directives-register"}]],
+      "ok": [{"operation": "directives.register", "arguments": {"id": "41", "sourceRef": "chat:msg-1", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
     "directives.list": {
       "ok": [{"operation": "directives.list", "arguments": {"directives": ["41", "41/2"]}}],
       "paged": [{"operation": "directives.list", "arguments": {"directives": ["41", "41/2"], "limit": 1}}]

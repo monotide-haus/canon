@@ -561,6 +561,41 @@ pub(crate) const VALIDATORS: &[(&str, &[Validator])] = &[
         ],
     ),
     (
+        "directives register",
+        &[
+            Validator {
+                arguments: &["id"],
+                code: "INPUT_INVALID",
+                description: A_NUMBER_ALONE,
+                rejects: &[
+                    "canon directives register --id directive:41 --source-ref chat:msg-1 --actor ada --session s1",
+                ],
+            },
+            Validator {
+                arguments: &["at"],
+                code: "INPUT_INVALID",
+                description: crate::arg_rules::CALENDAR,
+                rejects: &[
+                    "canon directives register --id 41 --source-ref chat:msg-1 --at 2026-02-30T00:00:00Z --actor ada --session s1",
+                ],
+            },
+            Validator {
+                arguments: &["actor"],
+                code: "INPUT_INVALID",
+                description: WRITER_ACTOR,
+                rejects: &[
+                    "canon directives register --id 41 --source-ref chat:msg-1 --session s1 --actor \"a b\"",
+                ],
+            },
+            Validator {
+                arguments: &["actor", "session"],
+                code: "INPUT_INVALID",
+                description: WRITER_SESSION,
+                rejects: &["canon directives register --id 41 --source-ref chat:msg-1 --actor ada"],
+            },
+        ],
+    ),
+    (
         "directives list",
         &[Validator {
             arguments: &["directives"],
@@ -621,6 +656,17 @@ pub(crate) const VALIDATORS: &[(&str, &[Validator])] = &[
                 rejects: &["canon directives mark 41 answered --decision #412 --actor ada"],
             },
         ],
+    ),
+    (
+        "docs check",
+        &[Validator {
+            arguments: &["until"],
+            code: "INPUT_INVALID",
+            description: crate::arg_rules::CALENDAR,
+            rejects: &[
+                "canon docs check docs/01-design.md --changed-since HEAD --until 2026-02-30T00:00:00Z --approval-ref approve-1",
+            ],
+        }],
     ),
     (
         "milestones reschedule",

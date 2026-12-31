@@ -179,6 +179,9 @@ pub(crate) fn build_for_repo(
                 match line.state {
                     DirectiveState::Open => summary.open += 1,
                     DirectiveState::InWork => summary.in_work += 1,
+                    DirectiveState::Merged => summary.merged += 1,
+                    DirectiveState::Released => summary.released += 1,
+                    DirectiveState::Deployed => summary.deployed += 1,
                     DirectiveState::Settled => summary.settled += 1,
                     DirectiveState::Done => summary.done += 1,
                     DirectiveState::Answered => summary.answered += 1,

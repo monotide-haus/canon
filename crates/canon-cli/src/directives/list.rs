@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
-use canon_model::DirectiveContent;
 use canon_model::work_event::WorkState;
+use canon_model::{DirectiveContent, DirectiveKind};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::read::{Read, read};
 use super::rule::{Counted, DirectiveState, Judged, Known, Line, SettledInto, Work};
 use crate::cli::directives::{DirectiveGetArgs, DirectiveListArgs};
-use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
 use crate::items::ItemState;
 use crate::paging::PageMeta;
@@ -104,6 +104,28 @@ pub struct DirectivePart {
     pub state: DirectiveState,
 }
 
+/// Merged PR evidence recorded for a directive.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveMerged {
+    pub pr: u64,
+    pub commit: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    pub at: DateTime<Utc>,
+}
+
+/// Release tag evidence recorded for a directive (distinct from live deployment).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectiveReleased {
+    pub tag: String,
+    pub commit: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    pub at: DateTime<Utc>,
+}
+
 /// One directive, its state and what that stands on.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -114,6 +136,21 @@ pub struct DirectiveLine {
     pub id: Option<String>,
     pub directive: String,
     pub state: DirectiveState,
+    /// Provenance reference recorded when the directive was registered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_ref: Option<String>,
+    /// Classification (`actionable` or `standing`) recorded when registered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub directive_kind: Option<DirectiveKind>,
+    /// Timestamp recorded when registered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub registered_at: Option<DateTime<Utc>>,
+    /// Latest merged PR recorded for this directive.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged: Option<DirectiveMerged>,
+    /// Latest release tag recorded for this directive.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub released: Option<DirectiveReleased>,
     /// The line that decides.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<DirectiveSaid>,
@@ -212,8 +249,15 @@ impl Writer<'_> {
     fn said(&self, line: &Line) -> DirectiveSaid {
         let event = &line.event;
         let (decision, reason) = match &event.content {
+            DirectiveContent::Registered { source_ref, .. } => (Some(source_ref.clone()), None),
             DirectiveContent::Settled { .. } => (None, None),
             DirectiveContent::Answered { decision } => (Some(decision.clone()), None),
+            DirectiveContent::Merged { pr, commit, .. } => {
+                (Some(format!("#{pr} ({commit})")), None)
+            }
+            DirectiveContent::Released { tag, commit, .. } => {
+                (Some(format!("{tag} ({commit})")), None)
+            }
             DirectiveContent::Nothing { reason } | DirectiveContent::Open { reason } => {
                 (None, Some(reason.clone()))
             }
@@ -269,10 +313,54 @@ impl Writer<'_> {
         let beside = judged.beside.iter();
         let parts = judged.parts.iter();
         let not_read = self.known.unread.len() + judged.not_read.len();
+        let (registered_at, source_ref, directive_kind) =
+            match self.known.registered_info(self.number) {
+                Some((at, src, kind)) => (Some(at), Some(src.to_string()), Some(kind)),
+                None => (None, None, None),
+            };
+        let merged = self.known.latest_merged(self.number).and_then(|line| {
+            if let DirectiveContent::Merged {
+                pr,
+                commit,
+                repository,
+            } = &line.event.content
+            {
+                Some(DirectiveMerged {
+                    pr: *pr,
+                    commit: commit.clone(),
+                    repository: repository.clone(),
+                    at: line.event.envelope.at,
+                })
+            } else {
+                None
+            }
+        });
+        let released = self.known.latest_released(self.number).and_then(|line| {
+            if let DirectiveContent::Released {
+                tag,
+                commit,
+                repository,
+            } = &line.event.content
+            {
+                Some(DirectiveReleased {
+                    tag: tag.clone(),
+                    commit: commit.clone(),
+                    repository: repository.clone(),
+                    at: line.event.envelope.at,
+                })
+            } else {
+                None
+            }
+        });
         DirectiveLine {
             id: self.id.clone(),
             directive: self.number.to_string(),
             state: judged.state,
+            source_ref,
+            directive_kind,
+            registered_at,
+            merged,
+            released,
             line: judged.line.map(|line| self.said(line)),
             works: judged
                 .works
@@ -339,30 +427,88 @@ pub(crate) fn lines(
 fn list(args: &DirectiveListArgs) -> Result<(DirectiveListReport, PageMeta), CliError> {
     let page = args.page.page();
     crate::paging::resume("directives list", &page)?;
-    let cut = |numbers| {
-        let key = |number: &&str| (*number).to_string();
-        crate::paging::paginate("directives list", numbers, key, &page)
-    };
     let repo = resolve_repo_root(&args.repo);
-    let mut seen = HashSet::new();
-    let asked = args.directives.iter().map(String::as_str);
-    let asked: Vec<&str> = asked.filter(|number| seen.insert(*number)).collect();
-    // a state has to be known before it is chosen by; else nothing beyond the page is looked at
-    let (read, numbers, meta) = if args.left || args.directive_state.is_some() {
-        let read = read(&repo, asked.iter().copied())?;
-        let is_wanted = |number: &&str| {
-            let state = read.known.judge(number).state;
-            args.directive_state.is_none_or(|wanted| wanted == state)
-                && (!args.left || state.is_left())
-        };
-        let (numbers, meta) = cut(asked.into_iter().filter(is_wanted).collect())?;
-        (read, numbers, meta)
+    let wanted_kind: Option<DirectiveKind> = args.directive_kind.map(Into::into);
+    let (read, owned_numbers, meta) = if args.directives.is_empty() {
+        let initial = read(&repo, std::iter::empty())?;
+        let all = initial.known.all_known_numbers();
+        let filtered: Vec<String> = all
+            .into_iter()
+            .filter(|number| {
+                let actual = initial
+                    .known
+                    .registered_info(number)
+                    .map_or(DirectiveKind::Actionable, |(_, _, k)| k);
+                if let Some(kind) = wanted_kind {
+                    if actual != kind {
+                        return false;
+                    }
+                } else if args.left && actual == DirectiveKind::Standing {
+                    return false;
+                }
+                let state = initial.known.judge(number).state;
+                args.directive_state.is_none_or(|wanted| wanted == state)
+                    && (!args.left || state.is_left())
+            })
+            .collect();
+        let (paged, meta) =
+            crate::paging::paginate("directives list", filtered, |n: &String| n.clone(), &page)?;
+        // Refresh item notes for settled directives on this page
+        let loaded = read(&repo, paged.iter().map(String::as_str))?;
+        (loaded, paged, meta)
     } else {
-        let (numbers, meta) = cut(asked)?;
-        let read = read(&repo, numbers.iter().copied())?;
-        (read, numbers, meta)
+        let mut seen = HashSet::new();
+        let asked: Vec<String> = args
+            .directives
+            .iter()
+            .filter(|number| seen.insert(number.as_str()))
+            .cloned()
+            .collect();
+        let read = read(&repo, asked.iter().map(String::as_str))?;
+        if read.known.has_registered() {
+            for number in &asked {
+                if !read.known.is_named(number) {
+                    return Err(refused(
+                        "DIRECTIVE_NOT_FOUND",
+                        format!("directive `{number}` is not registered"),
+                    )
+                    .field("/directives")
+                    .hint(atip::Hint::text(
+                        "register the directive with `canon directives register` or run `canon directives list` with no ids",
+                    )));
+                }
+            }
+        }
+        let filtered: Vec<String> =
+            if args.left || args.directive_state.is_some() || wanted_kind.is_some() {
+                asked
+                    .into_iter()
+                    .filter(|number| {
+                        let actual = read
+                            .known
+                            .registered_info(number)
+                            .map_or(DirectiveKind::Actionable, |(_, _, k)| k);
+                        if let Some(kind) = wanted_kind {
+                            if actual != kind {
+                                return false;
+                            }
+                        } else if args.left && actual == DirectiveKind::Standing {
+                            return false;
+                        }
+                        let state = read.known.judge(number).state;
+                        args.directive_state.is_none_or(|wanted| wanted == state)
+                            && (!args.left || state.is_left())
+                    })
+                    .collect()
+            } else {
+                asked
+            };
+        let (paged, meta) =
+            crate::paging::paginate("directives list", filtered, |n: &String| n.clone(), &page)?;
+        (read, paged, meta)
     };
-    let (directives, not_read) = lines(&read, &numbers, false);
+    let refs: Vec<&str> = owned_numbers.iter().map(String::as_str).collect();
+    let (directives, not_read) = lines(&read, &refs, false);
     let report = DirectiveListReport {
         directives,
         not_read,
@@ -382,6 +528,16 @@ fn get(args: &DirectiveGetArgs) -> Result<DirectiveReport, CliError> {
     } else {
         &part
     };
+    if read.known.has_registered() && !read.known.is_named(number) {
+        return Err(refused(
+            "DIRECTIVE_NOT_FOUND",
+            format!("directive `{number}` is not registered"),
+        )
+        .field("/id")
+        .hint(atip::Hint::text(
+            "register the directive with `canon directives register` or run `canon directives list` with no ids",
+        )));
+    }
     let (mut lines, not_read) = lines(&read, &[number], true);
     Ok(DirectiveReport {
         directive: lines.remove(0),

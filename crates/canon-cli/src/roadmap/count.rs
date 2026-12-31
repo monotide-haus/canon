@@ -366,7 +366,28 @@ fn unread(name: &str, reason: impl Into<String>) -> Unread {
 /// The state of the milestone that names `links`.
 pub(crate) fn judge(links: &Links, known: &Known<'_>) -> Judgement {
     if !links.items.is_empty() {
-        return items(&links.items, known).judgement();
+        let mut tally = items(&links.items, known);
+        if let Some(work_tally) = works(links, known) {
+            tally.started |= work_tally.started;
+            tally.blocked.extend(work_tally.blocked);
+            tally
+                .not_looked_at_since
+                .extend(work_tally.not_looked_at_since);
+            for unread in work_tally.not_read {
+                if !tally.not_read.contains(&unread) {
+                    tally.not_read.push(unread);
+                }
+            }
+            if !work_tally.left.is_empty() {
+                tally.done = false;
+                for left in work_tally.left {
+                    if !tally.left.contains(&left) {
+                        tally.left.push(left);
+                    }
+                }
+            }
+        }
+        return tally.judgement();
     }
     if !links.canon.is_empty() || !links.changes.is_empty() {
         return subjects(links, known).judgement();

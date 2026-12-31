@@ -11,6 +11,7 @@ pub(crate) mod list;
 pub(crate) mod mark;
 pub(crate) mod note;
 pub(crate) mod read;
+pub(crate) mod register;
 pub(crate) mod rule;
 
 pub use rule::DirectiveState;

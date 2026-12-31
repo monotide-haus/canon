@@ -220,6 +220,10 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::items::gone::ItemMovedReport>("items replace", "ItemMovedReport"),
         entry::<crate::items::say::ItemLineReport>("items defer", "ItemDeferReport"),
         entry::<crate::items::say::ItemLineReport>("items mark", "ItemMarkReport"),
+        entry::<crate::directives::register::DirectiveRegisterReport>(
+            "directives register",
+            "DirectiveRegisterReport",
+        ),
         entry::<crate::directives::list::DirectiveListReport>(
             "directives list",
             "DirectiveListReport",
@@ -489,6 +493,10 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<crate::items::say::ItemLineReport>("items replace", "BatchItemReplaceReport"),
         batch_entry::<crate::items::say::ItemLineReport>("items defer", "BatchItemDeferReport"),
         batch_entry::<crate::items::say::ItemLineReport>("items mark", "BatchItemMarkReport"),
+        batch_entry::<crate::directives::register::DirectiveRegisterReport>(
+            "directives register",
+            "BatchDirectiveRegisterReport",
+        ),
         batch_entry::<crate::directives::mark::DirectiveMarkReport>(
             "directives mark",
             "BatchDirectiveMarkReport",

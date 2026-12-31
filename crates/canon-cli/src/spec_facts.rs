@@ -144,6 +144,7 @@ pub const FACTS: &[LeafFacts] = &[
     ]),
     leaf("items defer").idem(Appends).out(&[report("ItemDeferReport")]),
     leaf("items mark").idem(Appends).out(&[report("ItemMarkReport")]),
+    leaf("directives register").idem(ReplaySafe).out(&[report("DirectiveRegisterReport")]),
     leaf("directives list").out(&[report("DirectiveListReport")]),
     leaf("directives get").out(&[report("DirectiveGetReport")]),
     leaf("directives mark").idem(Appends).out(&[report("DirectiveMarkReport")]),

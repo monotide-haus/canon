@@ -15,6 +15,7 @@ pub fn run(cmd: GateCommand) -> ExitCode {
             diff,
             change,
             json,
+            ..
         }) => ExitCode::from(crate::gate::run_check(
             &repo,
             &crate::gate::CheckAsked {

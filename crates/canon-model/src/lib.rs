@@ -55,7 +55,7 @@ pub use approval::{
     decode_ed25519_signature, decode_spki_base64, dsse_pae, ed25519_raw_public_key,
     ed25519_spki_der, ed25519_spki_fingerprint, hex_lower, sha256_digest, sha256_hex,
 };
-pub use directive_event::{DirectiveContent, DirectiveEvent};
+pub use directive_event::{DirectiveContent, DirectiveEvent, DirectiveKind};
 pub use envelope::{
     Actor, AdvisoryMark, CanonRecord, Envelope, PassedRefusal, RecordActivity, RecordKind,
     SessionOrigin,
