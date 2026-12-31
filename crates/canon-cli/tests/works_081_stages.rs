@@ -830,7 +830,7 @@ workflows:
             "open",
             "design#login",
             "--work-kind",
-            "feature",
+            "fix",
             "--surface",
             "screen",
             "--stage",
@@ -887,7 +887,7 @@ workflows:
             "open",
             "design#login",
             "--work-kind",
-            "feature",
+            "fix",
             "--surface",
             "screen",
             "--stage",
@@ -917,7 +917,7 @@ workflows:
             "open",
             "design#login",
             "--work-kind",
-            "feature",
+            "fix",
             "--surface",
             "screen",
             "--stage",
@@ -948,7 +948,7 @@ workflows:
             "open",
             "design#login",
             "--work-kind",
-            "feature",
+            "fix",
             "--surface",
             "screen",
             "--stage",
@@ -969,7 +969,11 @@ workflows:
     let work_id = opened["data"]["id"].as_str().expect("work id").to_string();
 
     let brief_file = req_repo.path().join("hand-brief.md");
-    fs::write(&brief_file, "## Done\nResearch done.\n## Left\nNext.\n").expect("write brief");
+    fs::write(
+        &brief_file,
+        "## Next\nContinue with mockup.\n## Facts\nResearch done.\n## Changes\nNone.\n## References\ndesign#login\n",
+    )
+    .expect("write brief");
 
     // Skipping `mockup` to hand straight to `implement` MUST be refused.
     let (code, skip_hand) = run_json(
@@ -978,6 +982,7 @@ workflows:
             "works",
             "hand",
             &work_id,
+            "--receiver",
             "product-owner",
             "--stage",
             "implement",
@@ -1002,6 +1007,7 @@ workflows:
             "works",
             "hand",
             &work_id,
+            "--receiver",
             "mockup-lead",
             "--stage",
             "mockup",
