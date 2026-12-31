@@ -395,8 +395,8 @@ fn name_of(before: &str, token: &str, code: bool) -> Option<Name> {
     let doc_path = !numbered
         && !path.contains("::")
         && !path.contains("->")
-        && has_extension(path, DOC_EXTENSIONS);
-    let source = slashes > 0 && has_extension(path, PROGRAM_EXTENSIONS);
+        && has_extension(path, &DOC_EXTENSIONS);
+    let source = slashes > 0 && has_extension(path, &PROGRAM_EXTENSIONS);
     // A file name in another script keeps its stem: `결제.csv` is listed whole.
     let stem = if token.starts_with('.') {
         before
@@ -456,7 +456,7 @@ fn is_repo_issue_ref(name: &str) -> bool {
     {
         return false;
     }
-    if has_extension(repo, PROGRAM_EXTENSIONS) || has_extension(repo, DOC_EXTENSIONS) {
+    if has_extension(repo, &PROGRAM_EXTENSIONS) || has_extension(repo, &DOC_EXTENSIONS) {
         return false;
     }
     owner
