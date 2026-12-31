@@ -367,7 +367,7 @@ impl Work {
     /// Every closing: the first one closed the work, and the results of all of them are its results.
     pub fn closings(&self) -> impl Iterator<Item = (&WorkEvent, &WorkClosing)> {
         self.events.iter().filter_map(|event| match &event.content {
-            WorkContent::Close(closing) => Some((event, closing)),
+            WorkContent::Close(closing) => Some((event, closing.as_ref())),
             _ => None,
         })
     }

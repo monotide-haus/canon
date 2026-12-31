@@ -636,20 +636,9 @@ fn problems(
         ),
         TextKind::Workflow | TextKind::Settings | TextKind::Schema => {
             if kind == TextKind::Schema {
-                match std::fs::read_to_string(repo.join(path)) {
-                    Ok(raw) => match serde_json::from_str::<Value>(&raw) {
-                        Ok(value) => {
-                            if let Err(err) = jsonschema::draft202012::new(&value) {
-                                found.insert(format!("{path}: invalid JSON Schema: {err}"));
-                            }
-                        }
-                        Err(err) => {
-                            found.insert(format!("{path}: invalid JSON: {err}"));
-                        }
-                    },
-                    Err(err) => {
-                        found.insert(format!("{path}: cannot read schema: {err}"));
-                    }
+                let loaded = crate::workflow::evidence_schema::EvidenceSchema::load(repo, path);
+                if let Err(err) = loaded.compiled {
+                    found.insert(format!("{path}: {err}"));
                 }
             }
             match Definitions::load(repo) {

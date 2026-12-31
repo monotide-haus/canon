@@ -99,7 +99,7 @@ pub(crate) fn read_and_validate_receipt(
 
     // Cross-check `workId` when present to prevent replaying another work's receipt.
     if let Some(declared) = obj.get("workId") {
-        let declared_str = declared.as_str().map(str::trim).unwrap_or_default();
+        let declared_str = declared.as_str().map_or_default(str::trim);
         if declared_str != work_id {
             return Err(at(
                 refused(
@@ -174,9 +174,9 @@ pub(crate) fn validate_hand_stage_receipt(
     target_stage: Option<&str>,
     receipt_path: Option<&Path>,
 ) -> Result<Option<WorkReceipt>, CliError> {
+    let wf_config = crate::workflow::define::config(&place.repo)?;
     let required_schema: Option<String> = found.work.opening().and_then(|(_, opening)| {
         let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
-        let wf_config = crate::workflow::define::config(&place.repo).ok()?;
         stages::find_rule(&wf_config, opening, stage_id)
             .and_then(|rule| rule.require_receipt_schema.clone())
     });
@@ -290,7 +290,7 @@ pub(crate) fn sealed_stage_receipt<'a>(found: &'a Found, stage_id: &str) -> Opti
 /// - a `WorkContent::HandOver` moves the work to a later stage (e.g. `mockup -> approval`, presented for review).
 pub(crate) fn stage_round_count(found: &Found, opening: &WorkOpening, stage_id: &str) -> u32 {
     let target_idx = opening.stages.iter().position(|s| s.stage == stage_id);
-    let mut count: u32 = if target_idx == Some(0) { 1 } else { 0 };
+    let mut count: u32 = u32::from(target_idx == Some(0));
     let mut ask_ids: BTreeSet<WorkEventId> = BTreeSet::new();
 
     for event in &found.work.events {

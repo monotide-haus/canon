@@ -898,12 +898,12 @@ fn stage_round_cap_blocks_fourth_internal_round_and_resets_after_human_answer() 
 fn unique_directive_work_and_single_assignee_enforcement() {
     let repo = init_temp_repo();
     let brief = write_handoff_brief(repo.path());
-    let canon_yaml = r#"storage:
+    let canon_yaml = r"storage:
   mode: local
 workflows:
   unique_directive_work: true
   single_assignee: true
-"#;
+";
     fs::write(repo.path().join("canon.yaml"), canon_yaml).expect("write canon.yaml");
     fs::create_dir_all(repo.path().join("docs")).expect("mkdir docs");
     fs::write(
@@ -933,7 +933,7 @@ workflows:
     let (code, body) = run(&[
         "works",
         "open",
-        "directive:dir_alpha",
+        "directive:41",
         "--for-repository",
         "none",
         "--work-kind",
@@ -1018,12 +1018,12 @@ workflows:
     assert_eq!(code, 2, "{body}");
     assert_eq!(body["error"]["code"], "WORK_PERFORMER_CONFLICT", "{body}");
 
-    // 4. Duplicate open work targeting `--item directive:dir_alpha` is hard-refused with WORK_DIRECTIVE_CONFLICT
+    // 4. Duplicate open work targeting `--item directive:41` is hard-refused with WORK_DIRECTIVE_CONFLICT
     // even when `--answer separately:<work_a>` is passed.
     let (code, body) = run(&[
         "works",
         "open",
-        "directive:dir_alpha",
+        "directive:41",
         "--for-repository",
         "none",
         "--work-kind",
@@ -1040,11 +1040,11 @@ workflows:
     assert_eq!(code, 2, "{body}");
     assert_eq!(body["error"]["code"], "WORK_DIRECTIVE_CONFLICT", "{body}");
 
-    // 5. Distinct numbered directive parts (`dir_beta/1` and `dir_beta/2`) both open cleanly.
+    // 5. Distinct numbered directive parts (`42/1` and `42/2`) both open cleanly.
     let (code, body) = run(&[
         "works",
         "open",
-        "directive:dir_beta/1",
+        "directive:42/1",
         "--for-repository",
         "none",
         "--work-kind",
@@ -1058,7 +1058,7 @@ workflows:
     let (code, body) = run(&[
         "works",
         "open",
-        "directive:dir_beta/2",
+        "directive:42/2",
         "--for-repository",
         "none",
         "--work-kind",
@@ -1070,7 +1070,7 @@ workflows:
     ]);
     assert_eq!(code, 0, "part 2 failed: {body}");
 
-    // 6. Citing `--directive dir_alpha` on a different target (standing principle citation) is NEVER blocked,
+    // 6. Citing `--directive 41` on a different target (standing principle citation) is NEVER blocked,
     // and emits `WORK_DIRECTIVE_SHARED` advisory warning.
     let (code, body) = run(&[
         "works",
@@ -1081,7 +1081,7 @@ workflows:
         "--work-kind",
         "fix",
         "--directive",
-        "dir_alpha",
+        "41",
         "--actor",
         "carol",
         "--session",
@@ -1096,12 +1096,12 @@ workflows:
         "expected WORK_DIRECTIVE_SHARED warning, got: {body}"
     );
 
-    // 7. `works check-directive --directive dir_alpha --receiver carol` denies dispatch under unique_directive_work: true.
+    // 7. `works check-directive --directive 41 --receiver carol` denies dispatch under unique_directive_work: true.
     let (code, body) = run(&[
         "works",
         "check-directive",
         "--directive",
-        "dir_alpha",
+        "41",
         "--receiver",
         "carol",
     ]);
@@ -1113,12 +1113,12 @@ workflows:
         "{body}"
     );
 
-    // 8. `works check-directive --directive dir_alpha --receiver alice` (existing holder) is allowed (advisory).
+    // 8. `works check-directive --directive 41 --receiver alice` (existing holder) is allowed (advisory).
     let (code, body) = run(&[
         "works",
         "check-directive",
         "--directive",
-        "dir_alpha",
+        "41",
         "--receiver",
         "alice",
     ]);
@@ -1153,20 +1153,20 @@ workflows:
     assert_eq!(code, 2, "{body}");
     assert_eq!(body["error"]["code"], "WORK_PERFORMER_CONFLICT", "{body}");
 
-    // 10. With `unique_directive_work: false`, `works check-directive --directive dir_alpha --receiver carol`
+    // 10. With `unique_directive_work: false`, `works check-directive --directive 41 --receiver carol`
     // stays advisory-only (`allowed: true`, `enforced: false`) while still reporting the open work.
-    let advisory_yaml = r#"storage:
+    let advisory_yaml = r"storage:
   mode: local
 workflows:
   unique_directive_work: false
   single_assignee: false
-"#;
+";
     fs::write(repo.path().join("canon.yaml"), advisory_yaml).expect("write advisory canon.yaml");
     let (code, body) = run(&[
         "works",
         "check-directive",
         "--directive",
-        "dir_alpha",
+        "41",
         "--receiver",
         "carol",
     ]);
@@ -1177,4 +1177,116 @@ workflows:
         body["data"]["directiveConflicts"][0]["workId"], work_a,
         "{body}"
     );
+}
+
+#[test]
+fn stage_zero_receipt_schema_unclaimed_claim_and_unauthorized_actor_precedence() {
+    let repo = init_temp_repo();
+    let canon_yaml = r#"storage:
+  mode: local
+items:
+  sources:
+    - {id: design, headings: "docs/*.md"}
+workflows:
+  root: .canon/workflows
+  required: false
+  work_stages:
+    screen:
+      require_order: true
+      stages:
+        - id: flow
+          allowed_actors:
+            - "^product-owner$"
+          require_receipt_schema: .canon/schemas/flow-entry.schema.json
+        - id: build
+          allowed_actors:
+            - "^product-owner$"
+"#;
+    fs::write(repo.path().join("canon.yaml"), canon_yaml).expect("write canon.yaml");
+    fs::create_dir_all(repo.path().join(".canon/schemas")).expect("mkdir schemas");
+    fs::write(
+        repo.path().join(".canon/schemas/flow-entry.schema.json"),
+        serde_json::to_string_pretty(&json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "required": ["workId"],
+            "properties": { "workId": { "type": "string", "minLength": 1 } }
+        }))
+        .expect("serialize schema"),
+    )
+    .expect("write schema");
+    fs::create_dir_all(repo.path().join("docs")).expect("mkdir docs");
+    fs::write(
+        repo.path().join("docs/design.md"),
+        "# Design {#design}\n\n## Login {#login}\n\nLogin.\n",
+    )
+    .expect("write design doc");
+    git(repo.path(), &["add", "-A"]);
+    git(repo.path(), &["commit", "-qm", "stage zero schema repo"]);
+
+    // 1. Open with `--no-claim`: stage 0 (`flow`) requires a receipt schema, yet remains claimable
+    // by its authorized initial stage actor without deadlocking on WORK_STAGE_INPUT_REQUIRED.
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "fix",
+            "--surface",
+            "screen",
+            "--intake",
+            "requester=product-owner",
+            "--intake",
+            "order=ord-1",
+            "--no-claim",
+            "--stage-owner",
+            "flow=product-owner",
+            "--stage-owner",
+            "build=product-owner",
+            "--actor",
+            "product-owner",
+            "--session",
+            "s-open",
+        ],
+    );
+    assert_eq!(code, 0, "open --no-claim failed: {body}");
+    let work_id = body["data"]["id"].as_str().expect("work id").to_string();
+
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "claim",
+            &work_id,
+            "--actor",
+            "product-owner",
+            "--session",
+            "s-claim-1",
+        ],
+    );
+    assert_eq!(
+        code, 0,
+        "initial stage claim on unclaimed --no-claim work must succeed: {body}"
+    );
+
+    // 2. Now the work is claimed on stage 0 with an unsealed receipt. An unauthorized actor
+    // attempting `works take-over` must receive WORK_STAGE_ROLE_DENIED, never WORK_STAGE_INPUT_REQUIRED.
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "take-over",
+            &work_id,
+            "--reason",
+            "attempt unauthorized take-over",
+            "--actor",
+            "intruder",
+            "--session",
+            "s-intruder",
+        ],
+    );
+    assert_eq!(code, 2, "{body}");
+    assert_eq!(body["error"]["code"], "WORK_STAGE_ROLE_DENIED", "{body}");
 }

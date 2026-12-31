@@ -52,7 +52,7 @@ pub enum WorkContent {
     Block(WorkStop),
     /// The end of a question, a wait or a block.
     Settle(WorkSettlement),
-    Close(WorkClosing),
+    Close(Box<WorkClosing>),
     /// Independent or self-recorded revalidation of a closed work (0.78).
     Revalidate(WorkRevalidation),
     Withdraw {

@@ -990,6 +990,13 @@
             "type": "string"
           }
         },
+        "require_close_receipt_schema": {
+          "description": "Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `canon works close --receipt <path>` for works matching this profile (0.82).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "require_order": {
           "description": "Require `--intake requester=<actor>` and `--intake order=<ref>` when this profile activates.",
           "type": "boolean"
@@ -1043,6 +1050,22 @@
           "maxLength": 60,
           "minLength": 1,
           "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "max_rounds": {
+          "description": "Optional maximum number of internal hand-over rounds into this stage since the last human answer (`works ask` + `works settle`) or advance to a later stage (0.82).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "require_receipt_schema": {
+          "description": "Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `canon works hand --stage <id> --receipt <path>` and checked by `canon works check-dispatch` (0.82).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "role": {
           "description": "Optional workflow role name required for this stage's owner/handler.",
@@ -1175,6 +1198,10 @@
             "null"
           ]
         },
+        "single_assignee": {
+          "description": "When `true`, `canon works open` and `canon works describe` refuse assigning more than one distinct non-review performer across `--deliver` rows or multi-actor values (single-assignee enforcement) (0.82).",
+          "type": "boolean"
+        },
         "triggers": {
           "description": "Path-triggered mandatory workflows (0.59): when a diff or brief `touches:` matches `paths` (and not\n`exclude_paths`), every workflow in `require_workflows` must run with all steps selected unless waived.",
           "type": "array",
@@ -1182,6 +1209,10 @@
           "items": {
             "$ref": "#/$defs/WorkflowTrigger"
           }
+        },
+        "unique_directive_work": {
+          "description": "When `true`, `canon works open` refuses opening a second open work targeting the same `directive:<id>` item (numbered parts `41/1`, `41/2` remain distinct), and `canon works check-dispatch --directive <id>` denies conflicting open works (0.82). Standing-principle citations passed only via `--directive <id>` remain advisory-only.",
+          "type": "boolean"
         },
         "work_stages": {
           "description": "Optional surface/profile stage gates enforced on `canon works open`, `claim`, `hand`, `take-over`, and `check-dispatch` (0.81).",

@@ -244,7 +244,7 @@ fn format_work_list(refs: &[DirectiveWorkRef]) -> String {
 
 /// Enforce `workflows.unique_directive_work` at `canon works open` / `describe`:
 /// - Hard-refuses duplicate open works targeting `--item directive:<id>` when `unique_directive_work: true`
-///   (numbered parts `dir_xxx/1` and `dir_xxx/2` remain distinct).
+///   (numbered parts `41/1` and `41/2` remain distinct).
 /// - Never blocks `--directive <id>` standing-principle citations; returns advisory matches so callers emit `WORK_DIRECTIVE_SHARED`.
 pub(crate) fn enforce_unique_directive_open(
     place: &Place,

@@ -267,7 +267,7 @@ pub struct WorkflowsSection {
     /// When `true` (or when `work_stages` contains any surface-keyed profile), `canon works open` requires `--surface` on every work including `fix` (0.81).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub require_surface: Option<bool>,
-    /// When `true`, `canon works open` refuses opening a second open work targeting the same `directive:<id>` item (numbered parts `dir_xxx/1`, `dir_xxx/2` remain distinct), and `canon works check-dispatch --directive <id>` denies conflicting open works (0.82). Standing-principle citations passed only via `--directive <id>` remain advisory-only.
+    /// When `true`, `canon works open` refuses opening a second open work targeting the same `directive:<id>` item (numbered parts `41/1`, `41/2` remain distinct), and `canon works check-dispatch --directive <id>` denies conflicting open works (0.82). Standing-principle citations passed only via `--directive <id>` remain advisory-only.
     #[serde(default, skip_serializing_if = "is_false")]
     pub unique_directive_work: bool,
     /// When `true`, `canon works open` and `canon works describe` refuse assigning more than one distinct non-review performer across `--deliver` rows or multi-actor values (single-assignee enforcement) (0.82).

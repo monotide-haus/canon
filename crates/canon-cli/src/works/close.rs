@@ -1335,7 +1335,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             workflow_unstarted: workflow_warning.as_ref().map(|_| true),
             close_receipt,
         };
-        let mut contents = vec![WorkContent::Close(closing)];
+        let mut contents = vec![WorkContent::Close(Box::new(closing))];
         // Atomically auto-settle every standing Block event held by this work in the same write vector.
         for (block_event_id, _) in standing_blocks(found) {
             contents.push(WorkContent::Settle(WorkSettlement {
@@ -1348,7 +1348,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     })?;
     let found = &call.found;
     let closed = events.first().and_then(|event| match &event.content {
-        WorkContent::Close(closing) => Some((event, closing)),
+        WorkContent::Close(closing) => Some((event, closing.as_ref())),
         _ => None,
     });
     let Some((event, closing)) = closed else {

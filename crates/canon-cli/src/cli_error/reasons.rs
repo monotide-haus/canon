@@ -672,8 +672,8 @@ pub(crate) const WORK_STAGE_INPUT_REQUIRED_REASONS: &[ReasonInfo] = &[
     },
     ReasonInfo {
         reason: "WORK_STAGE_RECEIPT_MISSING",
-        meaning: "the matched `workflows.work_stages` profile requires `--prior-art-receipt <path>` and none was given",
-        fix: "Generate a JSON prior-art receipt and pass its path with `--prior-art-receipt <path>`.",
+        meaning: "the matched `workflows.work_stages` profile or stage requires a JSON receipt (`--prior-art-receipt <path>` on open, or `--receipt <path>` on hand/close/dispatch) and none was provided or sealed",
+        fix: "Generate a JSON receipt satisfying the configured schema and pass `--prior-art-receipt <path>` or `--receipt <path>`.",
     },
 ];
 pub(crate) const WORK_STAGE_ROLE_DENIED_REASONS: &[ReasonInfo] = &[ReasonInfo {
