@@ -535,7 +535,7 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitC
                     retry_after,
                     transient_http: true,
                     ..
-                }) if patience::is_passing(&error) => {
+                }) if patience::is_passing_read(&error) => {
                     if !patience.wait_with(error.message(), retry_after) {
                         return Err(error);
                     }

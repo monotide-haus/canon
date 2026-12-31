@@ -32,8 +32,23 @@ const PASSING: [&str; 4] = [
     "WRITE_UNAVAILABLE",
 ];
 
+/// Reasons under `UPSTREAM_UNAVAILABLE` that report repository lifecycle state directly to the caller
+/// rather than transient server overload; read-only calls return them at once instead of retrying.
+const IMMEDIATE_READ_REASONS: [&str; 3] = ["MOVING_IN", "RECORDS_FETCHING", "RECORDS_FETCH_FAILED"];
+
 pub(crate) fn is_passing(error: &CliError) -> bool {
     PASSING.contains(&error.code())
+}
+
+/// Whether a transient HTTP 429/5xx error on a read-only call should be retried within [`READ_PATIENCE`].
+pub(crate) fn is_passing_read(error: &CliError) -> bool {
+    match error.code() {
+        "REMOTE_UNAVAILABLE" => true,
+        "UPSTREAM_UNAVAILABLE" => !error
+            .reason_name()
+            .is_some_and(|reason| IMMEDIATE_READ_REASONS.contains(&reason)),
+        _ => false,
+    }
 }
 
 /// [`PATIENCE`], or the milliseconds of `CANON_TEST_SERVER_PATIENCE_MS` in a debug build (the tests' way to its end).
@@ -113,5 +128,28 @@ fn said(time: Duration) -> String {
         format!("{seconds} s")
     } else {
         format!("{} min", (seconds / 60.0).round())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cli_error::refused;
+
+    #[test]
+    fn passing_read_retries_transient_busy_but_not_repository_lifecycle_reasons() {
+        assert!(is_passing_read(&refused("REMOTE_UNAVAILABLE", "proxy 503")));
+        assert!(is_passing_read(&refused(
+            "UPSTREAM_UNAVAILABLE",
+            "server busy"
+        )));
+        for reason in IMMEDIATE_READ_REASONS {
+            let error = refused("UPSTREAM_UNAVAILABLE", "repo state").reason(reason);
+            assert!(
+                !is_passing_read(&error),
+                "read must not swallow UPSTREAM_UNAVAILABLE/{reason}"
+            );
+        }
+        assert!(!is_passing_read(&refused("INTERNAL", "bug")));
     }
 }

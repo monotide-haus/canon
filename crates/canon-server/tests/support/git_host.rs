@@ -350,7 +350,9 @@ impl Host {
 
 impl Drop for Host {
     fn drop(&mut self) {
-        // a test that failed while a push was held: the server's thread waits for this
+        // a test that failed while a push, stall, or fetch was held: the server's thread waits for this
+        self.manner.stalled.store(false, Ordering::SeqCst);
+        self.manner.held_fetch.store(false, Ordering::SeqCst);
         self.manner.release();
         self.server.unblock();
         if let Some(thread) = self.thread.take() {
