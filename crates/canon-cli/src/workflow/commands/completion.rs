@@ -529,8 +529,7 @@ pub fn adopted_workflow_violations(
         if gate_ctx.set_aside.is_closed(change) {
             continue;
         }
-        let found =
-            change_completion_violations(repo, wf_ctx, change, "", false, &empty_forced);
+        let found = change_completion_violations(repo, wf_ctx, change, "", false, &empty_forced);
         let leveled_found = leveled(gate_ctx, At::Now, found);
         if leveled_found.is_empty() {
             continue;

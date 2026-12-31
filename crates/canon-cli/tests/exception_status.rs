@@ -770,7 +770,14 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
     let (code, _) = run_canon_json(
         root,
         &[
-            "subjects", "create", "--id", "legacy-svc", "--domain", "core", "--title", "Legacy",
+            "subjects",
+            "create",
+            "--id",
+            "legacy-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Legacy",
         ],
     );
     assert_eq!(code, 0);
@@ -835,7 +842,8 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
         "stderr must report surface-review and open-blocker ran: {stderr}"
     );
     assert!(
-        !stderr.contains("skipped unreviewed-promotion") && !stderr.contains("skipped open-blocker"),
+        !stderr.contains("skipped unreviewed-promotion")
+            && !stderr.contains("skipped open-blocker"),
         "stderr must not report skipped guards on adopted: {stderr}"
     );
 
@@ -843,7 +851,14 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
     let (code, _) = run_canon_json(
         root,
         &[
-            "subjects", "create", "--id", "unfinished-svc", "--domain", "core", "--title", "Unfinished",
+            "subjects",
+            "create",
+            "--id",
+            "unfinished-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Unfinished",
         ],
     );
     assert_eq!(code, 0);
@@ -928,7 +943,14 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
     let (code, _) = run_canon_json(
         root,
         &[
-            "subjects", "create", "--id", "upgraded-svc", "--domain", "core", "--title", "Upgraded",
+            "subjects",
+            "create",
+            "--id",
+            "upgraded-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Upgraded",
         ],
     );
     assert_eq!(code, 0);
