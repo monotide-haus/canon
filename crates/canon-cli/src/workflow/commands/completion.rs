@@ -593,7 +593,8 @@ pub fn adopted_workflow_violations(
                     .strip_prefix("workflow ")
                     .and_then(|rest| rest.split_once(':'))
                     .and_then(|(ch, after_ch)| {
-                        (ch == change.as_str()).then(|| after_ch.split_once(':').map(|(wf, _)| wf))?
+                        (ch == change.as_str())
+                            .then(|| after_ch.split_once(':').map(|(wf, _)| wf))?
                     })
                     .is_some_and(|wf| {
                         completed_versions

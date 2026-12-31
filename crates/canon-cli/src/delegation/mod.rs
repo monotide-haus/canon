@@ -113,10 +113,10 @@ pub use standing::{
 };
 pub(crate) use standing::{check_arguments, load_context_over};
 pub use steps::{steps, warnings};
-pub use touches::{facts_of, BriefFacts};
 pub(crate) use touches::{
     approved_workflow, held_touches, kept_for_a_person, outside, ApprovedWorkflow, Held,
 };
+pub use touches::{facts_of, BriefFacts};
 pub use unmet::{CorruptAuthors, Met, PlanReview, Unmet};
 
 /// The policy's top-level key.
