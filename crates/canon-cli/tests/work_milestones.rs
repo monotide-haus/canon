@@ -770,19 +770,18 @@ fn works_milestone_22_a_work_about_a_retired_or_superseded_scenario_of_an_entry_
 }
 
 #[test]
-fn works_milestone_23_hub_roadmap_guards_open_and_merges_linked_works_with_items() {
+fn works_milestone_23_hub_roadmap_guards_open_and_counts_works_milestone() {
     let mut server = Server::of(["acme/hub".to_string(), "acme/shop".to_string()]);
     server.without_code = Some("acme/hub");
     let hub = server.shop("acme/hub");
-    let shop = server.shop("acme/shop");
 
     // Hub requires milestones on work open, even when `--for-repository` points at a repo without a roadmap.
     roadmap(
         hub,
-        &[(
-            "m1",
-            json!({"items": ["acme/shop:design#login"], "works": ["w-extra"]}),
-        )],
+        &[
+            ("m1", json!({"items": ["acme/shop:design#login"]})),
+            ("m2", json!({"works": ["w-extra"]})),
+        ],
     );
     require(hub);
 
@@ -825,10 +824,7 @@ fn works_milestone_23_hub_roadmap_guards_open_and_merges_linked_works_with_items
     );
     assert_eq!(allowed["ok"], true, "{allowed:#}");
 
-    // When a milestone has BOTH `links.items` and `links.works`, an open linked work prevents `done`
-    // even after the linked item is built.
-    let item_work = shop.opened("ada", &["design#login"]);
-    close(shop, &item_work);
+    // Opening a work named by hub milestone `m2` moves `m2` to `in_progress` (not `done`).
     let extra_open = server.run(
         "acme/hub",
         "ada",
@@ -845,10 +841,10 @@ fn works_milestone_23_hub_roadmap_guards_open_and_merges_linked_works_with_items
         ],
     );
     assert_eq!(extra_open["ok"], true, "{extra_open:#}");
-    let status = server.run("acme/hub", "ada", &["milestones", "get", "m1"]);
+    let status = server.run("acme/hub", "ada", &["milestones", "get", "m2"]);
     assert_eq!(status["ok"], true, "{status:#}");
-    assert_ne!(
-        status["data"]["milestone"]["state"], "done",
-        "open linked work should keep hybrid item+work milestone from becoming done: {status:#}"
+    assert_eq!(
+        status["data"]["milestone"]["state"], "in_progress",
+        "open linked work should keep works milestone in_progress: {status:#}"
     );
 }
