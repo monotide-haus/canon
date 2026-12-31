@@ -769,15 +769,18 @@ fn gate_brief_findings_08_after_the_ship_an_edit_or_a_revise_reopens_nothing() {
     assert_settled(repo, "after a later revise");
 }
 
-/// F2, failure: an approve by an author of the brief settles nothing, whether the actor or only the session is the author's.
+/// F2, failure: an approve from the author's own session settles nothing, even under another actor id; a distinct
+/// non-empty session under the author's actor id (subagent cross-review) settles it.
 #[test]
 fn gate_brief_findings_09_an_authors_approve_does_not_settle_it() {
     let (fixture, _) = fixed_brief_blocker();
     let repo = fixture.repo();
-    review(repo, "author", 2, "approve");
+    review_in(repo, "author", "author-session", 2, "approve");
     waits_for_review(repo, 3);
     review_in(repo, "r2", "author-session", 3, "approve");
     waits_for_review(repo, 4);
+    review(repo, "author", 4, "approve");
+    assert_settled(repo, "distinct session under the author's actor id");
 }
 
 /// F2, failure: an approve of the finding's own round settles nothing.

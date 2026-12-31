@@ -422,8 +422,9 @@ fn an_acceptance_without_an_expiry_holds_until_new_evidence() {
     assert!(ship(dir.path()).status.success());
 }
 
-/// The accepting reviewer must be independent of the evidence: its actor,
-/// the `--reviewer` it names, and its session each refuse when they attested it.
+/// The accepting reviewer must be independent of the evidence: its session refuses when it attested it
+/// (even under another actor id), while a distinct non-empty session under the evidence actor (subagent cross-review)
+/// is independent.
 #[test]
 fn acceptance_from_the_evidence_actor_or_session_is_refused() {
     let dir = repo();
@@ -442,18 +443,28 @@ fn acceptance_from_the_evidence_actor_or_session_is_refused() {
         out(&same_session)
     );
 
-    let same_actor = accept(repo, &[("--actor", "impl-agent")]);
-    assert_eq!(same_actor.status.code(), Some(2), "{}", out(&same_actor));
+    let same_both = accept(
+        repo,
+        &[("--actor", "impl-agent"), ("--session", "impl-session")],
+    );
+    assert_eq!(same_both.status.code(), Some(2), "{}", out(&same_both));
     assert!(
-        out(&same_actor).contains("DIVERGENCE_DENIED") && out(&same_actor).contains("`impl-agent`"),
+        out(&same_both).contains("DIVERGENCE_DENIED") && out(&same_both).contains("`impl-session`"),
         "{}",
-        out(&same_actor)
+        out(&same_both)
     );
 
     assert_eq!(
         ship(repo).status.code(),
         Some(2),
         "nothing was accepted, so the gap still blocks"
+    );
+
+    let distinct_session = accept(repo, &[("--actor", "impl-agent")]);
+    assert!(
+        distinct_session.status.success(),
+        "{}",
+        out(&distinct_session)
     );
 }
 

@@ -1398,9 +1398,9 @@ fn evidence_storage_20_an_authors_review_beside_a_damaged_line_does_not_count_af
         )
         .with_project_id(ProjectId::parse("demo").unwrap())
     };
-    for (actor, session, named) in [
-        ("reviewer-2", "sess-new", "`sess-new`"),
-        ("impl-new", "sess-review", "`impl-new`"),
+    for (actor, session, named, independent_actor) in [
+        ("reviewer-2", "sess-new", "`sess-new`", "reviewer-3"),
+        ("impl-new", "sess-new", "`sess-new`", "impl-new"),
     ] {
         let dir = repo();
         let repo = dir.path();
@@ -1445,8 +1445,8 @@ fn evidence_storage_20_an_authors_review_beside_a_damaged_line_does_not_count_af
         );
         assert_eq!(current_subject(repo)["status"], "building");
 
-        // somebody else's review counts
-        let other = review_via_cli(repo, "reviewer-3", Some("sess-other"));
+        // a review from a distinct session counts (even under the same actor id for subagent cross-review)
+        let other = review_via_cli(repo, independent_actor, Some("sess-other"));
         assert!(other.status.success(), "{}", stderr(&other));
         let moved = run(repo, &into_scope);
         assert!(moved.status.success(), "{actor}: {}", stderr(&moved));
