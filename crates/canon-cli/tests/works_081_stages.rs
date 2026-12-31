@@ -128,6 +128,10 @@ steps:
         repo.path(),
         &["commit", "-qm", "configure staged workflows"],
     );
+    let (lock_code, lock_body) = run_json(repo.path(), &["workflows", "lock"]);
+    assert_eq!(lock_code, 0, "{lock_body}");
+    git(repo.path(), &["add", "-A"]);
+    git(repo.path(), &["commit", "-qm", "lock staged workflow"]);
     repo
 }
 
@@ -751,7 +755,7 @@ steps:
             "demo@1.0.0",
             "--step",
             "build",
-            "--verdict",
+            "--result",
             "pass",
             "--workflow-role",
             "checker",
@@ -778,7 +782,7 @@ steps:
             "demo@1.0.0",
             "--step",
             "build",
-            "--verdict",
+            "--result",
             "pass",
             "--workflow-role",
             "checker",
