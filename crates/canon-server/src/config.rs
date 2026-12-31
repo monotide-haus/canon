@@ -51,6 +51,7 @@
 //! githubActionsIssuer: https://token.actions.githubusercontent.com   # the default; GitHub Enterprise has its own
 //! ```
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use canon_model::server::{UPLOAD_MAX_MIB, is_private_address};
@@ -414,6 +415,125 @@ fn vault_config(written: WrittenVault) -> Result<VaultConfig, (&'static str, &'s
     })
 }
 
+/// Live directive text assembly and webhook automation settings (0.82.1).
+/// Verbatim directive text is never stored locally; when `text_source_url` is set, read endpoints
+/// fetch text live in batches.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirectivesConfig {
+    pub text_source_url: Option<String>,
+    pub token_header: String,
+    pub token_prefix: String,
+    pub token_file: Option<PathBuf>,
+    pub headers: BTreeMap<String, String>,
+    pub timeout_ms: u64,
+    pub repository: Option<Repository>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WrittenDirectives {
+    #[serde(default)]
+    text_source_url: Option<String>,
+    #[serde(default)]
+    token_header: Option<String>,
+    #[serde(default)]
+    token_prefix: Option<String>,
+    #[serde(default)]
+    token_file: Option<PathBuf>,
+    #[serde(default)]
+    headers: BTreeMap<String, String>,
+    #[serde(default)]
+    timeout_ms: Option<u64>,
+    #[serde(default)]
+    repository: Option<String>,
+}
+
+const DIRECTIVES_DEFAULT_TIMEOUT_MS: u64 = 3_000;
+const DIRECTIVES_MAX_TIMEOUT_MS: u64 = 30_000;
+
+fn directives_config(
+    written: WrittenDirectives,
+    owners: &[Owner],
+) -> Result<DirectivesConfig, (String, String)> {
+    let wrong = |field: &str, problem: &str| (format!("directives.{field}"), problem.to_string());
+    let text_source_url = match written.text_source_url {
+        Some(raw) => {
+            let url = raw.trim().to_string();
+            if !is_http_url(&url) {
+                return Err(wrong(
+                    "textSourceUrl",
+                    "is not an http(s) URL without user information",
+                ));
+            }
+            Some(url)
+        }
+        None => None,
+    };
+    let token_header = written
+        .token_header
+        .unwrap_or_else(|| "Authorization".to_string());
+    if !is_header_name(&token_header) {
+        return Err(wrong("tokenHeader", "is not a header name"));
+    }
+    let token_prefix = written.token_prefix.unwrap_or_else(|| {
+        if token_header.eq_ignore_ascii_case("Authorization") {
+            "Bearer ".to_string()
+        } else {
+            String::new()
+        }
+    });
+    if token_prefix.bytes().any(|b| b < 0x20 || b == 0x7f) {
+        return Err(wrong(
+            "tokenPrefix",
+            "must not contain control characters or newlines",
+        ));
+    }
+    for (name, value) in &written.headers {
+        if !is_header_name(name) {
+            return Err(wrong(
+                "headers",
+                &format!("contains invalid header name `{name}`"),
+            ));
+        }
+        if value.bytes().any(|b| b < 0x20 || b == 0x7f) {
+            return Err(wrong(
+                "headers",
+                &format!("header `{name}` must not contain control characters or newlines"),
+            ));
+        }
+    }
+    let timeout_ms = written.timeout_ms.unwrap_or(DIRECTIVES_DEFAULT_TIMEOUT_MS);
+    if timeout_ms == 0 || timeout_ms > DIRECTIVES_MAX_TIMEOUT_MS {
+        return Err(wrong(
+            "timeoutMs",
+            "must be between 1 and 30000 milliseconds",
+        ));
+    }
+    let repository = match written.repository {
+        Some(name) => {
+            let repo = Repository::parse(&name)
+                .map_err(|_parse| wrong("repository", "is not `<owner>/<name>`"))?;
+            if !owners.iter().any(|owner| owner.name == repo.owner()) {
+                return Err(wrong(
+                    "repository",
+                    "names a repository whose owner is not under `owners`",
+                ));
+            }
+            Some(repo)
+        }
+        None => None,
+    };
+    Ok(DirectivesConfig {
+        text_source_url,
+        token_header,
+        token_prefix,
+        token_file: written.token_file,
+        headers: written.headers,
+        timeout_ms,
+        repository,
+    })
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Backup {
@@ -457,6 +577,8 @@ struct Written {
     #[serde(default)]
     vault: Option<WrittenVault>,
     #[serde(default)]
+    directives: Option<WrittenDirectives>,
+    #[serde(default)]
     github_actions: bool,
     #[serde(default)]
     github_actions_issuer: Option<String>,
@@ -491,6 +613,8 @@ pub struct Config {
     pub approvers: Vec<Approver>,
     /// Read-only Vault research catalog index endpoint; `None` disables `/web/api/vault/research`.
     pub vault: Option<VaultConfig>,
+    /// Optional directive text assembly and webhook automation settings.
+    pub directives: Option<DirectivesConfig>,
     /// The issuer whose CI identity tokens are taken; `None`: none are.
     pub github_actions: Option<String>,
     /// The issuers whose machines' identity tokens are taken.
@@ -821,6 +945,11 @@ impl Config {
             .map(vault_config)
             .transpose()
             .map_err(|(field, problem)| invalid(field, problem))?;
+        let directives = file
+            .directives
+            .map(|written| directives_config(written, &owners))
+            .transpose()
+            .map_err(|(field, problem)| invalid(&field, &problem))?;
         let mut workload_issuers = file.workload_issuers;
         check_workload_issuers(
             &mut workload_issuers,
@@ -847,6 +976,7 @@ impl Config {
             sign_on: file.sign_on,
             approvers,
             vault,
+            directives,
             github_actions: file.github_actions.then_some(actions_issuer),
             workload_issuers,
         })
@@ -1073,6 +1203,38 @@ mod tests {
                 "{GOOD}vault:\n  indexUrl: http://vault.local/index\n  timeoutMs: 60000\n"
             )),
             "vault.timeoutMs"
+        );
+    }
+
+    #[test]
+    fn directives_config_parses_and_validates() {
+        let ok = Config::parse(
+            &format!(
+                "{GOOD}directives:\n  textSourceUrl: https://ledger.example.internal/v1/directives\n  tokenHeader: X-Service-Token\n  tokenFile: /etc/canon/directives/token\n  repository: Acme/Work\n"
+            ),
+            "c.yaml",
+        )
+        .expect("directives config parses");
+        let dir = ok.directives.expect("directives set");
+        assert_eq!(
+            dir.text_source_url.as_deref(),
+            Some("https://ledger.example.internal/v1/directives")
+        );
+        assert_eq!(dir.token_header, "X-Service-Token");
+        assert_eq!(dir.token_prefix, "");
+        assert_eq!(
+            dir.repository.as_ref().map(ToString::to_string).as_deref(),
+            Some("acme/work")
+        );
+        assert_eq!(
+            field(&format!(
+                "{GOOD}directives:\n  textSourceUrl: ftp://bad.example/texts\n"
+            )),
+            "directives.textSourceUrl"
+        );
+        assert_eq!(
+            field(&format!("{GOOD}directives:\n  repository: other/work\n")),
+            "directives.repository"
         );
     }
 }

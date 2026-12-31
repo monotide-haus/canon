@@ -152,6 +152,52 @@ fn record(
         DirectiveMarkArg::Answered => DirectiveContent::Answered {
             decision: args.decision.clone().unwrap_or_default(),
         },
+        DirectiveMarkArg::Merged => {
+            let commit = args.rev.clone().ok_or_else(|| {
+                refused(
+                    "INPUT_INVALID",
+                    "`directives mark merged` requires `--rev <SHA>`",
+                )
+                .reason("VALIDATOR")
+                .field("/rev")
+            })?;
+            let pr = args.pr.ok_or_else(|| {
+                refused(
+                    "INPUT_INVALID",
+                    "`directives mark merged` requires `--pr <N>`",
+                )
+                .reason("VALIDATOR")
+                .field("/pr")
+            })?;
+            DirectiveContent::Merged {
+                pr,
+                commit,
+                repository: args.release_repo.clone(),
+            }
+        }
+        DirectiveMarkArg::Released => {
+            let tag = args.tag.clone().ok_or_else(|| {
+                refused(
+                    "INPUT_INVALID",
+                    "`directives mark released` requires `--tag <NAME>`",
+                )
+                .reason("VALIDATOR")
+                .field("/tag")
+            })?;
+            let commit = args.rev.clone().ok_or_else(|| {
+                refused(
+                    "INPUT_INVALID",
+                    "`directives mark released` requires `--rev <SHA>`",
+                )
+                .reason("VALIDATOR")
+                .field("/rev")
+            })?;
+            DirectiveContent::Released {
+                tag,
+                commit,
+                repository: args.release_repo.clone(),
+            }
+        }
         DirectiveMarkArg::Nothing => DirectiveContent::Nothing { reason: reason() },
         DirectiveMarkArg::Open => DirectiveContent::Open { reason: reason() },
     };
@@ -219,6 +265,7 @@ fn mark(args: &DirectiveMarkArgs) -> Result<(DirectiveMarkReport, bool), CliErro
     let asked = serde_json::json!({
         "call": "directives mark", "directive": args.directive, "mark": format!("{:?}", args.mark),
         "into": args.into, "decision": args.decision, "reason": args.reason,
+        "pr": args.pr, "rev": args.rev, "tag": args.tag, "release_repo": args.release_repo,
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     call.dry_run = args.dry.dry_run;
@@ -261,6 +308,8 @@ fn say(report: &DirectiveMarkReport) {
     let what = match report.event.as_str() {
         "settled" => format!("it is settled into {}", report.into.join(", ")),
         "answered" => "it is answered".to_string(),
+        "merged" => "its change is merged".to_string(),
+        "released" => "its change is released".to_string(),
         "nothing" => "there is nothing to do".to_string(),
         _ => "it is open again".to_string(),
     };

@@ -497,8 +497,8 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("findings list", &["change"]),
     ("items defer", &["item", "until", "reason", "actor"]),
     ("items mark", &["item", "mark", "actor"]),
+    ("directives register", &["id", "sourceRef", "actor"]),
     ("directives get", &["id"]),
-    ("directives list", &["directives"]),
     ("directives mark", &["directive", "mark", "actor"]),
     ("milestones get", &["id"]),
     (

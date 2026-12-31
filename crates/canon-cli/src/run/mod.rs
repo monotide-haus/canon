@@ -99,6 +99,9 @@ pub fn run(cli: Cli) -> ExitCode {
             }
         },
         Command::Directive { action } => match action {
+            crate::cli::DirectiveCommand::Register(args) => {
+                ExitCode::from(crate::directives::register::run(&args))
+            }
             crate::cli::DirectiveCommand::List(args) => {
                 ExitCode::from(crate::directives::list::run_list(&args))
             }

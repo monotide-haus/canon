@@ -52,6 +52,7 @@ inventory.sync	inventory.sync.01,inventory.sync.51	inventory.sync.02,inventory.s
 directives.get	directives.items.01	directives.items.02
 directives.list	directives.list.01	directives.list.02
 directives.mark	directives.mark.01	directives.mark.02
+directives.register	directives.mark.01	directives.mark.02
 docs.check	authoring.brief-check.01	authoring.brief-check.06
 items.defer	works.items.01	works.items.02
 items.list	works.items.01,works.items.03	works.items.02

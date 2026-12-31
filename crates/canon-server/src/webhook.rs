@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::json;
 
-use crate::checks::{Checks, Task, commit_task};
+use crate::checks::{Checks, Task, commit_task, pull_merged_task, tag_released_task};
 use crate::github::App;
 use crate::run::{Body, Hook, Repository, WebResponse};
 
@@ -117,8 +117,20 @@ struct Named {
 }
 
 #[derive(Deserialize)]
+struct HeadRef {
+    #[serde(rename = "ref", default)]
+    git_ref: String,
+}
+
+#[derive(Deserialize)]
 struct Numbered {
     number: u64,
+    #[serde(default)]
+    merged: bool,
+    #[serde(default)]
+    merge_commit_sha: Option<String>,
+    #[serde(default)]
+    head: Option<HeadRef>,
 }
 
 #[derive(Deserialize)]
@@ -248,6 +260,11 @@ fn tasks(repository: &Repository, event: &str, payload: &Payload) -> (Vec<Task>,
         "push" if payload.git_ref.starts_with("refs/heads/") => {
             tasks.extend(commit_task(repository, &payload.before, &payload.after));
         }
+        "push" if payload.git_ref.starts_with("refs/tags/") => {
+            if let Some(tag) = payload.git_ref.strip_prefix("refs/tags/") {
+                tasks.extend(tag_released_task(repository, tag, &payload.after));
+            }
+        }
         "pull_request"
             if matches!(
                 payload.action.as_str(),
@@ -255,6 +272,17 @@ fn tasks(repository: &Repository, event: &str, payload: &Payload) -> (Vec<Task>,
             ) || payload.action == "edited" && payload.has_new_base() =>
         {
             tasks.extend(payload.pull_request.iter().map(pull));
+            if payload.action == "closed"
+                && let Some(pr) = payload.pull_request.as_ref().filter(|pr| pr.merged)
+                && let Some(rev) = pr.merge_commit_sha.as_deref()
+            {
+                let head_branch = pr
+                    .head
+                    .as_ref()
+                    .map(|head| head.git_ref.clone())
+                    .filter(|name| !name.is_empty());
+                tasks.extend(pull_merged_task(repository, pr.number, rev, head_branch));
+            }
         }
         "check_suite" if matches!(payload.action.as_str(), "requested" | "rerequested") => {
             again = payload.action == "rerequested";

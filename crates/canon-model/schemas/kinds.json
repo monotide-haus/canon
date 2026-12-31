@@ -275,7 +275,7 @@
         "path": "crates/canon-model/schemas/directive_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:af8a19d4421c042c642df16cccc8ca5961b85d9e7bf67ee727ee86ed821d441c",
+      "schema_digest": "sha256:18b5334d71bad995add93efc9a93d3457d7dcc640bd080629395104808678ee9",
       "decision": "change:canon-0-77-exception-statuses"
     },
     {

@@ -316,6 +316,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("items replace", Holds::Always, RECORD_WRITER),
     ("items defer", Holds::Always, RECORD_WRITER),
     ("items mark", Holds::Always, RECORD_WRITER),
+    ("directives register", Holds::Always, RECORD_WRITER),
     ("directives mark", Holds::Always, RECORD_WRITER),
     ("works open", Holds::Always, RECORD_WRITER),
     ("works describe", Holds::Always, RECORD_WRITER),

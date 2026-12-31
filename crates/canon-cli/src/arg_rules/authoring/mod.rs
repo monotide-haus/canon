@@ -178,10 +178,52 @@ pub(crate) static TABLES: Tables = Tables {
             &[
                 Rule::requires_in("mark", &["settled"], &["into"]),
                 Rule::requires_in("mark", &["answered"], &["decision"]),
+                Rule::requires_in("mark", &["merged"], &["pr", "rev"]),
+                Rule::requires_in("mark", &["released"], &["tag", "rev"]),
                 Rule::requires_in("mark", &["nothing", "open"], &["reason"]),
-                Rule::forbids_in("mark", &["answered", "nothing", "open"], &["into"]),
-                Rule::forbids_in("mark", &["settled", "nothing", "open"], &["decision"]),
-                Rule::forbids_in("mark", &["settled", "answered"], &["reason"]),
+                Rule::forbids_in(
+                    "mark",
+                    &["answered", "merged", "released", "nothing", "open"],
+                    &["into"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &["settled", "merged", "released", "nothing", "open"],
+                    &["decision"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &["settled", "answered", "merged", "released"],
+                    &["reason"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &["settled", "answered", "released", "nothing", "open"],
+                    &["pr"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &["settled", "answered", "merged", "nothing", "open"],
+                    &["tag"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &["settled", "answered", "nothing", "open"],
+                    &["rev"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &["settled", "answered", "nothing", "open"],
+                    &["release-repo"],
+                ),
+            ],
+        ),
+        (
+            "docs check",
+            &[
+                Rule::requires("changed-since", &["until", "approval-ref"]),
+                Rule::requires("until", &["changed-since", "approval-ref"]),
+                Rule::requires("approval-ref", &["changed-since", "until"]),
             ],
         ),
         ("works open", &[Rule::requires("reason", &["answer"])]),

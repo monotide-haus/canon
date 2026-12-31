@@ -3179,6 +3179,7 @@ const WRITES: &[&str] = &[
     "items.replace",
     "items.defer",
     "items.mark",
+    "directives.register",
     "directives.mark",
     "milestones.reschedule",
     "milestones.health",

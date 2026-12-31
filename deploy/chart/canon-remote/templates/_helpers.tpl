@@ -52,5 +52,8 @@ app.kubernetes.io/part-of: canon-remote
 {{- $_ := required "settings.signOn needs the list of who may approve: name its Secret in secrets.approvers.name" .Values.secrets.approvers.name -}}
 {{- $_ := set $settings "approversFile" "/etc/canon/approvers/approvers" -}}
 {{- end -}}
+{{- if and $settings.directives .Values.secrets.directives .Values.secrets.directives.name -}}
+{{- $_ := set $settings "directives" (merge (dict "tokenFile" "/etc/canon/directives/token") $settings.directives) -}}
+{{- end -}}
 {{- toYaml $settings -}}
 {{- end -}}

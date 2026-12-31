@@ -422,8 +422,9 @@ What became of the directives a team was given.
 | 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
 |---|---|---|---|---|
 | `canon directives get` | `<id>` | none | 읽기: Show one directive with everything its state stands on | `canon directives get 41 --json` |
-| `canon directives list` | `<n>` (repeatable) | none | 읽기: Say of each directive you name what became of it | `canon directives list 41 42/1 --left --json` |
+| `canon directives list` | `<n>` (optional) (repeatable) | none | 읽기: Say of each directive what became of it | `canon directives list 41 42/1 --left --json` |
 | `canon directives mark` | `<n>`, `<mark>` | `--actor <ACTOR_ID>` | 쓰기: Say of a directive what no work can say | `canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json` |
+| `canon directives register` | none | `--id <ID>`, `--source-ref <REF>`, `--actor <ACTOR_ID>` | 쓰기: Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text) | `canon directives register --id 41 --source-ref chat:msg-1 --actor ada --session s-1 --json` |
 {/* canon:generated cli-directives end */}
 
 canon은 지시를 번호로만 알고 목록을 저장하지 않는다. 그래서 `list`는 받은 번호에만 답한다. `41/2`는 지시 41이 요청한 것 가운데 둘째다. `get`은 번호를 id로 받으므로 `/`를 `~`로 바꾸어 `41~2`로 적는다. 상태의 뜻은 [워크](/ko/concepts/works/#지시가-어디까지-왔는지)에 있다.

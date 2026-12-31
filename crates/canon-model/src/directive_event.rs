@@ -30,16 +30,56 @@ pub struct DirectiveEvent {
     pub content: DirectiveContent,
 }
 
+/// Classification of a registered directive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DirectiveKind {
+    /// Actionable request expected to reach completion (`done`/`merged`/`released`).
+    #[default]
+    Actionable,
+    /// Standing principle or ongoing rule cited by works without a one-off close target.
+    Standing,
+}
+
+impl DirectiveKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            DirectiveKind::Actionable => "actionable",
+            DirectiveKind::Standing => "standing",
+        }
+    }
+}
+
 /// What the line says, by the member `event`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum DirectiveContent {
+    /// The directive was registered in canon's ledger by its external id and source reference (never its text).
+    Registered {
+        source_ref: String,
+        #[serde(default)]
+        directive_kind: DirectiveKind,
+    },
     /// These items of this repository, each `<source>#<item>`, are what it asks for.
     Settled { into: Vec<String> },
     /// An answer ended it.
     Answered {
         /// What can be opened to read the answer.
         decision: String,
+    },
+    /// A pull request implementing this directive was merged.
+    Merged {
+        pr: u64,
+        commit: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repository: Option<String>,
+    },
+    /// A release tag containing the merged change for this directive was pushed.
+    Released {
+        tag: String,
+        commit: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repository: Option<String>,
     },
     /// There is nothing to do.
     Nothing { reason: String },
@@ -51,8 +91,11 @@ impl DirectiveContent {
     /// The value of the member `event`.
     pub const fn name(&self) -> &'static str {
         match self {
+            DirectiveContent::Registered { .. } => "registered",
             DirectiveContent::Settled { .. } => "settled",
             DirectiveContent::Answered { .. } => "answered",
+            DirectiveContent::Merged { .. } => "merged",
+            DirectiveContent::Released { .. } => "released",
             DirectiveContent::Nothing { .. } => "nothing",
             DirectiveContent::Open { .. } => "open",
         }
@@ -92,9 +135,13 @@ mod tests {
     #[test]
     fn every_line_comes_back_as_it_was_written() {
         for content in [
+            json!({"event": "registered", "source_ref": "chat:123", "directive_kind": "actionable"}),
+            json!({"event": "registered", "source_ref": "chat:456", "directive_kind": "standing"}),
             json!({"event": "settled", "into": ["design#login"], "code_commit": "a".repeat(40)}),
             json!({"event": "settled", "into": ["design#login", "design#code"]}),
             json!({"event": "answered", "decision": "#12"}),
+            json!({"event": "merged", "pr": 42, "commit": "a".repeat(40), "repository": "acme/app"}),
+            json!({"event": "released", "tag": "v1.2.3", "commit": "b".repeat(40), "repository": "acme/app"}),
             json!({"event": "nothing", "reason": "it is so already"}),
             json!({"event": "open", "reason": "it falls short"}),
         ] {

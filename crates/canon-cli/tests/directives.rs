@@ -7,8 +7,6 @@ mod hermetic;
 #[path = "support/works_shop.rs"]
 mod works_shop;
 
-use std::process::Output;
-
 use canon_model::paths;
 use serde_json::{Value, json};
 use works_shop::{Server, Shop, git, said, shop, write};
@@ -728,27 +726,56 @@ fn directives_list_01_each_number_once_in_the_order_asked_and_a_long_list_in_a_d
 }
 
 #[test]
-fn directives_list_02_a_call_without_a_number_is_refused() {
+fn directives_list_02_without_numbers_lists_registered_and_known_directives_newest_first() {
     let shop = shop();
-    let refusal = |out: Output| -> Value {
-        assert_eq!(out.status.code(), Some(2), "{}", said(&out));
-        let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
-        answer["error"].clone()
-    };
-    let none = refusal(shop.run("ada", &["directives", "list", "--left", "--json"]));
-    assert_eq!(none["field"], "/directives", "{none:#}");
-    write(shop.repo(), ".home/numbers.json", "{\"directives\": []}");
-    let empty = refusal(shop.run(
+    let empty = shop.ok("ada", &["directives", "list", "--left"]);
+    assert_eq!(
+        empty["directives"].as_array().unwrap().len(),
+        0,
+        "{empty:#}"
+    );
+
+    shop.ok(
         "ada",
         &[
             "directives",
-            "list",
-            "--input",
-            ".home/numbers.json",
-            "--json",
+            "register",
+            "--id",
+            "701",
+            "--source-ref",
+            "chat:msg-701",
+            "--at",
+            "2027-01-01T00:00:00Z",
         ],
-    ));
-    assert_eq!(empty["field"], "/directives", "{empty:#}");
+    );
+    shop.ok(
+        "ada",
+        &[
+            "directives",
+            "register",
+            "--id",
+            "702",
+            "--source-ref",
+            "chat:msg-702",
+            "--directive-kind",
+            "standing",
+            "--at",
+            "2027-01-01T01:00:00Z",
+        ],
+    );
+    let listed = shop.ok("ada", &["directives", "list"]);
+    let rows = listed["directives"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "{listed:#}");
+    assert_eq!(rows[0]["directive"], "702");
+    assert_eq!(rows[0]["directiveKind"], "standing");
+    assert_eq!(rows[1]["directive"], "701");
+    assert_eq!(rows[1]["directiveKind"], "actionable");
+
+    // Standing directives are excluded from `--left` actionable backlog.
+    let left = shop.ok("ada", &["directives", "list", "--left"]);
+    let left_rows = left["directives"].as_array().unwrap();
+    assert_eq!(left_rows.len(), 1, "{left:#}");
+    assert_eq!(left_rows[0]["directive"], "701");
 }
 
 #[test]
@@ -1350,4 +1377,98 @@ fn directive_guards_g1_3_close_validates_evidence_decision_and_without_code_refs
         ],
     );
     assert_eq!(qualified["ok"], true, "{qualified:#}");
+}
+
+#[test]
+fn directives_register_01_idempotent_not_found_and_merged_released_marks() {
+    let shop = shop();
+
+    // Register idempotently by id without storing directive text.
+    let first = shop.ok(
+        "ada",
+        &[
+            "directives",
+            "register",
+            "--id",
+            "801",
+            "--source-ref",
+            "chat:msg-801",
+            "--at",
+            "2027-01-01T00:00:00Z",
+        ],
+    );
+    assert!(first["alreadyRegistered"].is_null(), "{first:#}");
+    let repeat = shop.ok(
+        "ada",
+        &[
+            "directives",
+            "register",
+            "--id",
+            "801",
+            "--source-ref",
+            "chat:msg-801",
+            "--at",
+            "2027-01-01T00:00:00Z",
+        ],
+    );
+    assert_eq!(repeat["alreadyRegistered"], true, "{repeat:#}");
+    assert_eq!(repeat["id"], first["id"]);
+
+    // Once directives are registered, unregistered ids return DIRECTIVE_NOT_FOUND instead of fabricated open.
+    let missing_out = shop.run("ada", &["directives", "get", "99999", "--json"]);
+    assert_eq!(missing_out.status.code(), Some(2), "{}", said(&missing_out));
+    let missing: Value = serde_json::from_slice(&missing_out.stdout).unwrap();
+    assert_eq!(
+        missing["error"]["code"], "DIRECTIVE_NOT_FOUND",
+        "{missing:#}"
+    );
+    let missing_list = shop.run("ada", &["directives", "list", "99999", "--json"]);
+    assert_eq!(
+        missing_list.status.code(),
+        Some(2),
+        "{}",
+        said(&missing_list)
+    );
+    let missing_list_val: Value = serde_json::from_slice(&missing_list.stdout).unwrap();
+    assert_eq!(
+        missing_list_val["error"]["code"], "DIRECTIVE_NOT_FOUND",
+        "{missing_list_val:#}"
+    );
+
+    // Mark merged -> state is merged; mark released -> state is released (never deployed).
+    shop.ok(
+        "ada",
+        &[
+            "directives",
+            "mark",
+            "801",
+            "merged",
+            "--pr",
+            "42",
+            "--rev",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "--release-repo",
+            "acme/shop",
+        ],
+    );
+    let merged = shop.ok("ada", &["directives", "get", "801"]);
+    assert_eq!(merged["directive"]["state"], "merged", "{merged:#}");
+
+    shop.ok(
+        "ada",
+        &[
+            "directives",
+            "mark",
+            "801",
+            "released",
+            "--tag",
+            "v1.2.0",
+            "--rev",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "--release-repo",
+            "acme/shop",
+        ],
+    );
+    let released = shop.ok("ada", &["directives", "get", "801"]);
+    assert_eq!(released["directive"]["state"], "released", "{released:#}");
 }

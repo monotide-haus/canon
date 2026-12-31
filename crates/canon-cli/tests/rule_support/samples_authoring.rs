@@ -10,4 +10,14 @@ pub const SAMPLES: &[(&str, &str, &str)] = &[
     ("items mark", "decision", "#412"),
     ("directives mark", "decision", "#412"),
     ("directives mark", "into", "design#login"),
+    (
+        "directives mark",
+        "rev",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    ),
+    ("directives mark", "tag", "v1.2.0"),
+    ("directives mark", "pr", "42"),
+    ("directives mark", "release-repo", "acme/shop"),
+    ("docs check", "changed-since", "HEAD"),
+    ("docs check", "approval-ref", "approve-1"),
 ];

@@ -23,7 +23,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use canon_model::work_event::WorkState;
-use canon_model::{DirectiveContent, DirectiveEvent};
+use canon_model::{DirectiveContent, DirectiveEvent, DirectiveKind};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -42,6 +42,9 @@ pub enum DirectiveState {
     Answered,
     Nothing,
     Done,
+    Merged,
+    Released,
+    Deployed,
     Open,
     Unknown,
 }
@@ -54,6 +57,9 @@ impl DirectiveState {
             DirectiveState::Answered => "answered",
             DirectiveState::Nothing => "nothing",
             DirectiveState::Done => "done",
+            DirectiveState::Merged => "merged",
+            DirectiveState::Released => "released",
+            DirectiveState::Deployed => "deployed",
             DirectiveState::Open => "open",
             DirectiveState::Unknown => "unknown",
         }
@@ -305,6 +311,90 @@ impl Known {
             || parts_in(&self.closed, number).next().is_some()
     }
 
+    /// Whether at least one directive has been explicitly registered via `directives register`.
+    pub(crate) fn has_registered(&self) -> bool {
+        self.lines
+            .iter()
+            .any(|line| matches!(line.event.content, DirectiveContent::Registered { .. }))
+    }
+
+    /// Earliest registration metadata `(registered_at, source_ref, directive_kind)` for `number`, if registered.
+    pub(crate) fn registered_info(
+        &self,
+        number: &str,
+    ) -> Option<(DateTime<Utc>, &str, DirectiveKind)> {
+        self.lines_of(number).into_iter().find_map(|line| {
+            if let DirectiveContent::Registered {
+                source_ref,
+                directive_kind,
+            } = &line.event.content
+            {
+                Some((line.event.envelope.at, source_ref.as_str(), *directive_kind))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Latest `Merged` event recorded for `number` (after the latest `Open` event, if any).
+    pub(crate) fn latest_merged(&self, number: &str) -> Option<&Line> {
+        let lines = self.lines_of(number);
+        let since_open = lines
+            .iter()
+            .rposition(|l| matches!(l.event.content, DirectiveContent::Open { .. }))
+            .map_or(0, |idx| idx + 1);
+        lines[since_open..]
+            .iter()
+            .rev()
+            .copied()
+            .find(|l| matches!(l.event.content, DirectiveContent::Merged { .. }))
+    }
+
+    /// Latest `Released` event recorded for `number` (after the latest `Open` event, if any).
+    pub(crate) fn latest_released(&self, number: &str) -> Option<&Line> {
+        let lines = self.lines_of(number);
+        let since_open = lines
+            .iter()
+            .rposition(|l| matches!(l.event.content, DirectiveContent::Open { .. }))
+            .map_or(0, |idx| idx + 1);
+        lines[since_open..]
+            .iter()
+            .rev()
+            .copied()
+            .find(|l| matches!(l.event.content, DirectiveContent::Released { .. }))
+    }
+
+    /// All known directives in this index, sorted newest-first by registration or latest activity time.
+    pub(crate) fn all_known_numbers(&self) -> Vec<String> {
+        let mut keys: BTreeSet<&str> = BTreeSet::new();
+        for key in self.named.keys() {
+            let is_registered = self.named.get(key).is_some_and(|n| {
+                n.lines.iter().any(|&idx| {
+                    matches!(
+                        self.lines[idx].event.content,
+                        DirectiveContent::Registered { .. }
+                    )
+                })
+            });
+            let has_parent_in_named = wholes(key).any(|w| self.named.contains_key(w));
+            if is_registered || !has_parent_in_named {
+                keys.insert(key.as_str());
+            }
+        }
+        let mut scored: Vec<(Option<DateTime<Utc>>, String)> = keys
+            .into_iter()
+            .map(|k| {
+                let ts = self
+                    .registered_info(k)
+                    .map(|(at, _, _)| at)
+                    .or_else(|| self.judge(k).moved_at);
+                (ts, k.to_string())
+            })
+            .collect();
+        scored.sort_by(|(a_ts, a_id), (b_ts, b_id)| b_ts.cmp(a_ts).then_with(|| a_id.cmp(b_id)));
+        scored.into_iter().map(|(_, id)| id).collect()
+    }
+
     /// The lines about `number` and about the wholes it is a part of, in order.
     pub(crate) fn lines_of(&self, number: &str) -> Vec<&Line> {
         let mut places: Vec<usize> = std::iter::once(number)
@@ -426,8 +516,13 @@ impl Known {
 
     fn own(&self, number: &str) -> Own<'_> {
         let lines = self.lines_of(number);
-        let last = lines.last().copied();
-        let into = self.into(settled_since(&lines));
+        let status_lines: Vec<&Line> = lines
+            .iter()
+            .copied()
+            .filter(|line| !matches!(line.event.content, DirectiveContent::Registered { .. }))
+            .collect();
+        let last = status_lines.last().copied();
+        let into = self.into(settled_since(&status_lines));
         let open: Vec<&Work> = self.open_works(number).collect();
         if !open.is_empty() {
             return Own {
@@ -454,6 +549,8 @@ impl Known {
                     .filter(|work| work.has_delivered && work.ended_at > since)
                     .collect();
                 let (state, line) = match last.map(|line| &line.event.content) {
+                    Some(DirectiveContent::Released { .. }) => (DirectiveState::Released, last),
+                    Some(DirectiveContent::Merged { .. }) => (DirectiveState::Merged, last),
                     _ if !works.is_empty() => (DirectiveState::Done, None),
                     Some(DirectiveContent::Answered { .. }) => (DirectiveState::Answered, last),
                     Some(DirectiveContent::Nothing { .. }) => (DirectiveState::Nothing, last),

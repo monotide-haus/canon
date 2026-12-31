@@ -428,6 +428,45 @@ pub const SITES: &[Site] = &[
         },
     ),
     site(
+        "directives/mark.rs:record:INPUT_INVALID#1",
+        Kind::Rule {
+            command: "directives mark",
+            rule: "requires",
+            arguments: &["mark", "rev"],
+        },
+    ),
+    site(
+        "directives/mark.rs:record:INPUT_INVALID#2",
+        Kind::Rule {
+            command: "directives mark",
+            rule: "requires",
+            arguments: &["mark", "pr"],
+        },
+    ),
+    site(
+        "directives/mark.rs:record:INPUT_INVALID#3",
+        Kind::Rule {
+            command: "directives mark",
+            rule: "requires",
+            arguments: &["mark", "tag"],
+        },
+    ),
+    site(
+        "directives/mark.rs:record:INPUT_INVALID#4",
+        Kind::Rule {
+            command: "directives mark",
+            rule: "requires",
+            arguments: &["mark", "rev"],
+        },
+    ),
+    site(
+        "directives/register.rs:parse_at:INPUT_INVALID#1",
+        Kind::Validator {
+            command: "directives register",
+            arguments: &["at"],
+        },
+    ),
+    site(
         "works/directive_parts.rs:require_directive_parts:INPUT_INVALID#1",
         Kind::Precondition(
             "reads the repository or server: refuses bare whole-directive references when numbered parts exist",
@@ -435,8 +474,73 @@ pub const SITES: &[Site] = &[
     ),
     // canon docs check
     site(
-        "docs_check.rs:build:INPUT_INVALID#1",
+        "docs_check.rs:build_at:INPUT_INVALID#1",
         Kind::Unreachable("clap requires at least one path operand on `docs check`"),
+    ),
+    site(
+        "docs_check.rs:parse_changed_since:INPUT_INVALID#1",
+        Kind::Rule {
+            command: "docs check",
+            rule: "requires",
+            arguments: &["until", "changed-since"],
+        },
+    ),
+    site(
+        "docs_check.rs:parse_changed_since:INPUT_INVALID#2",
+        Kind::Rule {
+            command: "docs check",
+            rule: "requires",
+            arguments: &["approval-ref", "changed-since"],
+        },
+    ),
+    site(
+        "docs_check.rs:parse_changed_since:INPUT_INVALID#3",
+        Kind::Domain {
+            command: "docs check",
+            argument: "changed-since",
+        },
+    ),
+    site(
+        "docs_check.rs:parse_changed_since:INPUT_INVALID#4",
+        Kind::Rule {
+            command: "docs check",
+            rule: "requires",
+            arguments: &["changed-since", "until"],
+        },
+    ),
+    site(
+        "docs_check.rs:parse_changed_since:INPUT_INVALID#5",
+        Kind::Rule {
+            command: "docs check",
+            rule: "requires",
+            arguments: &["changed-since", "approval-ref"],
+        },
+    ),
+    site(
+        "docs_check.rs:parse_changed_since:INPUT_INVALID#6",
+        Kind::Domain {
+            command: "docs check",
+            argument: "approval-ref",
+        },
+    ),
+    site(
+        "docs_check.rs:parse_changed_since:INPUT_INVALID#7",
+        Kind::Validator {
+            command: "docs check",
+            arguments: &["until"],
+        },
+    ),
+    site(
+        "docs_check.rs:resolve_git_root:INPUT_INVALID#1",
+        Kind::Precondition(
+            "reads the filesystem and git metadata to locate the repository root for `--changed-since`",
+        ),
+    ),
+    site(
+        "docs_check.rs:verify_git_rev:INPUT_INVALID#1",
+        Kind::Precondition(
+            "reads git refs/objects in the repository to verify that `--changed-since` names an existing commit",
+        ),
     ),
     // changes create
     site(

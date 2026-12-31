@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod checks;
 pub mod code;
 pub mod config;
+pub mod directives_text;
 pub mod errors;
 pub mod git;
 pub mod github;

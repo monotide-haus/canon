@@ -81,6 +81,9 @@ spec:
             {{- if $settings.githubApp }}
             - {name: github-app, mountPath: /etc/canon/github, readOnly: true}
             {{- end }}
+            {{- if and $settings.directives .Values.secrets.directives .Values.secrets.directives.name }}
+            - {name: directives, mountPath: /etc/canon/directives, readOnly: true}
+            {{- end }}
             {{- if $platform }}
             - {name: platform, mountPath: /etc/canon/platform, readOnly: true}
             {{- end }}
@@ -153,6 +156,16 @@ spec:
               - {key: {{ .appIdKey }}, path: app-id}
               - {key: {{ .privateKeyKey }}, path: private-key.pem}
               - {key: {{ .webhookSecretKey }}, path: webhook-secret}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.secrets.directives }}
+        {{- if and $settings.directives .name }}
+        - name: directives
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - {key: {{ .tokenKey }}, path: token}
         {{- end }}
         {{- end }}
         {{- if $platform }}

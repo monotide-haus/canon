@@ -431,6 +431,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "directives/mod.rs",
         &[
+            "directives register",
             "directives list",
             "directives get",
             "directives mark",
@@ -439,6 +440,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works describe",
         ],
     ),
+    ("directives/register.rs", &["directives register"]),
     ("directives/list.rs", &["directives list", "directives get"]),
     ("directives/mark.rs", &["directives mark"]),
     (
@@ -497,6 +499,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "items defer",
             "items mark",
             "directives mark",
+            "directives register",
         ],
     ),
     ("items/replace.rs", &["items replace"]),
@@ -659,6 +662,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "works/record.rs",
         &[
             "directives mark",
+            "directives register",
             "items replace",
             "items defer",
             "items mark",

@@ -77,6 +77,27 @@
   },
   "oneOf": [
     {
+      "description": "The directive was registered in canon's ledger by its external id and source reference (never its text).",
+      "type": "object",
+      "properties": {
+        "directive_kind": {
+          "$ref": "#/$defs/DirectiveKind",
+          "default": "actionable"
+        },
+        "event": {
+          "type": "string",
+          "const": "registered"
+        },
+        "source_ref": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "source_ref"
+      ]
+    },
+    {
       "description": "These items of this repository, each `<source>#<item>`, are what it asks for.",
       "type": "object",
       "properties": {
@@ -112,6 +133,62 @@
       "required": [
         "event",
         "decision"
+      ]
+    },
+    {
+      "description": "A pull request implementing this directive was merged.",
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string",
+          "const": "merged"
+        },
+        "pr": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "pr",
+        "commit"
+      ]
+    },
+    {
+      "description": "A release tag containing the merged change for this directive was pushed.",
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string",
+          "const": "released"
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "tag",
+        "commit"
       ]
     },
     {
@@ -237,6 +314,21 @@
       "description": "ULID (Crockford base32, 26 chars) — joins: directive event ↔ the state of its directive",
       "type": "string",
       "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "DirectiveKind": {
+      "description": "Classification of a registered directive.",
+      "oneOf": [
+        {
+          "description": "Actionable request expected to reach completion (`done`/`merged`/`released`).",
+          "type": "string",
+          "const": "actionable"
+        },
+        {
+          "description": "Standing principle or ongoing rule cited by works without a one-off close target.",
+          "type": "string",
+          "const": "standing"
+        }
+      ]
     },
     "PassedRefusal": {
       "description": "One refusal advisory mode turned into a warning.",

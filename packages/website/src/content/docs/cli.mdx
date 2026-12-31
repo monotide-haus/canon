@@ -418,8 +418,9 @@ What became of the directives a team was given.
 | Command | Operands | Required options | Effect | Example |
 |---|---|---|---|---|
 | `canon directives get` | `<id>` | none | read: Show one directive with everything its state stands on | `canon directives get 41 --json` |
-| `canon directives list` | `<n>` (repeatable) | none | read: Say of each directive you name what became of it | `canon directives list 41 42/1 --left --json` |
+| `canon directives list` | `<n>` (optional) (repeatable) | none | read: Say of each directive what became of it | `canon directives list 41 42/1 --left --json` |
 | `canon directives mark` | `<n>`, `<mark>` | `--actor <ACTOR_ID>` | write: Say of a directive what no work can say | `canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json` |
+| `canon directives register` | none | `--id <ID>`, `--source-ref <REF>`, `--actor <ACTOR_ID>` | write: Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text) | `canon directives register --id 41 --source-ref chat:msg-1 --actor ada --session s-1 --json` |
 {/* canon:generated cli-directives end */}
 
 canon knows a directive by its number and keeps no list of them, so `list` answers for the numbers you give. `41/2` is the second thing directive 41 asks for. `get` takes the number as an id, with `/` written `~`: `41~2`. [Works](/concepts/works/#what-became-of-a-directive) says what each state means.

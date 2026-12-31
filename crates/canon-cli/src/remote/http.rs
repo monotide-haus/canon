@@ -66,7 +66,15 @@ pub struct Answer {
     pub version: Option<String>,
     /// The most bytes one file may hold, when it was asked for that.
     pub upload_limit: Option<u64>,
+    /// Wait requested by HTTP `Retry-After` (delta-seconds, clamped), when present.
+    pub retry_after: Option<Duration>,
     pub body: Vec<u8>,
+}
+
+/// Parse HTTP `Retry-After` delta-seconds (clamped to `[1, 60]` seconds).
+fn parse_retry_after(raw: Option<&str>) -> Option<Duration> {
+    let secs = raw?.trim().parse::<u64>().ok()?;
+    Some(Duration::from_secs(secs.clamp(1, 60)))
 }
 
 /// A repository of a canon server, and the credential kept for that server.
@@ -82,7 +90,14 @@ pub struct Server<'a> {
 #[derive(Debug)]
 pub enum NoAnswer {
     /// The server is not there, or could not do its work now. `sent` when it may have recorded a write all the same.
-    Away { error: CliError, sent: bool },
+    Away {
+        error: CliError,
+        sent: bool,
+        retry_after: Option<Duration>,
+        /// True when the server or a proxy returned HTTP 429/5xx (warranting read-level patience).
+        /// False for client-side timeouts (`Timeout::Global`), refused connections, or DNS errors.
+        transient_http: bool,
+    },
     /// What answered refused.
     Refused(CliError),
 }
@@ -91,8 +106,13 @@ impl NoAnswer {
     /// `answer` as the refusal it is; one that says that the server could not do its work leaves open what it did.
     pub fn of(answer: &Answer, address: &Address, sent: bool) -> NoAnswer {
         let error = refusal(answer, address);
-        if answer.status >= 500 {
-            NoAnswer::Away { error, sent }
+        if answer.status >= 500 || answer.status == 429 {
+            NoAnswer::Away {
+                error,
+                sent: sent && answer.status != 429,
+                retry_after: answer.retry_after,
+                transient_http: true,
+            }
         } else {
             NoAnswer::Refused(error)
         }
@@ -116,6 +136,8 @@ struct Lost {
     why: String,
     sent: bool,
     again: bool,
+    retry_after: Option<Duration>,
+    transient_http: bool,
 }
 
 impl<'a> Server<'a> {
@@ -179,11 +201,13 @@ impl<'a> Server<'a> {
             };
             sent |= lost.sent;
             match pause.filter(|_| lost.again) {
-                Some(pause) => std::thread::sleep(pause),
+                Some(pause) => std::thread::sleep(lost.retry_after.unwrap_or(pause)),
                 None => {
                     return Err(NoAnswer::Away {
                         error: self.unavailable(&lost.why, sent, request.is_upload()),
                         sent: sent && !request.is_upload(),
+                        retry_after: lost.retry_after,
+                        transient_http: lost.transient_http,
                     });
                 }
             }
@@ -223,6 +247,8 @@ impl<'a> Server<'a> {
                     why: format!("the request cannot be written: {error}"),
                     sent: false,
                     again: false,
+                    retry_after: None,
+                    transient_http: false,
                 });
             }
         };
@@ -237,15 +263,18 @@ impl<'a> Server<'a> {
         let version = header(server::VERSION_HEADER);
         let upload_limit =
             header(server::UPLOAD_LIMIT_HEADER).and_then(|limit| limit.trim().parse().ok());
+        let retry_after = parse_retry_after(header("Retry-After").as_deref());
         match header(server::SURFACE_HEADER) {
             Some(surface) if surface == server::SURFACE => {}
             None if status == 413 => return Ok(Err(stopped_before(request))),
-            // something in front of the server says that the server is not there
-            None if status >= 500 => {
+            // something in front of the server says that the server is not there or rate-limited
+            None if status >= 500 || status == 429 => {
                 return Err(Lost {
                     why: format!("HTTP {status} from what stands in front of it"),
-                    sent: true,
+                    sent: status != 429,
                     again: true,
+                    retry_after,
+                    transient_http: true,
                 });
             }
             other => return Ok(Err(unsupported(other.as_deref(), version.as_deref()))),
@@ -260,6 +289,7 @@ impl<'a> Server<'a> {
             status,
             version,
             upload_limit,
+            retry_after,
             body,
         }))
     }
@@ -317,6 +347,8 @@ fn lost(error: &ureq::Error, wait: Duration) -> Lost {
                 | Error::InvalidProxyUrl
                 | Error::Timeout(Timeout::Global)
         ),
+        retry_after: None,
+        transient_http: false,
     }
 }
 
@@ -434,6 +466,7 @@ mod tests {
             status,
             version: None,
             upload_limit: None,
+            retry_after: None,
             body: body.as_bytes().to_vec(),
         };
         let address = Address {
@@ -569,5 +602,41 @@ mod tests {
             WAIT > run + turn,
             "{run:?} for a run and {turn:?} for its turn"
         );
+    }
+
+    #[test]
+    fn retry_after_and_transient_status_codes_are_retryable() {
+        assert_eq!(parse_retry_after(Some("5")), Some(Duration::from_secs(5)));
+        assert_eq!(
+            parse_retry_after(Some(" 12 ")),
+            Some(Duration::from_secs(12))
+        );
+        assert_eq!(
+            parse_retry_after(Some("999")),
+            Some(Duration::from_secs(60))
+        );
+        assert_eq!(parse_retry_after(Some("0")), Some(Duration::from_secs(1)));
+        assert_eq!(parse_retry_after(Some("not-a-number")), None);
+        assert_eq!(parse_retry_after(None), None);
+
+        let address = Address {
+            server: "https://canon.example.com".to_string(),
+            repository: "acme/widget".to_string(),
+        };
+        for status in [429u16, 503, 504] {
+            let answer = Answer {
+                status,
+                version: None,
+                upload_limit: None,
+                retry_after: Some(Duration::from_secs(3)),
+                body: br#"{"error":{"code":"REMOTE_UNAVAILABLE","message":"busy"}}"#.to_vec(),
+            };
+            match NoAnswer::of(&answer, &address, false) {
+                NoAnswer::Away { retry_after, .. } => {
+                    assert_eq!(retry_after, Some(Duration::from_secs(3)));
+                }
+                NoAnswer::Refused(e) => panic!("expected Away for HTTP {status}, got {e:?}"),
+            }
+        }
     }
 }

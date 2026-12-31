@@ -318,7 +318,9 @@ impl Away<'_> {
                 }
                 // what keeps this one from being sent, a missing token say, is said of the command itself
                 Err(NoAnswer::Refused(_) | NoAnswer::Away { sent: true, .. }) => return None,
-                Err(NoAnswer::Away { error, sent: false }) => return Some(error),
+                Err(NoAnswer::Away {
+                    error, sent: false, ..
+                }) => return Some(error),
             }
         }
         None
@@ -498,7 +500,12 @@ impl Away<'_> {
         let unreachable = self.send_kept(&replaced);
         let is_early = !is_opening && self.waits_to_open(&work);
         let answer = match unreachable {
-            Some(error) => Err(NoAnswer::Away { error, sent: false }),
+            Some(error) => Err(NoAnswer::Away {
+                error,
+                sent: false,
+                retry_after: None,
+                transient_http: false,
+            }),
             None if is_early => {
                 entry.note(|call| call.maybe_taken = false);
                 self.said
@@ -537,7 +544,7 @@ impl Away<'_> {
                 self.refused_now(entry, refusal_in(&error), was_kept);
                 Err(error)
             }
-            Err(NoAnswer::Away { error, sent }) => {
+            Err(NoAnswer::Away { error, sent, .. }) => {
                 if !sent && !was_kept {
                     entry.note(|call| call.maybe_taken = false);
                 }

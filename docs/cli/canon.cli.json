@@ -722,13 +722,19 @@
           {
             "effect": "read",
             "operation": "directives.list",
-            "summary": "Say of each directive you name what became of it: its state, the works and the line it stands on, and when it last moved"
+            "summary": "Say of each directive what became of it: its state, the works and the line it stands on, and when it last moved"
           },
           {
             "effect": "write",
             "on": "collection",
             "operation": "directives.mark",
-            "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that there is nothing to do, or that it is open again"
+            "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that a PR merged or release tag shipped, that there is nothing to do, or that it is open again"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "directives.register",
+            "summary": "Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text)"
           },
           {
             "effect": "write",
@@ -3415,6 +3421,11 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "deployed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
               "done": {
                 "format": "uint",
                 "minimum": 0,
@@ -3425,12 +3436,22 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "merged": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
               "nothing": {
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "open": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "released": {
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -3455,6 +3476,9 @@
               "total",
               "open",
               "inWork",
+              "merged",
+              "released",
+              "deployed",
               "settled",
               "done",
               "answered",
@@ -4771,6 +4795,21 @@
             ],
             "type": "object"
           },
+          "DirectiveKind": {
+            "description": "Classification of a registered directive.",
+            "oneOf": [
+              {
+                "const": "actionable",
+                "description": "Actionable request expected to reach completion (`done`/`merged`/`released`).",
+                "type": "string"
+              },
+              {
+                "const": "standing",
+                "description": "Standing principle or ongoing rule cited by works without a one-off close target.",
+                "type": "string"
+              }
+            ]
+          },
           "DirectiveLine": {
             "description": "One directive, its state and what that stands on.",
             "properties": {
@@ -4792,6 +4831,17 @@
               },
               "directive": {
                 "type": "string"
+              },
+              "directiveKind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Classification (`actionable` or `standing`) recorded when registered."
               },
               "id": {
                 "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that `get` cannot take, because it holds a\ncharacter an id cannot hold or because that id is another number. The line then shows all that `get` would.",
@@ -4818,6 +4868,17 @@
                 ],
                 "description": "The line that decides."
               },
+              "merged": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveMerged"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Latest merged PR recorded for this directive."
+              },
               "movedAt": {
                 "description": "When something last happened to it; absent when nothing did.",
                 "format": "date-time",
@@ -4842,6 +4903,32 @@
                 },
                 "type": "array"
               },
+              "registeredAt": {
+                "description": "Timestamp recorded when registered.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveReleased"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Latest release tag recorded for this directive."
+              },
+              "sourceRef": {
+                "description": "Provenance reference recorded when the directive was registered.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "state": {
                 "$ref": "#/schemas/DirectiveState"
               },
@@ -4859,6 +4946,35 @@
             ],
             "type": "object"
           },
+          "DirectiveMerged": {
+            "description": "Merged PR evidence recorded for a directive.",
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "pr": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "repository": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "pr",
+              "commit",
+              "at"
+            ],
+            "type": "object"
+          },
           "DirectivePart": {
             "description": "One of the things a directive asks for.",
             "properties": {
@@ -4872,6 +4988,33 @@
             "required": [
               "directive",
               "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveReleased": {
+            "description": "Release tag evidence recorded for a directive (distinct from live deployment).",
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "repository": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tag": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tag",
+              "commit",
+              "at"
             ],
             "type": "object"
           },
@@ -4936,6 +5079,9 @@
               "answered",
               "nothing",
               "done",
+              "merged",
+              "released",
+              "deployed",
               "open",
               "unknown"
             ],
@@ -17363,6 +17509,7 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "DIRECTIVE_NOT_FOUND",
           "IDEMPOTENCY_KEY_CONFLICT",
           "ITEM_SOURCE_INVALID",
           "MIGRATION_CONFLICT",
@@ -17547,6 +17694,21 @@
             ],
             "type": "object"
           },
+          "DirectiveKind": {
+            "description": "Classification of a registered directive.",
+            "oneOf": [
+              {
+                "const": "actionable",
+                "description": "Actionable request expected to reach completion (`done`/`merged`/`released`).",
+                "type": "string"
+              },
+              {
+                "const": "standing",
+                "description": "Standing principle or ongoing rule cited by works without a one-off close target.",
+                "type": "string"
+              }
+            ]
+          },
           "DirectiveLine": {
             "description": "One directive, its state and what that stands on.",
             "properties": {
@@ -17568,6 +17730,17 @@
               },
               "directive": {
                 "type": "string"
+              },
+              "directiveKind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Classification (`actionable` or `standing`) recorded when registered."
               },
               "id": {
                 "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that `get` cannot take, because it holds a\ncharacter an id cannot hold or because that id is another number. The line then shows all that `get` would.",
@@ -17594,6 +17767,17 @@
                 ],
                 "description": "The line that decides."
               },
+              "merged": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveMerged"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Latest merged PR recorded for this directive."
+              },
               "movedAt": {
                 "description": "When something last happened to it; absent when nothing did.",
                 "format": "date-time",
@@ -17618,6 +17802,32 @@
                 },
                 "type": "array"
               },
+              "registeredAt": {
+                "description": "Timestamp recorded when registered.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveReleased"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Latest release tag recorded for this directive."
+              },
+              "sourceRef": {
+                "description": "Provenance reference recorded when the directive was registered.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "state": {
                 "$ref": "#/schemas/DirectiveState"
               },
@@ -17635,6 +17845,35 @@
             ],
             "type": "object"
           },
+          "DirectiveMerged": {
+            "description": "Merged PR evidence recorded for a directive.",
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "pr": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "repository": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "pr",
+              "commit",
+              "at"
+            ],
+            "type": "object"
+          },
           "DirectivePart": {
             "description": "One of the things a directive asks for.",
             "properties": {
@@ -17648,6 +17887,33 @@
             "required": [
               "directive",
               "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveReleased": {
+            "description": "Release tag evidence recorded for a directive (distinct from live deployment).",
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "repository": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tag": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tag",
+              "commit",
+              "at"
             ],
             "type": "object"
           },
@@ -17712,6 +17978,9 @@
               "answered",
               "nothing",
               "done",
+              "merged",
+              "released",
+              "deployed",
               "open",
               "unknown"
             ],
@@ -17849,16 +18118,15 @@
             "domain": {
               "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
             },
-            "help": "The numbers of the directives as their ledger has them, `<number>/<n>` for the nth thing one asks for",
+            "help": "Optional directive numbers to inspect; when omitted, lists every registered or known directive newest-first",
             "name": "directives",
-            "repeatable": true,
-            "required": true
+            "repeatable": true
           },
           {
             "cli": {
               "valueName": "STATE"
             },
-            "help": "Only those in this state: `in_work` when an open work names it, `done` when the work ended with a result or everything it is settled into was built, `settled` while that is not so, `answered` and `nothing` as a line says, `unknown` when something could not be read, `open` for all others",
+            "help": "Only those in this state: `in_work`, `done`, `merged`, `released`, `deployed`, `settled`, `answered`, `nothing`, `unknown`, `open`",
             "name": "directiveState",
             "possibleValues": [
               "in_work",
@@ -17866,12 +18134,30 @@
               "answered",
               "nothing",
               "done",
+              "merged",
+              "released",
+              "deployed",
               "open",
               "unknown"
             ],
             "valueType": "enum",
             "x-canon": {
               "option": "--directive-state"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KIND"
+            },
+            "help": "Only directives of this kind (`actionable` or `standing`)",
+            "name": "directiveKind",
+            "possibleValues": [
+              "actionable",
+              "standing"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--directive-kind"
             }
           },
           {
@@ -17938,6 +18224,7 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "DIRECTIVE_NOT_FOUND",
           "IDEMPOTENCY_KEY_CONFLICT",
           "ITEM_SOURCE_INVALID",
           "MIGRATION_CONFLICT",
@@ -17982,7 +18269,7 @@
             "schemaRef": "#/schemas/DirectiveListReport"
           }
         ],
-        "summary": "Say of each directive you name what became of it: its state, the works and the line it stands on, and when it last moved",
+        "summary": "Say of each directive what became of it: its state, the works and the line it stands on, and when it last moved",
         "validators": [
           {
             "arguments": [
@@ -18094,6 +18381,21 @@
             ],
             "type": "object"
           },
+          "DirectiveKind": {
+            "description": "Classification of a registered directive.",
+            "oneOf": [
+              {
+                "const": "actionable",
+                "description": "Actionable request expected to reach completion (`done`/`merged`/`released`).",
+                "type": "string"
+              },
+              {
+                "const": "standing",
+                "description": "Standing principle or ongoing rule cited by works without a one-off close target.",
+                "type": "string"
+              }
+            ]
+          },
           "DirectiveLine": {
             "description": "One directive, its state and what that stands on.",
             "properties": {
@@ -18115,6 +18417,17 @@
               },
               "directive": {
                 "type": "string"
+              },
+              "directiveKind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Classification (`actionable` or `standing`) recorded when registered."
               },
               "id": {
                 "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that `get` cannot take, because it holds a\ncharacter an id cannot hold or because that id is another number. The line then shows all that `get` would.",
@@ -18141,6 +18454,17 @@
                 ],
                 "description": "The line that decides."
               },
+              "merged": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveMerged"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Latest merged PR recorded for this directive."
+              },
               "movedAt": {
                 "description": "When something last happened to it; absent when nothing did.",
                 "format": "date-time",
@@ -18164,6 +18488,32 @@
                   "$ref": "#/schemas/DirectivePart"
                 },
                 "type": "array"
+              },
+              "registeredAt": {
+                "description": "Timestamp recorded when registered.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "released": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveReleased"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Latest release tag recorded for this directive."
+              },
+              "sourceRef": {
+                "description": "Provenance reference recorded when the directive was registered.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "state": {
                 "$ref": "#/schemas/DirectiveState"
@@ -18222,6 +18572,35 @@
             "title": "DirectiveListReport",
             "type": "object"
           },
+          "DirectiveMerged": {
+            "description": "Merged PR evidence recorded for a directive.",
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "pr": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "repository": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "pr",
+              "commit",
+              "at"
+            ],
+            "type": "object"
+          },
           "DirectivePart": {
             "description": "One of the things a directive asks for.",
             "properties": {
@@ -18235,6 +18614,33 @@
             "required": [
               "directive",
               "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveReleased": {
+            "description": "Release tag evidence recorded for a directive (distinct from live deployment).",
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "repository": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tag": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tag",
+              "commit",
+              "at"
             ],
             "type": "object"
           },
@@ -18299,6 +18705,9 @@
               "answered",
               "nothing",
               "done",
+              "merged",
+              "released",
+              "deployed",
               "open",
               "unknown"
             ],
@@ -18375,26 +18784,36 @@
                 "description": "Resume after the last record of the previous page (the `nextCursor` it reported)",
                 "type": "string"
               },
+              "directiveKind": {
+                "description": "Only directives of this kind (`actionable` or `standing`)",
+                "enum": [
+                  "actionable",
+                  "standing"
+                ],
+                "type": "string"
+              },
               "directiveState": {
-                "description": "Only those in this state: `in_work` when an open work names it, `done` when the work ended with a result or everything it is settled into was built, `settled` while that is not so, `answered` and `nothing` as a line says, `unknown` when something could not be read, `open` for all others",
+                "description": "Only those in this state: `in_work`, `done`, `merged`, `released`, `deployed`, `settled`, `answered`, `nothing`, `unknown`, `open`",
                 "enum": [
                   "in_work",
                   "settled",
                   "answered",
                   "nothing",
                   "done",
+                  "merged",
+                  "released",
+                  "deployed",
                   "open",
                   "unknown"
                 ],
                 "type": "string"
               },
               "directives": {
-                "description": "The numbers of the directives as their ledger has them, `<number>/<n>` for the nth thing one asks for",
+                "description": "Optional directive numbers to inspect; when omitted, lists every registered or known directive newest-first",
                 "items": {
                   "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
                   "type": "string"
                 },
-                "minItems": 1,
                 "type": "array"
               },
               "left": {
@@ -18413,9 +18832,6 @@
                 "type": "string"
               }
             },
-            "required": [
-              "directives"
-            ],
             "type": "object"
           },
           "ItemState": {
@@ -18479,11 +18895,13 @@
             "cli": {
               "position": 1
             },
-            "help": "`settled`: items of this repository are what it asks for, with --into; `answered`: an answer ended it, or what there is will do, with --decision; `nothing`: there is nothing to do, with --reason; `open`: it is open again, with --reason, and no earlier line and no finished work counts any more",
+            "help": "`settled` (with `--into`), `answered` (with `--decision`), `merged` (with `--pr` and `--rev`), `released` (with `--tag` and `--rev`), `nothing` (with `--reason`), or `open` (with `--reason`)",
             "name": "mark",
             "possibleValues": [
               "settled",
               "answered",
+              "merged",
+              "released",
               "nothing",
               "open"
             ],
@@ -18528,6 +18946,53 @@
             "name": "reason",
             "x-canon": {
               "option": "--reason"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "minimum": 1
+            },
+            "help": "Pull request number that merged the change for `merged`",
+            "name": "pr",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--pr"
+            }
+          },
+          {
+            "help": "Git commit SHA for `merged` or `released`",
+            "name": "rev",
+            "x-canon": {
+              "option": "--rev"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Release tag name for `released` (e.g. `v1.2.0`)",
+            "name": "tag",
+            "x-canon": {
+              "option": "--tag"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Repository (`<owner>/<name>`) where the PR merged or release tag was pushed",
+            "name": "releaseRepo",
+            "x-canon": {
+              "option": "--release-repo"
             }
           },
           {
@@ -18611,6 +19076,32 @@
           {
             "if": {
               "in": [
+                "merged"
+              ],
+              "name": "mark"
+            },
+            "require": [
+              "pr",
+              "rev"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "in": [
+                "released"
+              ],
+              "name": "mark"
+            },
+            "require": [
+              "tag",
+              "rev"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "in": [
                 "nothing",
                 "open"
               ],
@@ -18628,6 +19119,8 @@
             "if": {
               "in": [
                 "answered",
+                "merged",
+                "released",
                 "nothing",
                 "open"
               ],
@@ -18642,6 +19135,8 @@
             "if": {
               "in": [
                 "settled",
+                "merged",
+                "released",
                 "nothing",
                 "open"
               ],
@@ -18656,7 +19151,71 @@
             "if": {
               "in": [
                 "settled",
-                "answered"
+                "answered",
+                "merged",
+                "released"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "pr"
+            ],
+            "if": {
+              "in": [
+                "settled",
+                "answered",
+                "released",
+                "nothing",
+                "open"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "tag"
+            ],
+            "if": {
+              "in": [
+                "settled",
+                "answered",
+                "merged",
+                "nothing",
+                "open"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "rev"
+            ],
+            "if": {
+              "in": [
+                "settled",
+                "answered",
+                "nothing",
+                "open"
+              ],
+              "name": "mark"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "releaseRepo"
+            ],
+            "if": {
+              "in": [
+                "settled",
+                "answered",
+                "nothing",
+                "open"
               ],
               "name": "mark"
             },
@@ -18736,7 +19295,7 @@
             "when": "--input is an array or NDJSON"
           }
         ],
-        "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that there is nothing to do, or that it is open again",
+        "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that a PR merged or release tag shipped, that there is nothing to do, or that it is open again",
         "validators": [
           {
             "arguments": [
@@ -19054,18 +19613,554 @@
                 "type": "array"
               },
               "mark": {
-                "description": "`settled`: items of this repository are what it asks for, with --into; `answered`: an answer ended it, or what there is will do, with --decision; `nothing`: there is nothing to do, with --reason; `open`: it is open again, with --reason, and no earlier line and no finished work counts any more",
+                "description": "`settled` (with `--into`), `answered` (with `--decision`), `merged` (with `--pr` and `--rev`), `released` (with `--tag` and `--rev`), `nothing` (with `--reason`), or `open` (with `--reason`)",
                 "enum": [
                   "settled",
                   "answered",
+                  "merged",
+                  "released",
                   "nothing",
                   "open"
                 ],
                 "type": "string"
               },
+              "pr": {
+                "description": "Pull request number that merged the change for `merged`",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
               "reason": {
                 "description": "Why, in one line and your own words. It stays in the records for good, so it is no place for what somebody said",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "releaseRepo": {
+                "description": "Repository (`<owner>/<name>`) where the PR merged or release tag was pushed",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "rev": {
+                "description": "Git commit SHA for `merged` or `released`",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "tag": {
+                "description": "Release tag name for `released` (e.g. `v1.2.0`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "directive",
+              "mark",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "directives.register"
+      },
+      "data": {
+        "arguments": [
+          {
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The directive id as its source ledger has it",
+            "name": "id",
+            "required": true,
+            "x-canon": {
+              "option": "--id"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Provenance reference where the directive originated (never the directive text)",
+            "name": "sourceRef",
+            "required": true,
+            "x-canon": {
+              "option": "--source-ref"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KIND"
+            },
+            "default": "actionable",
+            "help": "Classification of the directive: `actionable` (default) or `standing`",
+            "name": "directiveKind",
+            "possibleValues": [
+              "actionable",
+              "standing"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--directive-kind"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TIMESTAMP"
+            },
+            "domain": {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$"
+            },
+            "help": "RFC 3339 timestamp when the directive was issued (defaults to now)",
+            "name": "at",
+            "x-canon": {
+              "option": "--at"
+            }
+          },
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--dry-run"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "A repeat of this call with the same key records nothing new and gives the same answer",
+            "name": "idempotencyKey",
+            "x-canon": {
+              "option": "--idempotency-key"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "ITEM_LINE_CONFLICT",
+          "ITEM_NOT_FOUND",
+          "ITEM_SOURCE_INVALID",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_RECORD_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "id": "41",
+            "session": "s-1",
+            "sourceRef": "chat:msg-1"
+          }
+        ],
+        "idempotency": "replay-safe",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "directives.register",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/DirectiveRegisterReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchDirectiveRegisterReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text)",
+        "validators": [
+          {
+            "arguments": [
+              "id"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          },
+          {
+            "arguments": [
+              "at"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "Reads the value as RFC 3339: a date (`2030-01-01`, UTC midnight) or a date-time (`2030-01-01T10:00:00Z`); the date must exist on the calendar: `2026-02-30` is refused."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "directives.register",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "directives.register",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "id": "directive:41",
+              "session": "s1",
+              "sourceRef": "chat:msg-1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "at": "2026-02-30T00:00:00Z",
+              "id": "41",
+              "session": "s1",
+              "sourceRef": "chat:msg-1"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "id": "41",
+              "session": "s1",
+              "sourceRef": "chat:msg-1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "41",
+              "sourceRef": "chat:msg-1"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchDirectiveRegisterReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "BatchDirectiveRegisterReportDirectiveRegisterReport": {
+            "description": "What `canon directives register` recorded or found already registered.",
+            "properties": {
+              "alreadyRegistered": {
+                "type": "boolean"
+              },
+              "directive": {
+                "type": "string"
+              },
+              "directiveKind": {
+                "$ref": "#/schemas/DirectiveKind"
+              },
+              "dryRun": {
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The id of the registration record; absent with `--dry-run` for a new registration.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "registeredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "sourceRef": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "directive",
+              "sourceRef",
+              "directiveKind",
+              "registeredAt"
+            ],
+            "type": "object"
+          },
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BatchDirectiveRegisterReportDirectiveRegisterReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "DirectiveKind": {
+            "description": "Classification of a registered directive.",
+            "oneOf": [
+              {
+                "const": "actionable",
+                "description": "Actionable request expected to reach completion (`done`/`merged`/`released`).",
+                "type": "string"
+              },
+              {
+                "const": "standing",
+                "description": "Standing principle or ongoing rule cited by works without a one-off close target.",
+                "type": "string"
+              }
+            ]
+          },
+          "DirectiveRegisterReport": {
+            "description": "What `canon directives register` recorded or found already registered.",
+            "properties": {
+              "alreadyRegistered": {
+                "type": "boolean"
+              },
+              "directive": {
+                "type": "string"
+              },
+              "directiveKind": {
+                "$ref": "#/schemas/DirectiveKind"
+              },
+              "dryRun": {
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The id of the registration record; absent with `--dry-run` for a new registration.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "registeredAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "sourceRef": {
+                "type": "string"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "directive",
+              "sourceRef",
+              "directiveKind",
+              "registeredAt"
+            ],
+            "title": "DirectiveRegisterReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "at": {
+                "description": "RFC 3339 timestamp when the directive was issued (defaults to now)",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$",
+                "type": "string"
+              },
+              "directiveKind": {
+                "default": "actionable",
+                "description": "Classification of the directive: `actionable` (default) or `standing`",
+                "enum": [
+                  "actionable",
+                  "standing"
+                ],
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The directive id as its source ledger has it",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "description": "A repeat of this call with the same key records nothing new and gives the same answer",
+                "pattern": "^[!-~]{1,255}$",
                 "type": "string"
               },
               "repo": {
@@ -19076,11 +20171,16 @@
                 "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
+              },
+              "sourceRef": {
+                "description": "Provenance reference where the directive originated (never the directive text)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
               }
             },
             "required": [
-              "directive",
-              "mark",
+              "id",
+              "sourceRef",
               "actor"
             ],
             "type": "object"
@@ -21408,36 +22508,87 @@
               "option": "--supersedes"
             }
           },
+          {
+            "cli": {
+              "valueName": "REV"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Grandfather unchanged-section errors already present at this git revision (requires `--until` and `--approval-ref`)",
+            "name": "changedSince",
+            "x-canon": {
+              "option": "--changed-since"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TIMESTAMP"
+            },
+            "domain": {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$"
+            },
+            "help": "RFC 3339 deadline after which `--changed-since` expires and all sections must pass with zero errors",
+            "name": "until",
+            "x-canon": {
+              "option": "--until"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Approval reference authorizing the temporary `--changed-since` migration window",
+            "name": "approvalRef",
+            "x-canon": {
+              "option": "--approval-ref"
+            }
+          },
           "as"
+        ],
+        "constraints": [
+          {
+            "if": {
+              "name": "changedSince"
+            },
+            "require": [
+              "until",
+              "approvalRef"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "until"
+            },
+            "require": [
+              "changedSince",
+              "approvalRef"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "approvalRef"
+            },
+            "require": [
+              "changedSince",
+              "until"
+            ],
+            "rule": "requires"
+          }
         ],
         "effect": "read",
         "errors": [
-          "ACTOR_DENIED",
-          "CANON_TIMEOUT",
-          "COMMIT_NOT_FOUND",
-          "COMMIT_REQUIRED",
-          "CONFIG_INVALID",
           "DOCS_CHECK_FAILED",
           "FILE_INVALID",
           "FILE_NOT_FOUND",
-          "IDEMPOTENCY_KEY_CONFLICT",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
-          "OWNER_DENIED",
-          "REMOTE_CALL_DENIED",
-          "REMOTE_COPY_CONFLICT",
-          "REMOTE_CREDENTIALS_INVALID",
-          "REMOTE_FILE_TOO_LARGE",
-          "REMOTE_OPERATION_UNSUPPORTED",
-          "REMOTE_SERVER_UNSUPPORTED",
-          "REMOTE_SETTINGS_REQUIRED",
-          "REMOTE_UNAVAILABLE",
-          "REPOSITORY_NOT_FOUND",
-          "ROLE_INVALID",
-          "UPLOAD_NOT_FOUND",
-          "UPSTREAM_UNAVAILABLE",
-          "WRITE_CONFIRMATION_TIMEOUT",
-          "WRITE_UNAVAILABLE"
+          "ROLE_INVALID"
         ],
         "examples": [
           {
@@ -21458,6 +22609,15 @@
           }
         ],
         "summary": "Lint one or more design documents against the `design-doc/*` structural rules",
+        "validators": [
+          {
+            "arguments": [
+              "until"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "Reads the value as RFC 3339: a date (`2030-01-01`, UTC midnight) or a date-time (`2030-01-01T10:00:00Z`); the date must exist on the calendar: `2026-02-30` is refused."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -21471,6 +22631,18 @@
       "data": {
         "kind": "schemas",
         "operation": "docs.check",
+        "rejects": [
+          [
+            {
+              "approvalRef": "approve-1",
+              "changedSince": "HEAD",
+              "paths": [
+                "docs/01-design.md"
+              ],
+              "until": "2026-02-30T00:00:00Z"
+            }
+          ]
+        ],
         "schemas": {
           "DesignDocFinding": {
             "description": "One diagnostic finding emitted by the design document linter.",
@@ -21612,6 +22784,12 @@
           "DocsCheckReport": {
             "description": "Aggregate report emitted by `canon docs check`.",
             "properties": {
+              "approval": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "byRule": {
                 "additionalProperties": {
                   "format": "uint",
@@ -21619,6 +22797,12 @@
                   "type": "integer"
                 },
                 "type": "object"
+              },
+              "changedSinceExpired": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               },
               "clean": {
                 "type": "boolean"
@@ -21639,10 +22823,25 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "grandfatheredViolations": {
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "infos": {
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "until": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "warnings": {
                 "format": "uint",
@@ -21665,6 +22864,11 @@
           "Input": {
             "additionalProperties": false,
             "properties": {
+              "approvalRef": {
+                "description": "Approval reference authorizing the temporary `--changed-since` migration window",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "as": {
                 "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
                 "enum": [
@@ -21673,6 +22877,11 @@
                   "reviewer",
                   "orchestrator"
                 ],
+                "type": "string"
+              },
+              "changedSince": {
+                "description": "Grandfather unchanged-section errors already present at this git revision (requires `--until` and `--approval-ref`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
               "paths": {
@@ -21688,6 +22897,11 @@
               },
               "supersedes": {
                 "description": "JSON file mapping superseded ground IDs (`{\"old_id\": \"new_id\"}`) for `design-doc/superseded-ground`",
+                "type": "string"
+              },
+              "until": {
+                "description": "RFC 3339 deadline after which `--changed-since` expires and all sections must pass with zero errors",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$",
                 "type": "string"
               }
             },
@@ -31544,6 +32758,14 @@
               "option": "--change"
             }
           },
+          {
+            "help": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+            "name": "noWait",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--no-wait"
+            }
+          },
           "as"
         ],
         "constraints": [
@@ -32225,6 +33447,10 @@
               "diff": {
                 "description": "Git revision range (`<base>..<head>`) whose changed paths activate `workflows.triggers` before shipping",
                 "type": "string"
+              },
+              "noWait": {
+                "description": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
+                "type": "boolean"
               },
               "pullRequest": {
                 "description": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0). With `--diff`, a range that raises a workflow trigger while no change is linked is `fail`",
@@ -95639,13 +96865,19 @@
           {
             "effect": "read",
             "operation": "directives.list",
-            "summary": "Say of each directive you name what became of it: its state, the works and the line it stands on, and when it last moved"
+            "summary": "Say of each directive what became of it: its state, the works and the line it stands on, and when it last moved"
           },
           {
             "effect": "write",
             "on": "collection",
             "operation": "directives.mark",
-            "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that there is nothing to do, or that it is open again"
+            "summary": "Say of a directive what no work can say: which items are what it asks for, that an answer ended it, that a PR merged or release tag shipped, that there is nothing to do, or that it is open again"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "directives.register",
+            "summary": "Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text)"
           }
         ],
         "summary": "What became of the directives a team was given: in work, done, settled into an item, answered, nothing to do, or open"
@@ -97356,6 +98588,13 @@
                 "reason": "NOT_SETTLED_HERE"
               }
             ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "DIRECTIVE_NOT_FOUND",
+            "fix": "Register the directive with `canon directives register`, or run `canon directives list` with no ids.",
+            "meaning": "the directive id is not registered in this repository's directive registry",
             "refused": true,
             "retryable": false
           },
@@ -100558,7 +101797,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.82.0"
+    "version": "0.82.1"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

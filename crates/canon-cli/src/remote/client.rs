@@ -33,6 +33,7 @@ use crate::relay::ACTOR_ENV;
 /// The operations that work on this machine and never ask a server.
 pub const LOCAL: &[&str] = &[
     "completion",
+    "docs.check",
     "init",
     "init-check",
     "login",
@@ -48,6 +49,7 @@ pub const LOCAL: &[&str] = &[
 /// Whether `operation`, of [`LOCAL`], answers the same from any folder: the others of it act on the folder they run in.
 pub(crate) fn answers_anywhere(operation: &str) -> bool {
     LOCAL.contains(&operation)
+        && operation != "docs.check"
         && !operation.starts_with("init")
         && !operation.starts_with("skills-")
 }
@@ -522,6 +524,26 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitC
     {
         return super::away::ask(&shelf, sending);
     }
+    if !writes(&call.operation)
+        && let Some(mut patience) = patience::Patience::for_read(&sending)
+    {
+        loop {
+            match once(&sending, None) {
+                Ok(run) => return print(&run),
+                Err(NoAnswer::Away {
+                    error,
+                    retry_after,
+                    transient_http: true,
+                    ..
+                }) if patience::is_passing_read(&error) => {
+                    if !patience.wait_with(error.message(), retry_after) {
+                        return Err(error);
+                    }
+                }
+                Err(other) => return Err(other.into_error()),
+            }
+        }
+    }
     print(&once(&sending, key_of(&sending).as_ref()).map_err(NoAnswer::into_error)?)
 }
 
@@ -632,14 +654,19 @@ pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswe
     upload(&server, address, files)?;
     let send = || {
         server.send(&request).map_err(|no| match no {
-            NoAnswer::Away { error, sent } if key.is_some_and(|key| !key.is_kept()) => {
-                NoAnswer::Away {
-                    error: error.hint(Hint::text(
-                        "canon could not keep the key of this write in its state directory, so the same command run again is a new write: read what the server holds first",
-                    )),
-                    sent,
-                }
-            }
+            NoAnswer::Away {
+                error,
+                sent,
+                retry_after,
+                transient_http,
+            } if key.is_some_and(|key| !key.is_kept()) => NoAnswer::Away {
+                error: error.hint(Hint::text(
+                    "canon could not keep the key of this write in its state directory, so the same command run again is a new write: read what the server holds first",
+                )),
+                sent,
+                retry_after,
+                transient_http,
+            },
             no => no,
         })
     };

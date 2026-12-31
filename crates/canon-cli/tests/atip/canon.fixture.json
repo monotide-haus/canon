@@ -405,6 +405,11 @@
       "keyedBatches": [[{"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-items-mark"}]],
       "ok": [{"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}, {"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing more to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
+    "directives.register": {
+      "batchFailsAt": [{"input":[{"id":"41","sourceRef":"chat:msg-1","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"41","sourceRef":"chat:msg-1","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "keyedBatches": [[{"id": "41", "sourceRef": "chat:msg-1", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-directives-register"}]],
+      "ok": [{"operation": "directives.register", "arguments": {"id": "41", "sourceRef": "chat:msg-1", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
     "directives.list": {
       "ok": [{"operation": "directives.list", "arguments": {"directives": ["41", "41/2"]}}],
       "paged": [{"operation": "directives.list", "arguments": {"directives": ["41", "41/2"], "limit": 1}}]
@@ -415,7 +420,7 @@
     "directives.mark": {
       "batchFailsAt": [{"input":[{"directive":"41/2","mark":"answered","decision":"#412","actor":"fixture-worker","session":"fixture-worker-session"},{"directive":"41/2","mark":"answered","decision":"#412","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "keyedBatches": [[{"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-directives-mark"}]],
-      "ok": [{"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session"}}, {"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#413", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+      "ok": [{"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "merged", "pr": 42, "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "actor": "fixture-worker", "session": "fixture-worker-session"}}, {"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
     "works.open": {
       "batchFailsAt": [{"input":[{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session"},{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],

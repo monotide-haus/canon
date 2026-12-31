@@ -57,6 +57,8 @@ secrets:
   approvers: {name: "", key: approvers}
   # needed by an owner with `code: github-app`
   githubApp: {name: "", appIdKey: app-id, privateKeyKey: private-key.pem, webhookSecretKey: webhook-secret}
+  # optional with `settings.directives`: token sent to `settings.directives.textSourceUrl`
+  directives: {name: "", tokenKey: token}
 
 # The one copy of the records. Uninstalling the release keeps the volume the chart made.
 storage:

@@ -201,6 +201,12 @@ fn parts(config: &Config) -> Result<Parts, String> {
             Arc::<Store>::clone(&store),
             Arc::<Code>::clone(&code),
             &config.url,
+        )
+        .with_directives_repo(
+            config
+                .directives
+                .as_ref()
+                .and_then(|d| d.repository.clone()),
         );
         (app, Arc::new(checks))
     });
@@ -247,7 +253,8 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
         web,
         uploads,
         &config.url,
-    );
+    )
+    .with_directives(config.directives.clone());
     let checks = github.map(|(app, checks)| (app, checks, config.github_app.as_ref()));
     if let Some((app, checks, Some(settings))) = &checks {
         let webhook = Webhook::new(&settings.webhook_path, Arc::clone(app), Arc::clone(checks));

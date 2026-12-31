@@ -89,6 +89,7 @@ pub fn path(cmd: &Command) -> &'static str {
             ItemCommand::Mark(_) => "items mark",
         },
         Command::Directive { action } => match action {
+            DirectiveCommand::Register(_) => "directives register",
             DirectiveCommand::List(_) => "directives list",
             DirectiveCommand::Get(_) => "directives get",
             DirectiveCommand::Mark(_) => "directives mark",
