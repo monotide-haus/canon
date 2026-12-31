@@ -41,6 +41,7 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         open_state::require_open(found)?;
         let held = own::require(place, found, &call.caller, args.number)?;
         described::require_described(found)?;
+        super::stages::require_hand_stage_order(found, args.stage.as_deref())?;
         let handed_stage = super::stages::require_stage_actor(
             place,
             found,

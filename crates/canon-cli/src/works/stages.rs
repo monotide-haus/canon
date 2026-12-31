@@ -95,10 +95,25 @@ pub(crate) fn check_args(args: &WorkOpenArgs) -> Result<(), CliError> {
             }
         }
     }
+    let mut seen_intake: BTreeMap<&str, &str> = BTreeMap::new();
     for raw in &args.intake {
         let (key, value) = parse_kv(raw, "--intake", "/intake")?;
         crate::scaffold::one_line("intake key", key)?;
         crate::scaffold::one_line("intake value", value)?;
+        if let Some(prev) = seen_intake.insert(key, value) {
+            if prev != value {
+                return Err(at(
+                    refused(
+                        "INPUT_INVALID",
+                        format!("intake key `{key}` is given two values: `{prev}` and `{value}`"),
+                    ),
+                    "/intake",
+                )
+                .hint(atip::Hint::text(
+                    "pass each `--intake <key>=<value>` once with one value",
+                )));
+            }
+        }
     }
     Ok(())
 }
@@ -115,20 +130,48 @@ fn actor_matches_any(actor: &str, patterns: &[String]) -> bool {
         .any(|pat| actor_matches_pattern(actor, pat))
 }
 
-/// Look up `roles.<role>.actor` regexes from the repo's `workflows.root` definitions, when available.
+/// Look up `roles.<role>.actor` regexes from the repo's `workflows.root` definitions.
+/// Fails closed with `CONFIG_INVALID` when a stage declares `workflow` + `role` and either:
+/// - `workflows.root` is configured but the workflow cannot be resolved or has no `roles.<role>.actor` patterns; or
+/// - `workflows.root` is not configured and the stage has no fallback `allowed_actors`.
 fn workflow_role_actor_patterns(
     defs: Option<&Definitions>,
+    stage_id: &str,
     workflow_ref: Option<&str>,
     role: Option<&str>,
-) -> Vec<String> {
-    let (Some(defs), Some(wf_ref), Some(role)) = (defs, workflow_ref, role) else {
-        return Vec::new();
+    has_allowed_actors: bool,
+) -> Result<Vec<String>, CliError> {
+    let (Some(wf_ref), Some(role)) = (workflow_ref, role) else {
+        return Ok(Vec::new());
+    };
+    let Some(defs) = defs else {
+        if has_allowed_actors {
+            return Ok(Vec::new());
+        }
+        return Err(refused(
+            "CONFIG_INVALID",
+            format!(
+                "stage `{stage_id}` requires workflow `{wf_ref}` role `{role}`, but `workflows.root` is not configured and `allowed_actors` is empty"
+            ),
+        )
+        .hint(atip::Hint::text(
+            "configure `workflows.root` with that workflow or set `allowed_actors` on the stage in `canon.yaml`",
+        )));
     };
     let effective = if wf_ref.contains('@') {
-        defs.resolve(wf_ref).ok()
+        defs.resolve(wf_ref).map_err(|err| {
+            refused(
+                "CONFIG_INVALID",
+                format!("stage `{stage_id}` references workflow `{wf_ref}` that could not be resolved: {err}"),
+            )
+            .hint(atip::Hint::text(
+                "check `workflows.root` and the workflow version named in `workflows.work_stages`",
+            ))
+        })?
     } else {
         let prefix = format!("{wf_ref}@");
-        defs.keys()
+        let latest = defs
+            .keys()
             .into_iter()
             .filter_map(|key| {
                 let ver = key.strip_prefix(&prefix)?;
@@ -136,10 +179,24 @@ fn workflow_role_actor_patterns(
                 Some((parsed, key))
             })
             .max_by(|(a, _), (b, _)| a.cmp(b))
-            .and_then(|(_, key)| defs.resolve(key).ok())
-    };
-    let Some(effective) = effective else {
-        return Vec::new();
+            .map(|(_, key)| key)
+            .ok_or_else(|| {
+                refused(
+                    "CONFIG_INVALID",
+                    format!(
+                        "stage `{stage_id}` references workflow `{wf_ref}`, which was not found under `workflows.root`"
+                    ),
+                )
+                .hint(atip::Hint::text(
+                    "add that workflow definition under `workflows.root` or fix `workflows.work_stages` in `canon.yaml`",
+                ))
+            })?;
+        defs.resolve(latest).map_err(|err| {
+            refused(
+                "CONFIG_INVALID",
+                format!("stage `{stage_id}` references workflow `{latest}` that could not be resolved: {err}"),
+            )
+        })?
     };
     let mut out = Vec::new();
     for rule in effective.rules.roles.iter().filter(|r| r.role == role) {
@@ -149,7 +206,18 @@ fn workflow_role_actor_patterns(
             }
         }
     }
-    out
+    if out.is_empty() && !has_allowed_actors {
+        return Err(refused(
+            "CONFIG_INVALID",
+            format!(
+                "stage `{stage_id}` requires role `{role}` in workflow `{wf_ref}`, which defines no `roles.{role}.actor` pattern"
+            ),
+        )
+        .hint(atip::Hint::text(
+            format!("declare `roles.{role}.actor` in workflow `{wf_ref}` or set `allowed_actors` on stage `{stage_id}`"),
+        )));
+    }
+    Ok(out)
 }
 
 /// Whether `actor` satisfies `rule`'s `allowed_actors` and (when loaded) workflow `roles.<role>.actor`.
@@ -300,9 +368,11 @@ fn read_prior_art_receipt(repo: &Path, given: &Path) -> Result<WorkReceipt, CliE
     })
 }
 
-fn load_defs_if_configured(repo: &Path, wf_config: &Config) -> Option<Definitions> {
-    wf_config.root.as_ref()?;
-    Definitions::load(repo).ok()
+fn load_defs_if_configured(repo: &Path, wf_config: &Config) -> Result<Option<Definitions>, CliError> {
+    if wf_config.root.is_none() {
+        return Ok(None);
+    }
+    Definitions::load(repo).map(Some)
 }
 
 /// Validate `workflows.work_stages` and `workflows.require_surface` at `works open` / `works describe`.
@@ -332,7 +402,7 @@ pub(crate) fn validate_open(
     }
     if let Some(surface) = args.surface.as_deref() {
         if surface != SURFACE_NONE
-            && !wf_config.work_stages.is_empty()
+            && (surface_required || !wf_config.work_stages.is_empty())
             && !wf_config.work_stages.contains_key(surface)
         {
             let choices = surface_choices(wf_config);
@@ -389,7 +459,7 @@ pub(crate) fn validate_open(
         });
     }
 
-    let defs = load_defs_if_configured(&place.repo, wf_config);
+    let defs = load_defs_if_configured(&place.repo, wf_config)?;
 
     // 1. Collect required stages in deterministic profile order (deduplicating by stage id).
     let mut ordered_rules: Vec<(&str, &WorkStageRule)> = Vec::new();
@@ -436,8 +506,13 @@ pub(crate) fn validate_open(
         let Some(owner) = stage_map.get(&rule.id) else {
             continue;
         };
-        let wf_patterns =
-            workflow_role_actor_patterns(defs.as_ref(), rule.workflow.as_deref(), rule.role.as_deref());
+        let wf_patterns = workflow_role_actor_patterns(
+            defs.as_ref(),
+            &rule.id,
+            rule.workflow.as_deref(),
+            rule.role.as_deref(),
+            !rule.allowed_actors.is_empty(),
+        )?;
         if !actor_fits_stage_rule(owner, rule, &wf_patterns) {
             let allowed = effective_patterns(rule, &wf_patterns);
             let role_desc = rule
@@ -484,7 +559,6 @@ pub(crate) fn validate_open(
 
     // 4. Validate required `--intake` fields and optional `require_order` / self-order prevention.
     let mut missing_fields: Vec<String> = Vec::new();
-    let mut require_order = false;
     let mut allowed_requesters: Vec<String> = Vec::new();
     let mut require_receipt = false;
     for (_, profile) in &profiles {
@@ -496,7 +570,6 @@ pub(crate) fn validate_open(
             }
         }
         if profile.require_order {
-            require_order = true;
             for key in ["requester", "order"] {
                 if !intake.get(key).is_some_and(|v| !v.trim().is_empty())
                     && !missing_fields.iter().any(|k| k == key)
@@ -537,54 +610,54 @@ pub(crate) fn validate_open(
         ))));
     }
 
-    if require_order {
-        if let Some(requester) = intake.get("requester") {
-            if !allowed_requesters.is_empty() && !actor_matches_any(requester, &allowed_requesters) {
+    if let Some(requester) = intake.get("requester") {
+        if !allowed_requesters.is_empty() && !actor_matches_any(requester, &allowed_requesters) {
+            return Err(at(
+                refused(
+                    "WORK_STAGE_ROLE_DENIED",
+                    format!(
+                        "requester `{requester}` is not allowed to order work for this profile"
+                    ),
+                )
+                .reason("WORK_STAGE_ROLE_MISMATCH"),
+                "/intake",
+            )
+            .expected(allowed_requesters.iter().map(String::as_str))
+            .hint(atip::Hint::text(format!(
+                "have an allowed domain/product owner ({}) issue the order and pass `--intake requester=<owner>`",
+                allowed_requesters.join(" | ")
+            ))));
+        }
+        for (_, rule) in &ordered_rules {
+            if !rule.disallow_requester {
+                continue;
+            }
+            let wf_patterns = workflow_role_actor_patterns(
+                defs.as_ref(),
+                &rule.id,
+                rule.workflow.as_deref(),
+                rule.role.as_deref(),
+                !rule.allowed_actors.is_empty(),
+            )?;
+            let assigned_owner = stage_map.get(&rule.id).map(String::as_str);
+            let has_patterns = !rule.allowed_actors.is_empty() || !wf_patterns.is_empty();
+            let is_self_stage = assigned_owner == Some(requester.as_str())
+                || (has_patterns && actor_fits_stage_rule(requester, rule, &wf_patterns));
+            if is_self_stage {
                 return Err(at(
                     refused(
                         "WORK_STAGE_ROLE_DENIED",
                         format!(
-                            "requester `{requester}` is not allowed to order work for this profile"
+                            "requester `{requester}` cannot self-order work for stage `{}`",
+                            rule.id
                         ),
                     )
                     .reason("WORK_STAGE_ROLE_MISMATCH"),
                     "/intake",
                 )
-                .expected(allowed_requesters.iter().map(String::as_str))
-                .hint(atip::Hint::text(format!(
-                    "have an allowed domain/product owner ({}) issue the order and pass `--intake requester=<owner>`",
-                    allowed_requesters.join(" | ")
-                ))));
-            }
-            for (_, rule) in &ordered_rules {
-                if !rule.disallow_requester {
-                    continue;
-                }
-                let wf_patterns = workflow_role_actor_patterns(
-                    defs.as_ref(),
-                    rule.workflow.as_deref(),
-                    rule.role.as_deref(),
-                );
-                let assigned_owner = stage_map.get(&rule.id).map(String::as_str);
-                let has_patterns = !rule.allowed_actors.is_empty() || !wf_patterns.is_empty();
-                let is_self_stage = assigned_owner == Some(requester.as_str())
-                    || (has_patterns && actor_fits_stage_rule(requester, rule, &wf_patterns));
-                if is_self_stage {
-                    return Err(at(
-                        refused(
-                            "WORK_STAGE_ROLE_DENIED",
-                            format!(
-                                "requester `{requester}` cannot self-order work for stage `{}`",
-                                rule.id
-                            ),
-                        )
-                        .reason("WORK_STAGE_ROLE_MISMATCH"),
-                        "/intake",
-                    )
-                    .hint(atip::Hint::text(
-                        "have the requesting product or domain owner issue the order as `--intake requester=<owner> --intake order=<ref>`",
-                    )));
-                }
+                .hint(atip::Hint::text(
+                    "have the requesting product or domain owner issue the order as `--intake requester=<owner> --intake order=<ref>`",
+                )));
             }
         }
     }
@@ -614,9 +687,11 @@ pub(crate) fn validate_open(
         if let Some((_, first_rule)) = ordered_rules.first() {
             let wf_patterns = workflow_role_actor_patterns(
                 defs.as_ref(),
+                &first_rule.id,
                 first_rule.workflow.as_deref(),
                 first_rule.role.as_deref(),
-            );
+                !first_rule.allowed_actors.is_empty(),
+            )?;
             let first_owner = stage_map
                 .get(&first_rule.id)
                 .map(String::as_str)
@@ -697,53 +772,55 @@ fn find_rule<'a>(
 }
 
 /// Build the `workflowPlan` section of `canon works get --json`, when the work carries stage/surface/intake/receipt metadata.
-pub(crate) fn plan_of(place: &Place, found: &Found) -> Option<WorkStagePlan> {
-    let (_, opening) = found.work.opening()?;
+pub(crate) fn plan_of(place: &Place, found: &Found) -> Result<Option<WorkStagePlan>, CliError> {
+    let Some((_, opening)) = found.work.opening() else {
+        return Ok(None);
+    };
     if opening.surface.is_none()
         && opening.stages.is_empty()
         && opening.intake.is_empty()
         && opening.prior_art_receipt.is_none()
     {
-        return None;
+        return Ok(None);
     }
-    let wf_config = crate::workflow::define::config(&place.repo).unwrap_or_default();
-    let defs = load_defs_if_configured(&place.repo, &wf_config);
+    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let defs = load_defs_if_configured(&place.repo, &wf_config)?;
     let active_stage = active_stage_id(found, opening).map(str::to_string);
-    let stages = opening
-        .stages
-        .iter()
-        .map(|assigned| {
-            let rule = find_rule(&wf_config, opening, &assigned.stage);
-            let wf_patterns = workflow_role_actor_patterns(
-                defs.as_ref(),
-                assigned
-                    .workflow
-                    .as_deref()
-                    .or_else(|| rule.and_then(|r| r.workflow.as_deref())),
-                assigned
-                    .role
-                    .as_deref()
-                    .or_else(|| rule.and_then(|r| r.role.as_deref())),
-            );
-            let allowed_actors = rule
-                .map(|r| effective_patterns(r, &wf_patterns))
-                .unwrap_or(wf_patterns);
-            WorkStagePlanEntry {
-                stage: assigned.stage.clone(),
-                owner: assigned.owner.clone(),
-                workflow: assigned.workflow.clone(),
-                role: assigned.role.clone(),
-                allowed_actors,
-            }
-        })
-        .collect();
-    Some(WorkStagePlan {
+    let mut stages = Vec::with_capacity(opening.stages.len());
+    for assigned in &opening.stages {
+        let rule = find_rule(&wf_config, opening, &assigned.stage);
+        let has_allowed_actors = rule.is_some_and(|r| !r.allowed_actors.is_empty());
+        let wf_patterns = workflow_role_actor_patterns(
+            defs.as_ref(),
+            &assigned.stage,
+            assigned
+                .workflow
+                .as_deref()
+                .or_else(|| rule.and_then(|r| r.workflow.as_deref())),
+            assigned
+                .role
+                .as_deref()
+                .or_else(|| rule.and_then(|r| r.role.as_deref())),
+            has_allowed_actors,
+        )?;
+        let allowed_actors = rule
+            .map(|r| effective_patterns(r, &wf_patterns))
+            .unwrap_or(wf_patterns);
+        stages.push(WorkStagePlanEntry {
+            stage: assigned.stage.clone(),
+            owner: assigned.owner.clone(),
+            workflow: assigned.workflow.clone(),
+            role: assigned.role.clone(),
+            allowed_actors,
+        });
+    }
+    Ok(Some(WorkStagePlan {
         surface: opening.surface.clone(),
         active_stage,
         stages,
         intake: opening.intake.clone(),
         prior_art_receipt: opening.prior_art_receipt.clone(),
-    })
+    }))
 }
 
 /// Evaluate whether `actor` may hold or receive `requested_stage` (or the active stage) of `found`.
@@ -830,7 +907,7 @@ pub(crate) fn evaluate_dispatch(
         });
     };
 
-    let defs = load_defs_if_configured(&place.repo, &wf_config);
+    let defs = load_defs_if_configured(&place.repo, &wf_config)?;
     let rule = find_rule(&wf_config, opening, &assigned.stage);
     let wf_ref = assigned
         .workflow
@@ -840,7 +917,9 @@ pub(crate) fn evaluate_dispatch(
         .role
         .as_deref()
         .or_else(|| rule.and_then(|r| r.role.as_deref()));
-    let wf_patterns = workflow_role_actor_patterns(defs.as_ref(), wf_ref, role_ref);
+    let has_allowed_actors = rule.is_some_and(|r| !r.allowed_actors.is_empty());
+    let wf_patterns =
+        workflow_role_actor_patterns(defs.as_ref(), &assigned.stage, wf_ref, role_ref, has_allowed_actors)?;
     let allowed_actors = rule
         .map(|r| effective_patterns(r, &wf_patterns))
         .unwrap_or_else(|| wf_patterns.clone());
@@ -897,6 +976,65 @@ pub(crate) fn evaluate_dispatch(
         reason,
         hint,
     })
+}
+
+/// Enforce stage order on `works hand --stage`: only the active stage or the immediately next stage in the opening plan may be handed to.
+pub(crate) fn require_hand_stage_order(
+    found: &Found,
+    requested_stage: Option<&str>,
+) -> Result<(), CliError> {
+    let Some(req) = requested_stage else {
+        return Ok(());
+    };
+    let Some((_, opening)) = found.work.opening() else {
+        return Ok(());
+    };
+    if opening.stages.is_empty() {
+        return Ok(());
+    }
+    let Some(current_id) = active_stage_id(found, opening) else {
+        return Ok(());
+    };
+    let Some(current_idx) = opening.stages.iter().position(|s| s.stage == current_id) else {
+        return Ok(());
+    };
+    let Some(target_idx) = opening.stages.iter().position(|s| s.stage == req) else {
+        // Unknown stage is reported by `require_stage_actor`.
+        return Ok(());
+    };
+    if target_idx == current_idx || target_idx == current_idx + 1 {
+        return Ok(());
+    }
+    let next_expected = opening.stages.get(current_idx + 1).map(|s| s.stage.as_str());
+    let expected: Vec<&str> = std::iter::once(current_id)
+        .chain(next_expected)
+        .collect();
+    let msg = if target_idx > current_idx + 1 {
+        let skipped: Vec<&str> = opening.stages[current_idx + 1..target_idx]
+            .iter()
+            .map(|s| s.stage.as_str())
+            .collect();
+        format!(
+            "cannot hand work {} from active stage `{current_id}` directly to `{req}`; intermediate stage(s) must run first: {}",
+            found.id,
+            skipped.join(", ")
+        )
+    } else {
+        format!(
+            "cannot hand work {} backwards from active stage `{current_id}` to earlier stage `{req}`",
+            found.id
+        )
+    };
+    let hint = match next_expected {
+        Some(next) => format!("hand to `{next}` (next stage) or stay on `{current_id}`"),
+        None => format!("work is already on final stage `{current_id}`"),
+    };
+    Err(at(
+        refused("WORK_STAGE_ROLE_DENIED", msg).reason("WORK_STAGE_ROLE_MISMATCH"),
+        "/stage",
+    )
+    .expected(expected)
+    .hint(atip::Hint::text(hint)))
 }
 
 /// Enforce stage actor eligibility for `claim`, `hand`, and `take-over`.

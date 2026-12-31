@@ -237,7 +237,7 @@ fn get(args: &WorkGetArgs) -> Result<Got, CliError> {
     let already_done = leftovers.of(&found, line.holder.as_ref())?;
     let off_roadmap = found.work.off_roadmap().map(str::to_string);
     let estimate_raw_min = opening.and_then(|(_, opening)| opening.estimate_raw_min);
-    let workflow_plan = super::stages::plan_of(&place, &found);
+    let workflow_plan = super::stages::plan_of(&place, &found)?;
     let report = WorkReport {
         membership,
         off_roadmap,

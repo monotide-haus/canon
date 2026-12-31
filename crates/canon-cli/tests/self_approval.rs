@@ -397,6 +397,7 @@ fn gate_self_approval_04_the_authors_actor_is_refused_in_same_session_and_allowe
     let before = state(r);
     let out = approve(r, "a1", Some("s1"));
     refused(&out, "DELEGATION_REQUIRED", "SELF_APPROVAL");
+    assert_eq!(error_of(&out, "field"), "/actor");
     let record = &authors(r, "a")[0];
     assert!(
         error_of(&out, "message").contains(record["digest"].as_str().unwrap()),

@@ -72,11 +72,11 @@ workflows:
           workflow: screen-design@1.0.0
           role: designer
           allowed_actors:
-            - "^(design-lead|journey/design-.*)$"
+            - "^(design-lead|team/design-.*)$"
           disallow_requester: true
         - id: implement
           allowed_actors:
-            - "^(product-owner|journey/product-.*)$"
+            - "^(product-owner|team/product-.*)$"
     experiment:
       work_kinds:
         - experiment
@@ -105,7 +105,7 @@ version: 1.0.0
 title: Screen design
 roles:
   designer:
-    actor: "^(design-lead|journey/design-.*)$"
+    actor: "^(design-lead|team/design-.*)$"
 steps:
   - id: mockup
     title: Create mockup
@@ -363,7 +363,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         "product-owner"
     );
 
-    // 11. `works check-dispatch` denies product-owner on mockup, allows journey/design-alpha.
+    // 11. `works check-dispatch` denies product-owner on mockup, allows team/design-alpha.
     let (code, chk_bad) = run_json(
         repo.path(),
         &["works", "check-dispatch", &work_id, "--to", "product-owner"],
@@ -380,7 +380,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
             "check-dispatch",
             &work_id,
             "--to",
-            "journey/design-alpha",
+            "team/design-alpha",
         ],
     );
     assert_eq!(code, 0, "{chk_ok}");
@@ -412,7 +412,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
             "claim",
             &work_id,
             "--actor",
-            "journey/design-alpha",
+            "team/design-alpha",
             "--session",
             "s-design",
         ],
@@ -437,7 +437,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
             "--file",
             "hand-brief.md",
             "--actor",
-            "journey/design-alpha",
+            "team/design-alpha",
             "--session",
             "s-design",
         ],
@@ -461,7 +461,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
             "--file",
             "hand-brief.md",
             "--actor",
-            "journey/design-alpha",
+            "team/design-alpha",
             "--session",
             "s-design",
         ],
@@ -784,4 +784,229 @@ steps:
         ],
     );
     assert_eq!(code, 0, "{sub_v}");
+}
+
+#[test]
+fn review_hardening_fail_closed_stage_order_requester_and_duplicate_intake() {
+    // 1. Fail-closed when workflow+role has no workflows.root and no allowed_actors -> CONFIG_INVALID.
+    let fail_closed = init_temp_repo();
+    fs::write(
+        fail_closed.path().join("canon.yaml"),
+        r#"storage:
+  mode: local
+items:
+  sources:
+    - id: design
+      headings: "docs/*.md"
+workflows:
+  require_surface: true
+  work_stages:
+    screen:
+      stages:
+        - id: mockup
+          workflow: missing-wf@1.0.0
+          role: designer
+"#,
+    )
+    .expect("write canon.yaml");
+    fs::create_dir_all(fail_closed.path().join("docs")).expect("mkdir docs");
+    fs::write(
+        fail_closed.path().join("docs/design.md"),
+        "# Design {#design}\n\n## Login {#login}\n\nLogin.\n",
+    )
+    .expect("write doc");
+    git(fail_closed.path(), &["add", "-A"]);
+    git(fail_closed.path(), &["commit", "-qm", "fail-closed cfg"]);
+
+    let (code, body) = run_json(
+        fail_closed.path(),
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "feature",
+            "--surface",
+            "screen",
+            "--stage",
+            "mockup=anyone",
+            "--actor",
+            "anyone",
+            "--session",
+            "ses-fc",
+        ],
+    );
+    assert_eq!(code, 2, "{body}");
+    assert_eq!(body["error"]["code"], "CONFIG_INVALID", "{body}");
+
+    // 2. disallow_requester enforced even when require_order is false, and conflicting duplicate --intake refused.
+    let req_repo = init_temp_repo();
+    fs::write(
+        req_repo.path().join("canon.yaml"),
+        r#"storage:
+  mode: local
+items:
+  sources:
+    - id: design
+      headings: "docs/*.md"
+workflows:
+  require_surface: true
+  work_stages:
+    screen:
+      require_order: false
+      stages:
+        - id: research
+          allowed_actors: ["^design-lead$"]
+          disallow_requester: true
+        - id: mockup
+          allowed_actors: ["^mockup-lead$"]
+        - id: implement
+          allowed_actors: ["^product-owner$"]
+"#,
+    )
+    .expect("write canon.yaml");
+    fs::create_dir_all(req_repo.path().join("docs")).expect("mkdir docs");
+    fs::write(
+        req_repo.path().join("docs/design.md"),
+        "# Design {#design}\n\n## Login {#login}\n\nLogin.\n",
+    )
+    .expect("write doc");
+    git(req_repo.path(), &["add", "-A"]);
+    git(req_repo.path(), &["commit", "-qm", "3-stage cfg"]);
+
+    // Conflicting duplicate --intake is refused with INPUT_INVALID.
+    let (code, dup) = run_json(
+        req_repo.path(),
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "feature",
+            "--surface",
+            "screen",
+            "--stage",
+            "research=design-lead",
+            "--stage",
+            "mockup=mockup-lead",
+            "--stage",
+            "implement=product-owner",
+            "--intake",
+            "requester=design-lead",
+            "--intake",
+            "requester=product-owner",
+            "--actor",
+            "design-lead",
+            "--session",
+            "ses-dup",
+        ],
+    );
+    assert_eq!(code, 2, "{dup}");
+    assert_eq!(dup["error"]["code"], "INPUT_INVALID", "{dup}");
+
+    // Self-order via --intake requester=<stage-owner> is refused even when require_order: false.
+    let (code, self_ord) = run_json(
+        req_repo.path(),
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "feature",
+            "--surface",
+            "screen",
+            "--stage",
+            "research=design-lead",
+            "--stage",
+            "mockup=mockup-lead",
+            "--stage",
+            "implement=product-owner",
+            "--intake",
+            "requester=design-lead",
+            "--actor",
+            "design-lead",
+            "--session",
+            "ses-self",
+        ],
+    );
+    assert_eq!(code, 2, "{self_ord}");
+    assert_eq!(
+        self_ord["error"]["code"], "WORK_STAGE_ROLE_DENIED",
+        "{self_ord}"
+    );
+
+    // 3. Valid open -> works hand --stage cannot skip from stage 0 (`research`) directly to stage 2 (`implement`).
+    let (code, opened) = run_json(
+        req_repo.path(),
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "feature",
+            "--surface",
+            "screen",
+            "--stage",
+            "research=design-lead",
+            "--stage",
+            "mockup=mockup-lead",
+            "--stage",
+            "implement=product-owner",
+            "--intake",
+            "requester=product-owner",
+            "--actor",
+            "design-lead",
+            "--session",
+            "ses-open",
+        ],
+    );
+    assert_eq!(code, 0, "{opened}");
+    let work_id = opened["data"]["id"].as_str().expect("work id").to_string();
+
+    let brief_file = req_repo.path().join("hand-brief.md");
+    fs::write(&brief_file, "## Done\nResearch done.\n## Left\nNext.\n").expect("write brief");
+
+    // Skipping `mockup` to hand straight to `implement` MUST be refused.
+    let (code, skip_hand) = run_json(
+        req_repo.path(),
+        &[
+            "works",
+            "hand",
+            &work_id,
+            "product-owner",
+            "--stage",
+            "implement",
+            "--file",
+            brief_file.to_str().expect("path"),
+            "--actor",
+            "design-lead",
+            "--session",
+            "ses-open",
+        ],
+    );
+    assert_eq!(code, 2, "{skip_hand}");
+    assert_eq!(
+        skip_hand["error"]["code"], "WORK_STAGE_ROLE_DENIED",
+        "{skip_hand}"
+    );
+
+    // Handing to the immediately next stage (`mockup`) MUST succeed.
+    let (code, next_hand) = run_json(
+        req_repo.path(),
+        &[
+            "works",
+            "hand",
+            &work_id,
+            "mockup-lead",
+            "--stage",
+            "mockup",
+            "--file",
+            brief_file.to_str().expect("path"),
+            "--actor",
+            "design-lead",
+            "--session",
+            "ses-open",
+        ],
+    );
+    assert_eq!(code, 0, "{next_hand}");
 }

@@ -1025,7 +1025,7 @@ pub fn change_review_gap(
         return None;
     }
     Some(format!(
-        "every review of change `{}` is by an actor, or from a session, that also attested the subject's evidence; `distinct_actor` wants an independent reviewer",
+        "every review of change `{}` is from a session that also attested the subject's evidence (or by the same actor without distinct recorded sessions); `distinct_actor` wants a review from an independent session",
         change.as_str()
     ))
 }
