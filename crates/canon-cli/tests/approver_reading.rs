@@ -491,7 +491,7 @@ fn gate_approver_reading_06_the_author_a_missing_note_and_a_brief_outside_the_sc
     let r = dir.path();
     refused(
         r,
-        |r| approve_as(r, "a1", "s2", Some(WORDS)),
+        |r| approve_as(r, "a1", "s1", Some(WORDS)),
         "DELEGATION_REQUIRED",
         "SELF_APPROVAL",
     );

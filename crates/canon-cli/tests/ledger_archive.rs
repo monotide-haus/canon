@@ -513,10 +513,10 @@ fn accepting_a_divergence_still_checks_independence_against_superseded_attestati
         "impl-agent's attestation is archived: impl-two's replaced it"
     );
 
-    let refused = accept(repo, "impl-agent", "review-session");
+    let refused = accept(repo, "impl-agent", "impl-agent-session");
     assert_eq!(refused.status.code(), Some(2), "{}", out(&refused));
     assert!(
-        out(&refused).contains("impl-agent"),
+        out(&refused).contains("impl-agent-session"),
         "an archived attestation still binds the reviewer: {}",
         out(&refused)
     );
@@ -532,6 +532,9 @@ fn accepting_a_divergence_still_checks_independence_against_superseded_attestati
         "{}",
         out(&same_session)
     );
+    // Distinct non-empty session under the same actor id (subagent cross-review) is independent.
+    let distinct = accept(repo, "impl-agent", "review-session");
+    assert!(distinct.status.success(), "{}", out(&distinct));
 
     let accepted = accept(repo, "reviewer-2", "review-session");
     assert_eq!(accepted.status.code(), Some(0), "{}", out(&accepted));
