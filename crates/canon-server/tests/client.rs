@@ -505,10 +505,17 @@ fn a_delegated_approval_is_judged_on_the_server_as_in_local_mode() {
     let call = approve(DELEGATED, "orchestrator");
 
     both("no review", APPROVER, &call, "NO_REVIEW");
-    let author = ("orchestrator", "plan", "plan-9");
+    let author_distinct = ("orchestrator", "plan", "plan-9");
     both(
-        "the author's actor approves",
-        author,
+        "the author's actor in another session is independent",
+        author_distinct,
+        &call,
+        "NO_REVIEW",
+    );
+    let author_same = ("orchestrator", "plan", "plan-1");
+    both(
+        "the author's actor in the author's session approves",
+        author_same,
         &call,
         "SELF_APPROVAL",
     );
