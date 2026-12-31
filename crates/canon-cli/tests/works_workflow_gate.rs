@@ -694,8 +694,10 @@ steps:
     );
     assert_eq!(done_new["ok"], true);
 
-    // 6. In-flight change whose brief frontmatter declares `workflow: feature-flow@1.0.0` (with zero workflow_event
+    // 6. In-flight change whose approved brief declares `workflow: feature-flow@1.0.0` (with zero workflow_event
     //    records yet) is recognized as already started under 1.0.0 and NOT refused by min_versions (0.79.1, #528).
+    let cfg_v1 = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n";
+    write(shop.repo(), "canon.yaml", cfg_v1);
     shop.ok(
         "bo",
         &[
@@ -728,27 +730,21 @@ steps:
             "touches-users=yes",
         ],
     );
-    let done_brief_old = shop.answer(
+    shop.ok(
         "bo",
         &[
-            "workflows",
-            "done",
+            "briefs",
+            "approve",
             "brief-only-ch",
-            "--workflow",
-            "feature-flow@1.0.0",
-            "--step",
-            "design",
+            "--approver",
+            "Lead",
+            "--note",
+            "approved under v1",
         ],
-    );
-    assert_eq!(
-        done_brief_old["ok"], true,
-        "brief frontmatter workflow: 1.0.0 must count as already_started under min_versions: {done_brief_old:#}"
     );
 
     // 7. In-flight change with a tagged record (finding) under feature-flow@1.0.0 (and zero workflow_event records
     //    and no brief frontmatter workflow:) also counts as already_started under min_versions (0.79.1, #528).
-    let cfg_v1 = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n";
-    write(shop.repo(), "canon.yaml", cfg_v1);
     shop.ok(
         "bo",
         &[
@@ -785,8 +781,11 @@ steps:
             "tagged-only-ch",
             "--round",
             "1",
+            "--seq",
+            "1",
             "--severity",
-            "minor",
+            "note",
+            "--introduced-unknown",
             "--summary",
             "early note on v1",
             "--workflow",
@@ -796,6 +795,22 @@ steps:
         ],
     );
     write(shop.repo(), "canon.yaml", cfg);
+    let done_brief_old = shop.answer(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "brief-only-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+    );
+    assert_eq!(
+        done_brief_old["ok"], true,
+        "approved brief frontmatter workflow: 1.0.0 must count as already_started under min_versions: {done_brief_old:#}"
+    );
     let done_tagged_old = shop.answer(
         "bo",
         &[

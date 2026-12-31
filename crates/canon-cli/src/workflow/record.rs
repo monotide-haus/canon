@@ -542,6 +542,15 @@ impl<'a> Context<'a> {
             if let Some(min_ver) = self.defs.config.min_versions.get(id) {
                 let floor = format!("{id}@{min_ver}");
                 if progress::is_newer(workflow, &floor) {
+                    let brief_approved = super::commands::brief_workflow_tag(&self.repo, change)
+                        .as_deref()
+                        == Some(workflow)
+                        && self.held_records().is_ok_and(|(states, _)| {
+                            states.iter().any(|s| {
+                                &s.change_id == change
+                                    && s.state == canon_model::ChangeDecision::Approved
+                            })
+                        });
                     let already_started = events.iter().any(|e| {
                         e.event != WorkflowEventKind::Retire
                             && e.workflow.as_deref() == Some(workflow)
@@ -549,8 +558,7 @@ impl<'a> Context<'a> {
                         .tagged()
                         .iter()
                         .any(|t| t.workflow == workflow && t.id_in(change).is_some())
-                        || super::commands::brief_workflow_tag(&self.repo, change).as_deref()
-                            == Some(workflow);
+                        || brief_approved;
                     if !already_started {
                         return Err(super::define::refusal(
                             "WORKFLOW_RETIRE_CONFLICT",
