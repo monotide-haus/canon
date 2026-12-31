@@ -3,7 +3,7 @@
 
 use canon_model::work_event::{
     ChangeEntry, DemandOutcome, DiffHygiene, NonConvergence, NotCompared, ObservationSurface,
-    RevalidationVerdict, SearchNote, UnmetEntry, WaitKind, WorkKind, WorkState,
+    RevalidationVerdict, SearchNote, UnmetEntry, WaitKind, WorkKind, WorkReceipt, WorkState,
 };
 use canon_model::WorkEvent;
 use schemars::JsonSchema;
@@ -309,6 +309,9 @@ pub struct WorkReport {
     /// Immutable raw duration estimate in minutes recorded at work opening.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estimate_raw_min: Option<u32>,
+    /// Stage plan, intake metadata, and sealed prior-art receipt when declared on the work (0.81).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_plan: Option<WorkStagePlan>,
     /// Post-close revalidation records appended by `canon works verify`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub revalidations: Vec<RevalidationSummary>,
@@ -321,9 +324,66 @@ pub struct WorkReport {
 
 impl Report for WorkReport {
     /// 1.1: `notLookedAtSince`. 1.2: `milestones`, `milestonesUnknown`, `offRoadmap` and the `at` of a wait. 1.3:
-    /// `searchNotGiven`. 1.4: `search` and `alreadyDone`.
-    const SCHEMA_VERSION: &'static str = "1.4";
+    /// `searchNotGiven`. 1.4: `search` and `alreadyDone`. 1.5: `workflowPlan`.
+    const SCHEMA_VERSION: &'static str = "1.5";
 }
+
+/// Stage plan and intake metadata exposed on `canon works get --json` (0.81).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkStagePlan {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_stage: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stages: Vec<WorkStagePlanEntry>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub intake: std::collections::BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prior_art_receipt: Option<WorkReceipt>,
+}
+
+/// One stage entry inside `WorkStagePlan` (0.81).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkStagePlanEntry {
+    pub stage: String,
+    pub owner: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_actors: Vec<String>,
+}
+
+/// The `works check-dispatch` report (0.81).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkCheckDispatchReport {
+    pub work_id: String,
+    pub actor: String,
+    pub allowed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assigned_owner: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required_workflow: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required_role: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_actors: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+}
+
+impl Report for WorkCheckDispatchReport {}
 
 /// The brief of the last hand-over.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -899,6 +959,8 @@ pub fn rows_of(kind: WorkKind) -> &'static [canon_model::work_event::Deliverable
         WorkKind::Build => &[Text, Code, Tests, Measurement, Review, Release],
         WorkKind::Documentation => &[Text, Review],
         WorkKind::Research => &[Table, Decision],
+        WorkKind::Experiment => &[Measurement, Decision],
+        WorkKind::Proof => &[Code, Review],
         WorkKind::Survey => &[Rows, Table],
         WorkKind::Fix => &[Code],
     }

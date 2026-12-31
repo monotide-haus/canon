@@ -343,6 +343,9 @@ const AUDIT: &[Row] = &[
     ("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", "do the step instead of skipping it"),
     ("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_OUT_OF_ORDER", "settle the step it requires first"),
     ("WORKFLOW_STEP_NOT_FOUND", "WORKFLOW_STEP_UNKNOWN", "name a step of the workflow version"),
+    ("WORK_STAGE_INPUT_REQUIRED", "WORK_STAGE_FIELD_MISSING", "pass every required --intake key=value field"),
+    ("WORK_STAGE_INPUT_REQUIRED", "WORK_STAGE_RECEIPT_MISSING", "pass --prior-art-receipt pointing to a JSON receipt"),
+    ("WORK_STAGE_ROLE_DENIED", "WORK_STAGE_ROLE_MISMATCH", "use an actor allowed for that stage"),
 ];
 
 /// The codes whose situations all have one next action, so they have no reasons, though they are said where a reader could expect some: the codes

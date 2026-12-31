@@ -116,6 +116,7 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkCommand::Verify(_) => "works verify",
             WorkCommand::Report(_) => "works report",
             WorkCommand::Withdraw(_) => "works withdraw",
+            WorkCommand::CheckDispatch(_) => "works check-dispatch",
             WorkCommand::Calibrate(_) => "works calibrate",
         },
         Command::WorksIndex(_) => "works-index",

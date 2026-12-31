@@ -261,6 +261,61 @@ pub struct WorkflowsSection {
     /// with no prior event under that version is refused when starting below the floor.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub min_versions: BTreeMap<String, String>,
+    /// Optional surface/profile stage gates enforced on `canon works open`, `claim`, `hand`, `take-over`, and `check-dispatch` (0.81).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub work_stages: BTreeMap<String, WorkStageProfile>,
+    /// When `true` (or when `work_stages` contains any surface-keyed profile), `canon works open` requires `--surface` on every work including `fix` (0.81).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_surface: Option<bool>,
+}
+
+/// One profile under `workflows.work_stages.<profile>` (0.81).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorkStageProfile {
+    /// Ordered stages required when this profile applies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stages: Vec<WorkStageRule>,
+    /// Work kinds that automatically activate this profile (e.g. `["research"]`, `["experiment"]`, `["proof"]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub work_kinds: Vec<crate::work_event::WorkKind>,
+    /// Required `--intake <key>=<value>` keys enforced when this profile activates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_fields: Vec<String>,
+    /// Require `--prior-art-receipt <path>` pointing to a readable JSON object file when this profile activates.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub require_prior_art_receipt: bool,
+    /// Require `--intake requester=<actor>` and `--intake order=<ref>` when this profile activates.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub require_order: bool,
+    /// Optional regular expressions matching allowed `--intake requester=<actor>` values (anchored full-string match).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_requesters: Vec<String>,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// One stage rule inside `workflows.work_stages.<profile>.stages` (0.81).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorkStageRule {
+    /// Stage identifier (kebab-case, unique within the profile).
+    #[schemars(pattern(super::workflow::ID_PATTERN), length(min = 1, max = 60))]
+    pub id: String,
+    /// Optional workflow reference (`<id>@<version>` or `<id>`) whose `roles.<role>` rules apply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    /// Optional workflow role name required for this stage's owner/handler.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// Optional regular expression patterns matching allowed actor ids for this stage (anchored full-string match).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_actors: Vec<String>,
+    /// When `true`, `--intake requester=<actor>` must not match this stage's assigned owner or actor/role rule (prevents self-ordering).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disallow_requester: bool,
 }
 
 /// One path-triggered mandatory workflow rule under `workflows.triggers` (0.59).

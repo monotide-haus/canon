@@ -29,6 +29,7 @@ fn take_over(args: &WorkTakeOverArgs) -> Result<(WorkHoldReport, bool), CliError
     let (events, new) = call.record(|call| {
         let Call { place, found, .. } = call;
         open_state::require_open(found)?;
+        super::stages::require_stage_actor(place, found, &call.caller.actor, None, "/actor")?;
         let holder = held
             .as_ref()
             .and_then(|held| held.holder(Utc::now(), place.silent_after));
@@ -48,6 +49,7 @@ fn take_over(args: &WorkTakeOverArgs) -> Result<(WorkHoldReport, bool), CliError
         }
         let hand_over = WorkHandOver {
             to: call.caller.actor.clone(),
+            stage: None,
             how: HandOver::Taken {
                 taken_from: from,
                 reason: args.reason.clone(),

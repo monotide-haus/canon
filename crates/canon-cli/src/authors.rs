@@ -201,14 +201,28 @@ pub fn check_attribution(
         .or_else(|| (!stands(&records.list, judge, text)).then_some(AttributionIssue::Missing))
 }
 
-/// The first record whose actor is one of `actors` or whose session is one of `sessions`.
+/// The first record whose session matches `sessions`, or — when either side lacks a non-empty session — whose actor is one of `actors`.
+///
+/// Distinct non-empty sessions under the same actor id are treated as independent (subagent cross-review), while matching sessions always collide.
 pub fn matching<'a>(
     records: impl IntoIterator<Item = &'a Author>,
     actors: &[&str],
     sessions: &[&str],
 ) -> Option<&'a Author> {
+    let caller_sessions: Vec<&str> = sessions
+        .iter()
+        .copied()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
     records.into_iter().find(|record| {
-        actors.contains(&record.actor.as_str()) || sessions.contains(&record.session.as_str())
+        let record_session = record.session.trim();
+        if !record_session.is_empty() && !caller_sessions.is_empty() {
+            caller_sessions.contains(&record_session)
+        } else {
+            actors.contains(&record.actor.as_str())
+                || (!record_session.is_empty() && caller_sessions.contains(&record_session))
+        }
     })
 }
 

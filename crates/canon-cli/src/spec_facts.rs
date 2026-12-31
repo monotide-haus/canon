@@ -169,6 +169,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("works verify").idem(Appends).out(&[report("WorkVerifyReport")]),
     leaf("works report").out(&[report("WorkClosingQueryReport")]),
     leaf("works withdraw").idem(Once).out(&[report("WorkWithdrawReport")]),
+    leaf("works check-dispatch").out(&[report("WorkCheckDispatchReport")]),
     leaf("works calibrate").out(&[report("WorkCalibrateReport")]),
     leaf("works-index").idem(ReplaySafe).out(&[report("WorksIndexReport")]),
     leaf("works-import").idem(ReplaySafe).out(&[report("WorksImportReport")]),

@@ -37,6 +37,8 @@ impl From<KindArg> for WorkKind {
             KindArg::Build => WorkKind::Build,
             KindArg::Documentation => WorkKind::Documentation,
             KindArg::Research => WorkKind::Research,
+            KindArg::Experiment => WorkKind::Experiment,
+            KindArg::Proof => WorkKind::Proof,
             KindArg::Survey => WorkKind::Survey,
             KindArg::Fix => WorkKind::Fix,
         }
@@ -71,7 +73,8 @@ pub(crate) fn pairs(given: &[String]) -> Vec<(Deliverable, &str)> {
         .collect()
 }
 
-const LARGER_KINDS: &str = "add `--work-kind build`, `documentation`, `research` or `survey`";
+const LARGER_KINDS: &str =
+    "add `--work-kind build`, `documentation`, `research`, `experiment`, `proof` or `survey`";
 
 /// What of the arguments needs no repository.
 pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
@@ -82,6 +85,7 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
     if let Some(title) = &args.title {
         crate::scaffold::one_line("title", title)?;
     }
+    super::stages::check_args(args)?;
     super::arguments::check_answers(&args.answer)?;
     crate::directives::check_numbers("/directive", &args.directive)?;
     if args.for_repository.len() > 1 && args.for_repository.iter().any(|name| name == target::NONE)
@@ -850,6 +854,18 @@ fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> 
     if let Some(estimate) = args.estimate_raw_min {
         asked["estimateRawMin"] = estimate.into();
     }
+    if let Some(surface) = &args.surface {
+        asked["surface"] = surface.as_str().into();
+    }
+    if !args.stage.is_empty() {
+        asked["stage"] = serde_json::json!(args.stage);
+    }
+    if !args.intake.is_empty() {
+        asked["intake"] = serde_json::json!(args.intake);
+    }
+    if let Some(receipt) = &args.prior_art_receipt {
+        asked["priorArtReceipt"] = receipt.to_string_lossy().as_ref().into();
+    }
     asked
 }
 
@@ -997,10 +1013,22 @@ pub(crate) fn open(
                 "/workKind",
             )
             .hint(atip::Hint::text(
-                "pass `--work-kind build`, `fix`, `documentation`, `research` or `survey` explicitly",
+                "pass `--work-kind build`, `fix`, `documentation`, `research`, `experiment`, `proof` or `survey` explicitly",
             )));
         }
         None => WorkKind::Fix,
+    };
+    let validated_stages = if repeat {
+        super::stages::ValidatedStages::default()
+    } else {
+        super::stages::validate_open(
+            &place,
+            &wf_config,
+            kind,
+            args,
+            &caller.actor,
+            there.is_none() && !args.no_claim,
+        )?
     };
     let deliverables = assignments(kind, &args.deliver, &caller.actor)?;
     let search = if there.is_some() {
@@ -1217,6 +1245,10 @@ pub(crate) fn open(
             &args.milestone,
         ),
         estimate_raw_min: args.estimate_raw_min,
+        surface: validated_stages.surface,
+        stages: validated_stages.stages,
+        intake: validated_stages.intake,
+        prior_art_receipt: validated_stages.prior_art_receipt,
     });
     let content = if there.is_some() {
         WorkContent::Describe(opening)

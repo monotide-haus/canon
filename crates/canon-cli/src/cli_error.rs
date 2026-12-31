@@ -554,6 +554,13 @@ const WORKFLOW_HANDOFF_REQUIRED_REASONS: &[ReasonInfo] = &[
 const WORKFLOW_HANDOFF_INVALID_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "WORKFLOW_HANDOFF_WRONG_SOURCE", meaning: "`--from` names no `done` event of a step that hands to this step, or the step receives no handoff", fix: "Pass the `done` event of a step whose `handsTo` names this step, or drop --from for a step that receives no handoff." },
 ];
+const WORK_STAGE_INPUT_REQUIRED_REASONS: &[ReasonInfo] = &[
+    ReasonInfo { reason: "WORK_STAGE_FIELD_MISSING", meaning: "a required `--intake <key>=<value>` field declared by the matched `workflows.work_stages` profile (or `requester`/`order` under `require_order`) is absent", fix: "Pass `--intake <key>=<value>` for every field the message names." },
+    ReasonInfo { reason: "WORK_STAGE_RECEIPT_MISSING", meaning: "the matched `workflows.work_stages` profile requires `--prior-art-receipt <path>` and none was given", fix: "Generate a JSON prior-art receipt and pass its path with `--prior-art-receipt <path>`." },
+];
+const WORK_STAGE_ROLE_DENIED_REASONS: &[ReasonInfo] = &[
+    ReasonInfo { reason: "WORK_STAGE_ROLE_MISMATCH", meaning: "the assigned stage owner, claiming/receiving actor, or order requester does not match the stage's `allowed_actors`, workflow `roles.<role>.actor`, or non-self-order constraint", fix: "Assign, claim, hand over, or order using an actor allowed for that stage (`canon works check-dispatch <id> --to <actor>`)." },
+];
 const BRIEF_CHECK_FAILED_REASONS: &[ReasonInfo] = &[ReasonInfo {
     reason: "BLOCKERS",
     meaning: "`briefs check` found blocker findings; data.findings names each",
@@ -1038,6 +1045,9 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("WORK_ROWS_REQUIRED", Condition::Required, "a row of the list has no state, or is done without a proof; the message names each; nothing was recorded", "Give each row the message names a state, and each done one a proof, in the file of `--rows`.", &[]),
     CodeInfo::of("WORK_SEARCH_REQUIRED", Condition::Required, "for a deliverable nothing says what exists already: neither the closest thing, nor where and by which words nothing was found; the message names each row; nothing was recorded", "Look with `canon works search`, then pass `--closest <row>=<place>`, or `--looked <row>=<place>` and `--words <row>=<words>`.", &[]),
     CodeInfo::of("WORK_SELF_LOOK_DENIED", Condition::Denied, "the author of a separate work cannot be the one who says that it is rightly separate; nothing was recorded", "Have another agent run `canon works look <id> --verdict <verdict>`.", &[]),
+    CodeInfo::of("WORK_STAGE_INPUT_REQUIRED", Condition::Required, "the matched `workflows.work_stages` profile requires `--intake <key>=<value>` fields or `--prior-art-receipt <path>` that were not provided; nothing was recorded", "Pass the missing `--intake <key>=<value>` fields or `--prior-art-receipt <path>` and run the command again.", WORK_STAGE_INPUT_REQUIRED_REASONS),
+    CodeInfo::of("WORK_STAGE_REQUIRED", Condition::Required, "`canon.yaml` configures `workflows.work_stages` or `workflows.require_surface: true`, and `--surface` or one or more required `--stage <stage>=<actor>` assignments were omitted; nothing was recorded", "Pass `--surface <none|profile>` and `--stage <stage>=<actor>` for every required stage.", &[]),
+    CodeInfo::of("WORK_STAGE_ROLE_DENIED", Condition::Denied, "an actor assigned to, claiming, receiving, or ordering a staged work does not match the stage's allowed role or actor rule (reason `WORK_STAGE_ROLE_MISMATCH`); nothing was recorded", "Use an actor allowed for that stage, pass `--no-claim` when opening on behalf of another stage owner, or inspect `canon works check-dispatch <id> --to <actor>`.", WORK_STAGE_ROLE_DENIED_REASONS),
     CodeInfo::of("WORK_STATE_CONFLICT", Condition::Conflict, "the work is closed or withdrawn, or, for a take-over, nobody holds it; nothing was written", "`canon works get <id>` shows its state; open a new work, or claim one that nobody holds.", &[]),
     CodeInfo::of("WORK_TRIAL_REQUIRED", Condition::Required, "something may already do a deliverable, and what it gave on the same input is not said; the message names the row; nothing was recorded", "Try it on the same input, then pass `--tried <row>=<input>` and `--gave <row>=<outcome>`.", &[]),
     CodeInfo::of("WRITE_CONFIRMATION_TIMEOUT", Condition::Timeout, "the canon server sent the write to the git host that keeps its records and got no answer: it may or may not be recorded", "Run the same command again: a record that did arrive is not written twice.", &[]),

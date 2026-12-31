@@ -422,23 +422,22 @@ pub fn refusal(
     }
     // included: the archive is read explicitly (`crate::history`).
     let evidence = crate::history::scenario_history(ctx, scenario);
-    let actors: BTreeSet<&str> = evidence
-        .iter()
-        .map(|e| e.envelope.actor.agent_id.as_str())
-        .collect();
-    if let Some(same) = [reviewer, actor_id]
-        .into_iter()
-        .find(|who| actors.contains(who))
-    {
-        return Some(Refusal::self_attested(format!("`{same}` attested {id}'s evidence; acceptance is an independent reviewer's step, by an actor other than the evidence's")));
-    }
-    let sessions: BTreeSet<&str> = evidence
-        .iter()
-        .filter_map(|e| e.envelope.actor.session_id.as_ref())
-        .map(SessionId::as_str)
-        .collect();
-    if let Some(same) = session.filter(|s| sessions.contains(s.as_str())) {
-        return Some(Refusal::self_attested(format!("session `{}` attested {id}'s evidence; acceptance is an independent reviewer's step, from a session other than the evidence's", same.as_str())));
+    for e in &evidence {
+        match (e.envelope.actor.session_id.as_ref(), session) {
+            (Some(ev_sess), Some(acc_sess)) => {
+                if ev_sess == acc_sess {
+                    return Some(Refusal::self_attested(format!("session `{}` attested {id}'s evidence; acceptance is an independent reviewer's step, from a session other than the evidence's", acc_sess.as_str())));
+                }
+            }
+            _ => {
+                if let Some(same) = [reviewer, actor_id]
+                    .into_iter()
+                    .find(|who| *who == e.envelope.actor.agent_id)
+                {
+                    return Some(Refusal::self_attested(format!("`{same}` attested {id}'s evidence; acceptance is an independent reviewer's step, from a distinct session or by an actor other than the evidence's")));
+                }
+            }
+        }
     }
     None
 }
