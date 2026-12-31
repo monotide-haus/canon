@@ -81329,10 +81329,10 @@
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
             "help": "Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile",
-            "name": "stage",
+            "name": "stageOwner",
             "repeatable": true,
             "x-canon": {
-              "option": "--stage"
+              "option": "--stage-owner"
             }
           },
           {
@@ -81918,7 +81918,7 @@
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
-              "stage": {
+              "stageOwner": {
                 "description": "Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile",
                 "items": {
                   "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
@@ -87994,10 +87994,10 @@
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
             "help": "Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile",
-            "name": "stage",
+            "name": "stageOwner",
             "repeatable": true,
             "x-canon": {
-              "option": "--stage"
+              "option": "--stage-owner"
             }
           },
           {
@@ -88761,7 +88761,7 @@
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
-              "stage": {
+              "stageOwner": {
                 "description": "Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile",
                 "items": {
                   "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
@@ -99407,8 +99407,8 @@
           },
           {
             "code": "WORK_STAGE_REQUIRED",
-            "fix": "Pass `--surface <none|profile>` and `--stage <stage>=<actor>` for every required stage.",
-            "meaning": "`canon.yaml` configures `workflows.work_stages` or `workflows.require_surface: true`, and `--surface` or one or more required `--stage <stage>=<actor>` assignments were omitted; nothing was recorded",
+            "fix": "Pass `--surface <none|profile>` and `--stage-owner <stage>=<actor>` for every required stage.",
+            "meaning": "`canon.yaml` configures `workflows.work_stages` or `workflows.require_surface: true`, and `--surface` or one or more required `--stage-owner <stage>=<actor>` assignments were omitted; nothing was recorded",
             "refused": true,
             "retryable": false
           },

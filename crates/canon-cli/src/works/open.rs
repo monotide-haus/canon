@@ -857,8 +857,8 @@ fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> 
     if let Some(surface) = &args.surface {
         asked["surface"] = surface.as_str().into();
     }
-    if !args.stage.is_empty() {
-        asked["stage"] = serde_json::json!(args.stage);
+    if !args.stage_owner.is_empty() {
+        asked["stageOwner"] = serde_json::json!(args.stage_owner);
     }
     if !args.intake.is_empty() {
         asked["intake"] = serde_json::json!(args.intake);

@@ -203,15 +203,8 @@ pub(crate) static TABLES: Tables = Tables {
             "receiver",
         ),
         name(&["works open", "works describe"], "surface"),
-        sentence(
-            &[
-                "works open",
-                "works describe",
-                "works hand",
-                "works check-dispatch",
-            ],
-            "stage",
-        ),
+        sentence(&["works open", "works describe"], "stage-owner"),
+        sentence(&["works hand", "works check-dispatch"], "stage"),
         name(&["works block", "works wait"], "on"),
         DomainRow::new(
             Scope::Arguments(&["works settle-released"], "release-repo"),

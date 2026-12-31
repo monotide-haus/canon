@@ -172,7 +172,7 @@ pub struct WorkOpenArgs {
     pub surface: Option<String>,
     /// Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
-    pub stage: Vec<String>,
+    pub stage_owner: Vec<String>,
     /// Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "TEXT")]
     pub intake: Vec<String>,
@@ -251,7 +251,7 @@ pub struct WorkDescribeArgs {
     pub surface: Option<String>,
     /// Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
-    pub stage: Vec<String>,
+    pub stage_owner: Vec<String>,
     /// Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "TEXT")]
     pub intake: Vec<String>,
@@ -293,7 +293,7 @@ impl WorkDescribeArgs {
             milestone: self.milestone.clone(),
             estimate_raw_min: self.estimate_raw_min,
             surface: self.surface.clone(),
-            stage: self.stage.clone(),
+            stage_owner: self.stage_owner.clone(),
             intake: self.intake.clone(),
             prior_art_receipt: self.prior_art_receipt.clone(),
             private: false,

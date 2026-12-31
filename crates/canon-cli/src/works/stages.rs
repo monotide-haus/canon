@@ -31,7 +31,7 @@ pub(crate) struct ValidatedStages {
     pub prior_art_receipt: Option<WorkReceipt>,
 }
 
-/// Parse one `<key>=<value>` pair for `--stage` or `--intake`.
+/// Parse one `<key>=<value>` pair for `--stage-owner` or `--intake`.
 pub(crate) fn parse_kv<'a>(
     raw: &'a str,
     flag: &str,
@@ -66,7 +66,7 @@ pub(crate) fn parse_kv<'a>(
     Ok((key, value))
 }
 
-/// Stateless argument checks for `--surface`, `--stage`, and `--intake` (called from `works::open::check`).
+/// Stateless argument checks for `--surface`, `--stage-owner`, and `--intake` (called from `works::open::check`).
 pub(crate) fn check_args(args: &WorkOpenArgs) -> Result<(), CliError> {
     if let Some(surface) = &args.surface {
         if surface.is_empty() {
@@ -78,8 +78,8 @@ pub(crate) fn check_args(args: &WorkOpenArgs) -> Result<(), CliError> {
         crate::scaffold::one_line("surface", surface)?;
     }
     let mut seen_stages: BTreeMap<&str, &str> = BTreeMap::new();
-    for raw in &args.stage {
-        let (stage, actor) = parse_kv(raw, "--stage", "/stage")?;
+    for raw in &args.stage_owner {
+        let (stage, actor) = parse_kv(raw, "--stage-owner", "/stageOwner")?;
         if let Some(prev) = seen_stages.insert(stage, actor) {
             if prev != actor {
                 return Err(at(
@@ -87,10 +87,10 @@ pub(crate) fn check_args(args: &WorkOpenArgs) -> Result<(), CliError> {
                         "INPUT_INVALID",
                         format!("stage `{stage}` is assigned two actors: `{prev}` and `{actor}`"),
                     ),
-                    "/stage",
+                    "/stageOwner",
                 )
                 .hint(atip::Hint::text(
-                    "pass each `--stage <stage>=<actor>` once with one owner",
+                    "pass each `--stage-owner <stage>=<actor>` once with one owner",
                 )));
             }
         }
@@ -424,8 +424,8 @@ pub(crate) fn validate_open(
     }
 
     let mut stage_map: BTreeMap<String, String> = BTreeMap::new();
-    for raw in &args.stage {
-        let (stage, actor) = parse_kv(raw, "--stage", "/stage")?;
+    for raw in &args.stage_owner {
+        let (stage, actor) = parse_kv(raw, "--stage-owner", "/stageOwner")?;
         stage_map.insert(stage.to_string(), actor.to_string());
     }
     let mut intake: BTreeMap<String, String> = BTreeMap::new();
@@ -471,7 +471,7 @@ pub(crate) fn validate_open(
         }
     }
 
-    // 2. Require an explicit `--stage <id>=<actor>` for every required stage.
+    // 2. Require an explicit `--stage-owner <id>=<actor>` for every required stage.
     let missing_stages: Vec<&str> = ordered_rules
         .iter()
         .filter(|(_, rule)| !stage_map.contains_key(&rule.id))
@@ -480,7 +480,7 @@ pub(crate) fn validate_open(
     if !missing_stages.is_empty() {
         let example = missing_stages
             .iter()
-            .map(|s| format!("--stage {s}=<actor>"))
+            .map(|s| format!("--stage-owner {s}=<actor>"))
             .collect::<Vec<_>>()
             .join(" ");
         return Err(at(
@@ -491,7 +491,7 @@ pub(crate) fn validate_open(
                     missing_stages.join(", ")
                 ),
             ),
-            "/stage",
+            "/stageOwner",
         )
         .expected(missing_stages.iter().copied())
         .hint(atip::Hint::text(format!(
@@ -527,11 +527,11 @@ pub(crate) fn validate_open(
                     ),
                 )
                 .reason("WORK_STAGE_ROLE_MISMATCH"),
-                "/stage",
+                "/stageOwner",
             )
             .expected(allowed.iter().map(String::as_str))
             .hint(atip::Hint::text(format!(
-                "assign an actor matching `{}` to `--stage {}=<actor>`",
+                "assign an actor matching `{}` to `--stage-owner {}=<actor>`",
                 allowed.join(" | "),
                 rule.id
             ))));
