@@ -440,6 +440,178 @@ pub fn ship_violations(
     out
 }
 
+/// Workflow guard for `→ adopted` (0.79.1, #528):
+/// - Preserves legacy exemption when a change has zero attached workflow records (`require_unconditional = false`).
+/// - Returns `(blocking, waivable)`:
+///   - When an earlier version of the same workflow ID already completed all steps on the change, pending/unverified
+///     step violations on a later-attached version go into `waivable` (requiring `--override-reason` and recording the
+///     unfinished workflow steps structurally in `Subject.status_override.waived`).
+///   - All other workflow completion / event / role violations go into `blocking` (unwaivable).
+pub fn adopted_workflow_violations(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    workflows: &Workflows<'_>,
+    judged: &[ChangeId],
+    prefix: &str,
+) -> (Vec<canon_gate::Violation>, Vec<canon_gate::Violation>) {
+    let config = match workflows.config() {
+        Ok(config) => config,
+        Err(error) => {
+            return (
+                vec![canon_gate::Violation::new(
+                    canon_gate::FailureClass::MalformedEvidence,
+                    "workflows",
+                    format!(
+                        "{prefix}the workflow configuration cannot be read: {}",
+                        error.message()
+                    ),
+                )],
+                Vec::new(),
+            );
+        }
+    };
+    if config.root.is_none() {
+        return (Vec::new(), Vec::new());
+    }
+    let wf_ctx = match workflows.context() {
+        Ok(ctx) => ctx,
+        Err(error) => {
+            return (
+                vec![canon_gate::Violation::new(
+                    canon_gate::FailureClass::MalformedEvidence,
+                    "workflows",
+                    format!(
+                        "{prefix}the workflow definitions or events cannot be read: {}",
+                        error.message()
+                    ),
+                )],
+                Vec::new(),
+            );
+        }
+    };
+    let mut blocking = Vec::new();
+    let mut waivable = Vec::new();
+    let empty_forced = BTreeSet::new();
+    let active_changes: Vec<&ChangeId> = judged
+        .iter()
+        .filter(|change| !gate_ctx.set_aside.is_closed(change))
+        .filter(|change| {
+            let events = wf_ctx.change_events(change);
+            let tags = change_tags(wf_ctx, change);
+            let brief_wf = brief_workflow_tag(repo, change);
+            counted(&events).next().is_some() || !tags.is_empty() || brief_wf.is_some()
+        })
+        .collect();
+    if !active_changes.is_empty() {
+        let judged_events: Vec<WorkflowEvent> = wf_ctx
+            .events
+            .iter()
+            .filter(|e| active_changes.contains(&&e.change_id))
+            .cloned()
+            .collect();
+        let released = released_versions(wf_ctx, &BTreeMap::new());
+        blocking.extend(event_violations(
+            repo,
+            gate_ctx,
+            &wf_ctx.defs,
+            &judged_events,
+            prefix,
+            &released,
+        ));
+        blocking.extend(super::roles::violations(
+            wf_ctx,
+            |change| active_changes.contains(&change),
+            prefix,
+            &released,
+        ));
+    }
+    for change in judged {
+        if gate_ctx.set_aside.is_closed(change) {
+            continue;
+        }
+        let found = change_completion_violations(repo, wf_ctx, change, "", false, &empty_forced);
+        let leveled_found = leveled(gate_ctx, At::Now, found);
+        if leveled_found.is_empty() {
+            continue;
+        }
+        let events = wf_ctx.change_events(change);
+        let tags = change_tags(wf_ctx, change);
+        let level = wf_ctx.level(change).ok().flatten();
+        let waived = valid_waived_triggers(&wf_ctx.defs, &events);
+        let mut forced_all: BTreeSet<String> = BTreeSet::new();
+        if !wf_ctx.defs.config.triggers.is_empty() {
+            if let Ok((touched, _)) = brief_touched_paths(repo, wf_ctx, change) {
+                for (trigger, _) in
+                    super::define::matching_triggers(&wf_ctx.defs.config.triggers, &touched)
+                {
+                    if waived.contains(&trigger.id) {
+                        continue;
+                    }
+                    for wf in &trigger.require_workflows {
+                        forced_all.insert(wf.0.clone());
+                    }
+                }
+            }
+        }
+        let mut seen_versions: BTreeSet<String> = events
+            .iter()
+            .filter_map(|e| e.workflow.clone())
+            .chain(tags.into_iter().map(|t| t.workflow))
+            .chain(brief_workflow_tag(repo, change))
+            .collect();
+        let completed_versions: Vec<String> = std::mem::take(&mut seen_versions)
+            .into_iter()
+            .filter(|wf| {
+                let Some(eff) = wf_ctx.defs.effective.get(wf) else {
+                    return false;
+                };
+                let prog = if forced_all.contains(wf) {
+                    let all_steps = super::progress::selected(eff, None);
+                    Some(super::progress::covered(
+                        repo,
+                        &wf_ctx.defs,
+                        eff,
+                        &events,
+                        level.as_ref(),
+                        &all_steps,
+                    ))
+                } else {
+                    wf_ctx.progress(change, eff).ok()
+                };
+                prog.is_some_and(|prog| {
+                    prog.steps
+                        .iter()
+                        .any(|s| matches!(s.status, StepStatus::Done | StepStatus::Skipped))
+                        && prog.steps.iter().all(|s| s.status.satisfies())
+                })
+            })
+            .collect();
+        for mut violation in leveled_found {
+            let waivable_newer = violation.class == canon_gate::FailureClass::UncoveredCell
+                && violation
+                    .subject
+                    .strip_prefix("workflow ")
+                    .and_then(|rest| rest.split_once(':'))
+                    .and_then(|(ch, after_ch)| {
+                        (ch == change.as_str())
+                            .then(|| after_ch.split_once(':').map(|(wf, _)| wf))?
+                    })
+                    .is_some_and(|wf| {
+                        completed_versions
+                            .iter()
+                            .any(|earlier| super::progress::is_newer(earlier, wf))
+                    });
+            if waivable_newer {
+                waivable.push(violation);
+            } else {
+                violation.detail.insert_str(0, prefix);
+                blocking.push(violation);
+            }
+        }
+    }
+    (blocking, waivable)
+}
+
 /// A requirement of a pull request that a waiver is among the answers to (0.62.3): a waiver speaks for the other changes
 /// of the pull request, so a check that passes on it says whose it is.
 #[derive(Debug, Clone)]

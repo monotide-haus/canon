@@ -235,9 +235,9 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
                 .filter_map(|e| e.workflow.clone())
                 .chain(tags.iter().map(|t| t.workflow.clone()))
                 .chain(retired.iter().map(|r| r.successor.clone()))
+                .chain(brief_wf)
                 .filter(|workflow| !released.contains(workflow.as_str())),
         )
-        .chain(brief_wf)
     {
         if !followed.contains(&workflow) {
             followed.push(workflow);

@@ -132,9 +132,9 @@ pub(crate) fn followed_workflows(
                 .filter_map(|e| e.workflow.clone())
                 .chain(tags.iter().map(|t| t.workflow.clone()))
                 .chain(retirements.values().filter_map(|e| e.successor.clone()))
+                .chain(brief)
                 .filter(|workflow| !released.contains(workflow.as_str())),
         )
-        .chain(brief)
     {
         if !followed.contains(&workflow) {
             followed.push(workflow);

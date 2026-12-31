@@ -2,6 +2,16 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.79.1 (2026-12-31)
+
+Fix workflow enforcement and `min_versions` / retirement edge cases (`#528`) so `subjects move --to adopted` validates attached workflows without leaving in-flight changes stuck behind `WORKFLOW_RETIRE_CONFLICT`.
+
+### Fixed
+
+- `canon subjects move --to adopted`: check attached workflow completion on governing changes while keeping the legacy zero-workflow exemption; refuse adoption when the original or only attached workflow has unfinished steps (even with `--override-reason`), allow `--override-reason` to waive unfinished steps of a later-attached workflow version when an earlier version of the same workflow completed all selected steps (recording waived steps structurally in `Subject.status_override.waived`), keep `MalformedEvidence` violations such as `WORKFLOW_STEP_NOT_SKIPPABLE` blocking, and report `ran surface-review` and `ran open-blocker` accurately in guard stderr output.
+- `canon workflows` (`min_versions`): recognize in-flight changes that already started an older workflow version via tagged records or an approved brief's `workflow:` frontmatter tag (`approved_workflow_tag`), while refusing unapproved brief edits that lower `workflow:` below `min_versions`.
+- `canon workflows retire --successor`: allow retiring a workflow version requested via a brief's frontmatter `workflow:` tag (while keeping scale-level and trigger requirements enforced and all uncompleted successor steps pending).
+
 ## 0.79.0 (2026-12-31)
 
 Add execution-receipt sealing (`--run-verify` with RFC 8785 JCS `receipt_sha256` tamper detection), structural code-diff hygiene telemetry (`diffHygiene`), non-convergence escalation closing (`--non-convergence`, `--attempts`, `--escalated-to`), external `decision:<ref>` verification (`#527`), structural `--work-kind fix` bypass guard, daily opened/closed counts and workflow skip summaries on `works report`, `board`, and `canon-server` portfolio APIs, a read-only Vault research endpoint and `/web/board` dashboard pages, and `[from --outcome] ` fallback reporting.

@@ -264,6 +264,7 @@ pub fn run_move(
     // With several briefs to approve, the one call that answers them all.
     let mut approve_call: Option<String> = None;
     let mut blocking = Vec::new();
+    let mut waivable = Vec::new();
     if let (true, Some(ctx)) = (reopens, &gate_context) {
         let gap = reopen_violation(&repo, ctx, &subject, &judged);
         approve_call = gap.as_ref().and_then(|gap| gap.call.clone());
@@ -304,6 +305,14 @@ pub fn run_move(
                 ));
             }
         }
+        let workflows =
+            crate::workflow::record::Workflows::lazy(&repo, ctx.records(), &flow_changes);
+        let from_to = format!("{} → {}: ", status_str(current), status_str(target));
+        let (wf_blocking, wf_waivable) = crate::workflow::commands::adopted_workflow_violations(
+            &repo, ctx, &workflows, &judged, &from_to,
+        );
+        blocking.extend(wf_blocking);
+        waivable.extend(wf_waivable);
     }
     if let (true, Some(ctx)) = (pir_restores, &gate_context) {
         let hotfix_at = subject.envelope.at;
@@ -412,7 +421,6 @@ pub fn run_move(
             }
         }
     }
-    let mut waivable = Vec::new();
     report_review_guard(&policy, current, target, adopted);
     if let (true, Some(ctx)) = (reviews, &gate_context) {
         if !ships {
@@ -481,7 +489,8 @@ pub fn run_move(
     let review_gaps = !waivable.is_empty();
     // Whether a scenario lacks its review or a blocker is still open: a blocker closed `fixed` names its own step.
     let unreviewed = waivable.iter().any(|v| {
-        !canon_gate::remedy::is_reverify(v)
+        !v.subject.starts_with("workflow ")
+            && !canon_gate::remedy::is_reverify(v)
             && canon_gate::remedy::brief_review_step(v).is_none()
             && canon_gate::remedy::look_step(v).is_none()
     });
@@ -553,7 +562,7 @@ pub fn run_move(
             }
         }
         if override_reason.is_some() {
-            hints.push("--override-reason waives only the review checks (unreviewed-promotion, open-blocker); the violations above that are not review checks still refuse this transition".to_string());
+            hints.push("--override-reason waives only waivable checks (such as review checks or a later-attached workflow version after an earlier version completed); the blocking violations above still refuse this transition".to_string());
         }
         hints.extend(approve_call.iter().map(|call| {
             format!("the human answers every brief named above with one call: {call}")
@@ -583,6 +592,12 @@ pub fn run_move(
             let mut fixes: Vec<String> = Vec::new();
             if unreviewed {
                 fixes.push("record an independent review (`canon reviews scenario`) and close blocker findings".to_string());
+            }
+            if waivable.iter().any(|v| v.subject.starts_with("workflow ")) {
+                fixes.push(
+                    "complete the pending workflow steps (`canon workflows status <change>`)"
+                        .to_string(),
+                );
             }
             fixes.extend(crate::reverify::look_hints(&waivable));
             fixes.extend(crate::reverify::brief_review_hints(&waivable));

@@ -134,6 +134,16 @@ pub(crate) fn report_review_guard(
     let is_on = |rule: RuleId| now.rule(rule).level != Level::Off;
     let review = RuleId::REVIEW_MISSING;
     let blockers = [RuleId::OPEN_BLOCKER, RuleId::BLOCKER_UNVERIFIED];
+    if to == SubjectStatus::Adopted {
+        crate::human_err!(
+            "canon subjects move: review guard for {} → {}",
+            status_str(from),
+            status_str(to)
+        );
+        crate::human_err!("canon subjects move:   ran surface-review — adopting requires a current passing surface review (`verdict: pass`, `fidelity: shown`)");
+        crate::human_err!("canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings");
+        return;
+    }
     if !is_on(review) && !blockers.into_iter().any(is_on) {
         return;
     }

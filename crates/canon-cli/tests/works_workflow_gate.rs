@@ -693,6 +693,210 @@ steps:
         ],
     );
     assert_eq!(done_new["ok"], true);
+
+    // 6. In-flight change whose approved brief declares `workflow: feature-flow@1.0.0` (with zero workflow_event
+    //    records yet) is recognized as already started under 1.0.0 and NOT refused by min_versions (0.79.1, #528).
+    let cfg_v1 = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n";
+    write(shop.repo(), "canon.yaml", cfg_v1);
+    shop.ok(
+        "bo",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "brief-only-ch",
+            "--subject",
+            "shop-min",
+            "--title",
+            "Brief-frontmatter started change",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    write(
+        shop.repo(),
+        ".canon/changes/brief-only-ch/brief.md",
+        &clean_chore_brief("---\nkind: chore\nworkflow: feature-flow@1.0.0\nstep: design\n---\n"),
+    );
+    shop.ok(
+        "bo",
+        &[
+            "workflows",
+            "judge",
+            "brief-only-ch",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    shop.ok(
+        "bo",
+        &[
+            "briefs",
+            "approve",
+            "brief-only-ch",
+            "--approver",
+            "Lead",
+            "--note",
+            "approved under v1",
+        ],
+    );
+
+    // 7. In-flight change with a tagged record (finding) under feature-flow@1.0.0 (and zero workflow_event records
+    //    and no brief frontmatter workflow:) also counts as already_started under min_versions (0.79.1, #528).
+    shop.ok(
+        "bo",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "tagged-only-ch",
+            "--subject",
+            "shop-min",
+            "--title",
+            "Tagged-record started change",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    shop.ok(
+        "bo",
+        &[
+            "workflows",
+            "judge",
+            "tagged-only-ch",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    shop.ok(
+        "bo",
+        &[
+            "findings",
+            "create",
+            "--change",
+            "tagged-only-ch",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "note",
+            "--introduced-unknown",
+            "--actor",
+            "bo",
+            "--summary",
+            "early note on v1",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+            "--promote",
+        ],
+    );
+    write(shop.repo(), "canon.yaml", cfg);
+    let done_brief_old = shop.answer(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "brief-only-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+    );
+    assert_eq!(
+        done_brief_old["ok"], true,
+        "approved brief frontmatter workflow: 1.0.0 must count as already_started under min_versions: {done_brief_old:#}"
+    );
+    let done_tagged_old = shop.answer(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "tagged-only-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+    );
+    assert_eq!(
+        done_tagged_old["ok"], true,
+        "tagged record under 1.0.0 must count as already_started under min_versions: {done_tagged_old:#}"
+    );
+
+    // 8. An unapproved edit changing an already-approved brief's frontmatter `workflow:` to an older
+    //    version MUST NOT bypass `min_versions` (0.79.1, #528).
+    shop.ok(
+        "bo",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "unapproved-edit-ch",
+            "--subject",
+            "shop-min",
+            "--title",
+            "Unapproved workflow edit change",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    write(
+        shop.repo(),
+        ".canon/changes/unapproved-edit-ch/brief.md",
+        &clean_chore_brief("---\nkind: chore\nworkflow: feature-flow@2.0.0\nstep: design\n---\n"),
+    );
+    shop.ok(
+        "bo",
+        &[
+            "workflows",
+            "judge",
+            "unapproved-edit-ch",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    shop.ok(
+        "bo",
+        &[
+            "briefs",
+            "approve",
+            "unapproved-edit-ch",
+            "--approver",
+            "Lead",
+            "--note",
+            "approved under v2",
+        ],
+    );
+    // Edit frontmatter without re-approving: still must not grandfather feature-flow@1.0.0.
+    write(
+        shop.repo(),
+        ".canon/changes/unapproved-edit-ch/brief.md",
+        &clean_chore_brief("---\nkind: chore\nworkflow: feature-flow@1.0.0\nstep: design\n---\n"),
+    );
+    let refused_unapproved_edit = shop.refused(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "unapproved-edit-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+        "WORKFLOW_RETIRE_CONFLICT",
+    );
+    assert_eq!(refused_unapproved_edit["reason"], "WORKFLOW_RETIRED");
 }
 
 fn clean_chore_brief(frontmatter: &str) -> String {

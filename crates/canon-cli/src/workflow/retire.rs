@@ -3,8 +3,9 @@
 //!
 //! The bare run lists each change with the open steps of the retired version and a digest; `--commit`
 //! records one `retire` event per change, all or none. A person decides ([`crate::decision`]) unless the owner delegated
-//! `workflow-retire`. A retirement releases only what the change's events and tagged records ask for
-//! ([`super::record::AskedFor`] keeps the rest), and deletes nothing.
+//! `workflow-retire`. A retirement releases what the change's events, tagged records, and brief frontmatter
+//! `workflow:` tag ask for ([`super::record::AskedFor`] keeps scale-level and trigger requirements), and deletes
+//! nothing.
 
 use std::path::Path;
 
@@ -152,16 +153,11 @@ fn retiring(
         .field("/changes"));
     }
     let asked = ctx.asked_for(change)?;
-    let why = asked.why(old).or_else(|| {
-        asked.unrecoverable.then(|| {
-            "the text its brief's approval read cannot be recovered, so the `workflow` it named is unknown: fetch the history or approve the brief again".to_string()
-        })
-    });
-    if let Some(why) = why {
+    if let Some(why) = asked.why(old) {
         return Err(conflict(
             "WORKFLOW_RETIRE_STILL_REQUIRED",
             format!("change `{id}` is still asked for `{old}`: {why}"),
-            "a retirement releases only what events and tagged records ask for: do the steps (`canon workflows done`); the brief's `workflow` tag changes only with a new brief approval".to_string(),
+            "a retirement releases what events, tagged records and the brief's `workflow` tag ask for: do the steps (`canon workflows done`), or waive the trigger (`canon workflows waive`)".to_string(),
         )
         .field("/workflow"));
     }
@@ -174,7 +170,8 @@ fn retiring(
         || ctx
             .tagged()
             .iter()
-            .any(|tagged| tagged.workflow == old && tagged.id_in(change).is_some());
+            .any(|tagged| tagged.workflow == old && tagged.id_in(change).is_some())
+        || super::commands::brief_workflow_tag(repo, change).as_deref() == Some(old);
     if !followed {
         return Err(conflict(
             "WORKFLOW_RETIRE_NOT_FOLLOWED",

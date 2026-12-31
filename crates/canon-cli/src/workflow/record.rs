@@ -122,23 +122,19 @@ impl TaggedRecord {
     }
 }
 
-/// What asks for a version of a change whatever the change retired (0.62): its scale level, each unwaived trigger that
-/// matches the paths its brief touches, and its brief's `workflow` tag.
+/// What asks for a version of a change whatever the change retired (0.62, 0.79.1): its scale level and each unwaived
+/// trigger that matches the paths its brief touches. A brief's frontmatter `workflow:` tag is superseded by an approved
+/// retirement (`canon workflows retire`).
 #[derive(Debug, Default)]
 pub struct AskedFor {
     /// The judged level and the versions it always follows.
     level: Option<(String, Vec<String>)>,
     /// `(trigger id, workflow version)`.
     triggers: Vec<(String, String)>,
-    tag: Option<String>,
-    /// The tag the brief's approval read, which an edit does not change until the brief is approved again.
-    approved: Option<String>,
-    /// The brief has an approval whose text is gone, so the tag it read is unknown.
-    pub unrecoverable: bool,
 }
 
 impl AskedFor {
-    /// Which of the three ask for `workflow`, in words; `None` when none does.
+    /// Which of the policy pins ask for `workflow`, in words; `None` when none does.
     pub fn why(&self, workflow: &str) -> Option<String> {
         let mut reasons = Vec::new();
         if let Some((level, always)) = &self.level {
@@ -153,13 +149,6 @@ impl AskedFor {
                 "trigger `{trigger}` matches a path the brief touches and requires it"
             ));
         }
-        if self.tag.as_deref() == Some(workflow) {
-            reasons.push(format!(
-                "the brief's frontmatter names it (`workflow: {workflow}`)"
-            ));
-        } else if self.approved.as_deref() == Some(workflow) {
-            reasons.push(format!("the brief as approved names it (`workflow: {workflow}`): an edit of the tag counts once the brief is approved again"));
-        }
         (!reasons.is_empty()).then(|| reasons.join("; "))
     }
 
@@ -173,8 +162,6 @@ impl AskedFor {
             .iter()
             .flat_map(|(_, always)| always.iter())
             .chain(self.triggers.iter().map(|(_, workflow)| workflow))
-            .chain(self.tag.iter())
-            .chain(self.approved.iter())
             .map(String::as_str)
     }
 }
@@ -527,25 +514,13 @@ impl<'a> Context<'a> {
                 }
             }
         }
-        let (approved, unrecoverable) =
-            match super::commands::approved_workflow_tag(&self.repo, self, change)? {
-                ApprovedWorkflow::Unapproved => (None, false),
-                ApprovedWorkflow::Read(tag) => (tag, false),
-                ApprovedWorkflow::Unrecoverable => (None, true),
-            };
-        Ok(AskedFor {
-            level,
-            triggers,
-            tag: super::commands::brief_workflow_tag(&self.repo, change),
-            approved,
-            unrecoverable,
-        })
+        Ok(AskedFor { level, triggers })
     }
 
     /// `WORKFLOW_RETIRED` when `change` retired `workflow` and nothing asks for it, or when `canon.yaml`
-    /// `workflows.min_versions` sets a higher floor for this workflow id and `change` has no prior event under
-    /// `workflow` (0.77.1). A scale level or a trigger that asks for a retired version takes records for it again,
-    /// since the gate then asks for its steps.
+    /// `workflows.min_versions` sets a higher floor for this workflow id and `change` has no prior event, tagged
+    /// record, or brief `workflow:` declaration under `workflow` (0.77.1, 0.79.1). A scale level or a trigger that
+    /// asks for a retired version takes records for it again, since the gate then asks for its steps.
     pub fn check_not_retired(&self, change: &ChangeId, workflow: &str) -> Result<(), CliError> {
         let events = self.change_events(change);
         if let Some(retirement) = progress::retirements(&events).get(workflow).copied() {
@@ -568,10 +543,18 @@ impl<'a> Context<'a> {
             if let Some(min_ver) = self.defs.config.min_versions.get(id) {
                 let floor = format!("{id}@{min_ver}");
                 if progress::is_newer(workflow, &floor) {
+                    let brief_approved = matches!(
+                        super::commands::approved_workflow_tag(&self.repo, self, change)?,
+                        ApprovedWorkflow::Read(Some(ref tag)) if tag == workflow
+                    );
                     let already_started = events.iter().any(|e| {
                         e.event != WorkflowEventKind::Retire
                             && e.workflow.as_deref() == Some(workflow)
-                    });
+                    }) || self
+                        .tagged()
+                        .iter()
+                        .any(|t| t.workflow == workflow && t.id_in(change).is_some())
+                        || brief_approved;
                     if !already_started {
                         return Err(super::define::refusal(
                             "WORKFLOW_RETIRE_CONFLICT",
