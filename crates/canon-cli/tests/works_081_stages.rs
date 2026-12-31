@@ -674,7 +674,7 @@ fn subagent_distinct_session_same_actor_passes_workflow_verify_and_separate_role
     fs::create_dir_all(repo.path().join(".canon/workflows/demo")).expect("mkdir");
     fs::write(
         repo.path().join(".canon/workflows/demo/1.0.0.yaml"),
-        r#"schema: workflow/1
+        r"schema: workflow/1
 id: demo
 version: 1.0.0
 title: Demo
@@ -691,7 +691,7 @@ steps:
       role: checker
       independent: true
     next: []
-"#,
+",
     )
     .expect("write wf");
     let (code, lock_body) = run_json(repo.path(), &["workflows", "lock"]);
