@@ -1057,21 +1057,39 @@ pub(crate) fn run_list(args: &TextListArgs) -> u8 {
     }
 }
 
-/// Warns that the saved definition names schemas that are not there yet, each by the id a save brings it under.
+/// Warns that the saved definition names schemas or `handsTo` target workflows that are not there yet.
 fn schema_warning(saved: &TextPutReport, awaited: &[String]) {
     if awaited.is_empty() {
         return;
     }
     let named = crate::served::named(&saved.path, || format!("the text `{}`", saved.id));
-    // only a schema with an id is awaited
-    let ids: BTreeSet<String> = awaited.iter().filter_map(|path| id_of(path).ok()).collect();
-    crate::json_out::warn(
-        "WORKFLOW_SCHEMA_REQUIRED",
-        format!(
-            "{named} is saved and names schemas that are not there yet: save each with `canon texts put <id> --expected none` ({}); `canon workflows lock` is refused until then",
-            ids.into_iter().collect::<Vec<_>>().join(", ")
-        ),
-    );
+    let mut ids: BTreeSet<String> = BTreeSet::new();
+    let mut hands_to: Vec<&str> = Vec::new();
+    for item in awaited {
+        if let Ok(id) = id_of(item) {
+            ids.insert(id);
+        } else {
+            hands_to.push(item.as_str());
+        }
+    }
+    if !ids.is_empty() {
+        crate::json_out::warn(
+            "WORKFLOW_SCHEMA_REQUIRED",
+            format!(
+                "{named} is saved and names schemas that are not there yet: save each with `canon texts put <id> --expected none` ({}); `canon workflows lock` is refused until then",
+                ids.into_iter().collect::<Vec<_>>().join(", ")
+            ),
+        );
+    }
+    if !hands_to.is_empty() {
+        crate::json_out::warn(
+            "WORKFLOW_SCHEMA_REQUIRED",
+            format!(
+                "{named} is saved while a referenced `handsTo` workflow is not there yet ({}); save each target workflow with `canon texts put <id> --expected none`, then run `canon workflows lock`",
+                hands_to.join("; ")
+            ),
+        );
+    }
 }
 
 /// Warns that the saved brief has blockers, and names the check that reads them as the next step.

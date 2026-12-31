@@ -30,9 +30,24 @@ fn commit_all(repo: &Path, message: &str) -> String {
     git(repo, &["rev-parse", "HEAD"])
 }
 
+fn head_sha(repo: &Path) -> String {
+    git(repo, &["rev-parse", "HEAD"])
+}
+
+fn find_report_item<'a>(report: &'a Value, id: &str) -> &'a Value {
+    report["attention"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .chain(report["verified"].as_array().into_iter().flatten())
+        .find(|it| it["id"] == json!(id))
+        .unwrap_or_else(|| panic!("closed work {id} not found in report: {report:#}"))
+}
+
 #[test]
 fn gap6_run_verify_seals_receipt_and_detects_tampering() {
     let shop = shop();
+    let head = head_sha(shop.repo());
     let work = shop.opened("ada", &["design#login"]);
 
     let closed = shop.ok(
@@ -42,7 +57,7 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
             "close",
             &work,
             "--delivered",
-            "code=HEAD",
+            &format!("code={head}"),
             "--what-changed",
             "Added retry backoff to sync client",
             "--run-verify",
@@ -54,13 +69,8 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
     assert_eq!(closed["id"], json!(work));
 
     let report = shop.ok("ada", &["works", "report"]);
-    let item = report["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|it| it["id"] == json!(work))
-        .expect("closed work in report");
-    assert_eq!(item["receiptTampered"], json!(false), "{item:#}");
+    let item = find_report_item(&report, &work);
+    assert!(!item["receiptTampered"].as_bool().unwrap_or(false), "{item:#}");
     let changed = item["changed"].as_array().unwrap();
     assert_eq!(changed[0]["command"], json!("echo verify-ok-42"));
     assert_eq!(changed[0]["exit_code"], json!(0));
@@ -114,12 +124,7 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
     assert!(tampered, "expected to tamper with work_event json");
 
     let after = shop.ok("ada", &["works", "report"]);
-    let item_after = after["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|it| it["id"] == json!(work))
-        .expect("tampered work in report");
+    let item_after = find_report_item(&after, &work);
     assert_eq!(item_after["receiptTampered"], json!(true), "{item_after:#}");
     assert!(
         item_after["flags"]
@@ -162,12 +167,7 @@ fn gap7_diff_hygiene_records_suppression_lines_and_code_metrics() {
     );
 
     let report = shop.ok("ada", &["works", "report"]);
-    let item = report["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|it| it["id"] == json!(work))
-        .expect("closed work in report");
+    let item = find_report_item(&report, &work);
     let hygiene = &item["diffHygiene"];
     assert!(
         hygiene["added_suppressions"].as_u64().unwrap_or(0) >= 1,
@@ -176,7 +176,9 @@ fn gap7_diff_hygiene_records_suppression_lines_and_code_metrics() {
     assert!(
         hygiene["suppression_lines"]
             .as_array()
-            .is_some_and(|lines| lines.iter().any(|l| l.as_str().unwrap_or("").contains("allow(dead_code)"))),
+            .is_some_and(|lines| lines
+                .iter()
+                .any(|l| l.as_str().unwrap_or("").contains("allow(dead_code)"))),
         "{hygiene:#}"
     );
     assert!(
@@ -192,6 +194,7 @@ fn gap7_diff_hygiene_records_suppression_lines_and_code_metrics() {
 #[test]
 fn gap8_non_convergence_closes_and_flags_escalation() {
     let shop = shop();
+    let head = head_sha(shop.repo());
     let work = shop.opened("ada", &["design#login"]);
 
     // Missing --attempts and --escalated-to must be refused
@@ -202,7 +205,7 @@ fn gap8_non_convergence_closes_and_flags_escalation() {
             "close",
             &work,
             "--delivered",
-            "code=HEAD",
+            &format!("code={head}"),
             "--non-convergence",
             "ci/e2e-flake",
         ],
@@ -217,7 +220,7 @@ fn gap8_non_convergence_closes_and_flags_escalation() {
             "close",
             &work,
             "--delivered",
-            "code=HEAD",
+            &format!("code={head}"),
             "--non-convergence",
             "ci/e2e-flake",
             "--attempts",
@@ -228,12 +231,7 @@ fn gap8_non_convergence_closes_and_flags_escalation() {
     );
 
     let report = shop.ok("ada", &["works", "report"]);
-    let item = report["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|it| it["id"] == json!(work))
-        .expect("escalated work in report");
+    let item = find_report_item(&report, &work);
     assert_eq!(item["nonConvergence"]["unmet_gate"], json!("ci/e2e-flake"));
     assert_eq!(item["nonConvergence"]["attempts"], json!(3));
     assert_eq!(item["nonConvergence"]["escalated_to"], json!("GT-2026"));
@@ -251,6 +249,7 @@ fn gap8_non_convergence_closes_and_flags_escalation() {
 #[test]
 fn outcome_fallback_distinguished_from_explicit_what_changed_and_daily_counts_reported() {
     let shop = shop();
+    let head = head_sha(shop.repo());
     let w_fallback = shop.opened("ada", &["design#login"]);
     let w_explicit = shop.opened("bo", &["design#payment"]);
 
@@ -261,11 +260,11 @@ fn outcome_fallback_distinguished_from_explicit_what_changed_and_daily_counts_re
             "close",
             &w_fallback,
             "--delivered",
-            "code=HEAD",
+            &format!("code={head}"),
             "--what-changed",
             "[from --outcome] Carried over legacy handoff outcome",
             "--verified-at",
-            "HEAD",
+            &head,
             "--observation-surface",
             "repo-test",
         ],
@@ -277,11 +276,11 @@ fn outcome_fallback_distinguished_from_explicit_what_changed_and_daily_counts_re
             "close",
             &w_explicit,
             "--delivered",
-            "code=HEAD",
+            &format!("code={head}"),
             "--what-changed",
             "Refactored payment webhook signature parser",
             "--verified-at",
-            "HEAD",
+            &head,
             "--observation-surface",
             "repo-test",
         ],
@@ -294,12 +293,7 @@ fn outcome_fallback_distinguished_from_explicit_what_changed_and_daily_counts_re
         json!(1),
         "{report:#}"
     );
-    let fallback_item = report["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|it| it["id"] == json!(w_fallback))
-        .unwrap();
+    let fallback_item = find_report_item(&report, &w_fallback);
     assert_eq!(fallback_item["fromOutcome"], json!(true));
     assert!(fallback_item["flags"]
         .as_array()
@@ -307,13 +301,8 @@ fn outcome_fallback_distinguished_from_explicit_what_changed_and_daily_counts_re
         .iter()
         .any(|f| f == "outcome_fallback"));
 
-    let explicit_item = report["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|it| it["id"] == json!(w_explicit))
-        .unwrap();
-    assert_eq!(explicit_item["fromOutcome"], json!(false));
+    let explicit_item = find_report_item(&report, &w_explicit);
+    assert!(!explicit_item["fromOutcome"].as_bool().unwrap_or(false));
 
     // Daily counts appear on both `works report` and `board`
     let report_daily = report["daily"].as_array().expect("daily on works report");
@@ -465,33 +454,42 @@ steps:
     next: [build]
   - id: build
     title: Build
-    requires: []
+    requires: [survey]
     evidence: { required: false, kind: path }
     next: []
 ";
-    write(shop.repo(), ".canon/workflows/owner-build@1.0.0.yaml", wf);
+    let scale = "\
+schema: scale/1
+version: 1.0.0
+levels:
+  - id: standard
+    title: Standard change
+    criteria:
+      - { id: touches-users, text: Does the change touch what users see?, yes: true }
+    steps: all
+";
+    write(shop.repo(), ".canon/workflows/owner-build/1.0.0.yaml", wf);
+    write(shop.repo(), ".canon/scale.yaml", scale);
     let existing = fs::read_to_string(shop.repo().join("canon.yaml")).unwrap();
     write(
         shop.repo(),
         "canon.yaml",
-        &format!("{existing}\nworkflows:\n  required: true\n  default: owner-build@1.0.0\n"),
+        &format!(
+            "{existing}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n"
+        ),
     );
-    commit_all(shop.repo(), "enable required workflow");
     shop.ok("ada", &["workflows", "lock"]);
-    commit_all(shop.repo(), "lock workflow");
+    commit_all(shop.repo(), "enable required workflow");
 
     // 1. Small genuine fix closes without a workflow
     let w_small = shop.opened(
         "ada",
         &[
-            "--title",
-            "Fix off-by-one in retry timer",
+            "design#login",
             "--work-kind",
             "fix",
-            "--about",
-            "design#login",
-            "--deliver",
-            "code=ada",
+            "--title",
+            "Fix off-by-one in retry timer",
         ],
     );
     write(shop.repo(), "src/small_fix.rs", "pub fn ok() -> bool { true }\n");
@@ -514,14 +512,11 @@ steps:
     let w_large = shop.opened(
         "ada",
         &[
-            "--title",
-            "Routine patch",
+            "design#payment",
             "--work-kind",
             "fix",
-            "--about",
-            "design#payment",
-            "--deliver",
-            "code=ada",
+            "--title",
+            "Routine patch",
         ],
     );
     for idx in 1..=3 {
@@ -548,8 +543,15 @@ steps:
 }
 
 #[test]
-fn unlocked_mutual_hands_to_workflow_cycle_uploads_via_texts_put_and_locks() {
+fn unlocked_hands_to_workflow_pair_uploads_one_by_one_via_texts_put_and_locks() {
     let shop = shop();
+    let existing = fs::read_to_string(shop.repo().join("canon.yaml")).unwrap();
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &format!("{existing}\nworkflows:\n  root: .canon/workflows\n"),
+    );
+    commit_all(shop.repo(), "configure workflows root");
 
     let wf_a = "\
 schema: workflow/1
@@ -560,8 +562,10 @@ steps:
   - id: start
     title: Start
     requires: []
+    outputs: [report]
     evidence: { required: false, kind: path }
-    handsTo: wf-beta@1.0.0
+    handsTo:
+      - { workflow: wf-beta@1.0.0, step: review, output: report }
     next: []
 ";
     let wf_b = "\
@@ -573,49 +577,50 @@ steps:
   - id: review
     title: Review
     requires: []
+    inputs: [report]
     evidence: { required: false, kind: path }
-    handsTo: wf-alpha@1.0.0
     next: []
 ";
-    let file_a = shop.repo().join("tmp-wf-a.yaml");
-    let file_b = shop.repo().join("tmp-wf-b.yaml");
-    fs::write(&file_a, wf_a).unwrap();
-    fs::write(&file_b, wf_b).unwrap();
 
-    // First upload succeeds even though wf-beta@1.0.0 is not saved yet
-    let put_a = shop.ok(
+    // First upload succeeds even though wf-beta@1.0.0 is not saved yet, warning about awaited handsTo target
+    let put_a = shop.answer(
         "ada",
         &[
             "texts",
             "put",
-            ".canon~workflows~wf-alpha@1.0.0.yaml",
-            "--from",
-            file_a.to_str().unwrap(),
+            ".canon~workflows~wf-alpha~1.0.0.yaml",
+            "--content",
+            wf_a,
+            "--expected",
+            "none",
         ],
     );
     assert!(
-        put_a["unfinished"]
+        put_a["warnings"]
             .as_array()
             .unwrap_or(&vec![])
             .iter()
-            .any(|w| w.as_str().unwrap_or("").contains("wf-beta@1.0.0")),
-        "expected unfinished warning naming missing peer workflow: {put_a:#}"
+            .any(|w| w["message"].as_str().unwrap_or("").contains("wf-beta@1.0.0")),
+        "expected warning naming missing peer workflow: {put_a:#}"
     );
 
-    // Second upload completes the mutual pair cleanly
+    // Second upload completes the pair cleanly
     shop.ok(
         "ada",
         &[
             "texts",
             "put",
-            ".canon~workflows~wf-beta@1.0.0.yaml",
-            "--from",
-            file_b.to_str().unwrap(),
+            ".canon~workflows~wf-beta~1.0.0.yaml",
+            "--content",
+            wf_b,
+            "--expected",
+            "none",
         ],
     );
 
     let check = shop.ok("ada", &["workflows", "check"]);
     assert_eq!(check["problems"], json!([]), "{check:#}");
+    shop.ok("ada", &["workflows", "lock"]);
 }
 
 #[test]
@@ -635,23 +640,46 @@ steps:
     next: [build]
   - id: build
     title: Build
-    requires: []
+    requires: [design]
     evidence: { required: false, kind: path }
     next: []
 ";
-    write(shop.repo(), ".canon/workflows/skip-demo@1.0.0.yaml", wf);
-    commit_all(shop.repo(), "add skip-demo workflow");
-
+    let existing = fs::read_to_string(shop.repo().join("canon.yaml")).unwrap();
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &format!("{existing}\nworkflows:\n  root: .canon/workflows\n"),
+    );
+    write(shop.repo(), ".canon/workflows/skip-demo/1.0.0.yaml", wf);
+    shop.ok("ada", &["workflows", "lock"]);
     shop.ok(
         "ada",
         &[
-            "workflows",
-            "adopt",
-            "ch-skip-demo",
-            "--workflow",
-            "skip-demo@1.0.0",
+            "subjects",
+            "create",
+            "--id",
+            "sub-skip",
+            "--domain",
+            "dev",
+            "--title",
+            "Skip Demo Subject",
         ],
     );
+    shop.ok(
+        "ada",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "ch-skip-demo",
+            "--subject",
+            "sub-skip",
+            "--title",
+            "Skip Demo Change",
+        ],
+    );
+    commit_all(shop.repo(), "add skip-demo workflow and change");
+
     shop.ok(
         "ada",
         &[
