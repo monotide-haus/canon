@@ -743,7 +743,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
     write_rel(
         root,
         ".canon/policy.yaml",
-        "schema: canon-policy/2\nrules:\n  review-missing:\n    level: error\n    scope: [verifying, shipped]\n  open-blocker:\n    level: error\n    scope: [verifying, shipped]\n",
+        "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n",
     );
     // Configure two workflow versions: flow@1.0.0 (1 step: plan) and flow@2.0.0 (2 steps: plan, verify).
     write_rel(
@@ -779,7 +779,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
         ],
     );
     assert_eq!(code, 0);
-    let (code, _) = run_canon_json(
+    let (code, body) = run_canon_json(
         root,
         &[
             "changes",
@@ -794,8 +794,8 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             "chore",
         ],
     );
-    assert_eq!(code, 0);
-    let (code, _) = run_canon_json(
+    assert_eq!(code, 0, "{body:#}");
+    let (code, body) = run_canon_json(
         root,
         &[
             "reviews",
@@ -815,7 +815,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             "verified",
         ],
     );
-    assert_eq!(code, 0);
+    assert_eq!(code, 0, "{body:#}");
     let out = hermetic::canon()
         .args([
             "subjects",
