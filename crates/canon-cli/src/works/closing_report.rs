@@ -146,9 +146,7 @@ pub(crate) fn compute_diff_hygiene(
         .args(["diff-tree", "--no-commit-id", "-p", "--unified=0", rev])
         .run()
         .ok()?;
-    if !diff_out.status.success() {
-        return None;
-    }
+    let diff_stdout = String::from_utf8_lossy(&diff_out.stdout);
 
     let mut current_file = String::new();
     let mut added_suppressions: u32 = 0;
@@ -156,7 +154,7 @@ pub(crate) fn compute_diff_hygiene(
     let mut changed_files: BTreeSet<String> = BTreeSet::new();
     let mut deleted_files: BTreeSet<String> = BTreeSet::new();
 
-    for line in diff_out.stdout.lines() {
+    for line in diff_stdout.lines() {
         if let Some(rest) = line.strip_prefix("+++ b/") {
             current_file = rest.trim().to_string();
             if !current_file.is_empty() {
@@ -205,11 +203,10 @@ pub(crate) fn compute_diff_hygiene(
         ])
         .run()
     {
-        if del_out.status.success() {
-            for line in del_out.stdout.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                if is_source_code_path(line) {
-                    deleted_files.insert(line.to_string());
-                }
+        let del_stdout = String::from_utf8_lossy(&del_out.stdout);
+        for line in del_stdout.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            if is_source_code_path(line) {
+                deleted_files.insert(line.to_string());
             }
         }
     }
@@ -227,15 +224,13 @@ pub(crate) fn compute_diff_hygiene(
             .args(["grep", "-F", "-l", "--", stem, rev])
             .run()
         {
-            if grep_out.status.success() {
-                let count = grep_out
-                    .stdout
-                    .lines()
-                    .filter(|l| !l.contains(".canon/") && !l.ends_with(".md"))
-                    .count();
-                dangling_deleted_refs =
-                    dangling_deleted_refs.saturating_add(u32::try_from(count).unwrap_or(u32::MAX));
-            }
+            let grep_stdout = String::from_utf8_lossy(&grep_out.stdout);
+            let count = grep_stdout
+                .lines()
+                .filter(|l| !l.contains(".canon/") && !l.ends_with(".md"))
+                .count();
+            dangling_deleted_refs =
+                dangling_deleted_refs.saturating_add(u32::try_from(count).unwrap_or(u32::MAX));
         }
     }
 

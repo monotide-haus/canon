@@ -868,23 +868,26 @@ fn structural_fix_feature_signal(
     // Signal 1: linked change belongs to a subject still in `planned` (never shipped/adopted before).
     let ledger = place.repo.join(paths::LEDGER_DIR);
     if !candidates.is_empty() && ledger.is_dir() {
-        if let Ok(snapshot) = canon_store::snapshot::Snapshot::open(&ledger) {
-            let mut change_subjects: std::collections::HashMap<String, String> =
-                std::collections::HashMap::new();
-            for entry in snapshot.by_kind(RecordKind::ChangeState) {
+        let snapshot = canon_store::snapshot::Snapshot::new(&ledger);
+        let mut change_subjects: std::collections::HashMap<String, String> =
+            std::collections::HashMap::new();
+        if let Ok(read) = snapshot.ledger(RecordKind::ChangeState) {
+            for raw in &read.records {
                 if let (Some(cid), Some(sid)) = (
-                    entry.value.get("change_id").and_then(|v| v.as_str()),
-                    entry.value.get("subject_id").and_then(|v| v.as_str()),
+                    raw.0.get("change_id").and_then(|v| v.as_str()),
+                    raw.0.get("subject_id").and_then(|v| v.as_str()),
                 ) {
                     change_subjects.insert(cid.to_string(), sid.to_string());
                 }
             }
-            let mut subject_states: std::collections::HashMap<String, Vec<String>> =
-                std::collections::HashMap::new();
-            for entry in snapshot.by_kind(RecordKind::SubjectState) {
+        }
+        let mut subject_states: std::collections::HashMap<String, Vec<String>> =
+            std::collections::HashMap::new();
+        if let Ok(read) = snapshot.ledger(RecordKind::Subject) {
+            for raw in &read.records {
                 if let (Some(sid), Some(st)) = (
-                    entry.value.get("subject_id").and_then(|v| v.as_str()),
-                    entry.value.get("status").and_then(|v| v.as_str()),
+                    raw.0.get("subject_id").and_then(|v| v.as_str()),
+                    raw.0.get("status").and_then(|v| v.as_str()),
                 ) {
                     subject_states
                         .entry(sid.to_string())
@@ -892,18 +895,18 @@ fn structural_fix_feature_signal(
                         .push(st.to_string());
                 }
             }
-            for cid in candidates {
-                if let Some(sid) = change_subjects.get(cid.as_str()) {
-                    if let Some(states) = subject_states.get(sid) {
-                        let ever_shipped = states
-                            .iter()
-                            .any(|s| matches!(s.as_str(), "shipped" | "adopted"));
-                        if !ever_shipped && states.iter().any(|s| s == "planned") {
-                            return Some(format!(
-                                "linked change `{}` targets subject `{sid}` which is still `planned` (never shipped); new-feature work cannot bypass `workflows.required` as `work_kind: fix`",
-                                cid.as_str()
-                            ));
-                        }
+        }
+        for cid in candidates {
+            if let Some(sid) = change_subjects.get(cid.as_str()) {
+                if let Some(states) = subject_states.get(sid) {
+                    let ever_shipped = states
+                        .iter()
+                        .any(|s| matches!(s.as_str(), "shipped" | "adopted"));
+                    if !ever_shipped && states.iter().any(|s| s == "planned") {
+                        return Some(format!(
+                            "linked change `{}` targets subject `{sid}` which is still `planned` (never shipped); new-feature work cannot bypass `workflows.required` as `work_kind: fix`",
+                            cid.as_str()
+                        ));
                     }
                 }
             }
@@ -933,10 +936,8 @@ fn structural_fix_feature_signal(
         else {
             continue;
         };
-        if !out.status.success() {
-            continue;
-        }
-        for line in out.stdout.lines() {
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        for line in stdout.lines() {
             let mut cols = line.split('\t');
             let (Some(added_str), Some(_deleted_str), Some(path)) =
                 (cols.next(), cols.next(), cols.next())

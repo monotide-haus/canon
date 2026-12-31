@@ -442,12 +442,16 @@ pub(crate) fn collect_workflow_skips(
     until_dt: Option<chrono::DateTime<Utc>>,
 ) -> Vec<WorkflowSkipSummary> {
     let ledger = repo.join(canon_store::storage::LEDGER_ROOT);
-    let Ok(snapshot) = canon_store::snapshot::Snapshot::open(&ledger) else {
+    if !ledger.is_dir() {
+        return Vec::new();
+    }
+    let snapshot = canon_store::snapshot::Snapshot::new(&ledger);
+    let Ok(read) = snapshot.ledger(canon_model::envelope::RecordKind::WorkflowEvent) else {
         return Vec::new();
     };
     let mut skips = Vec::new();
-    for entry in snapshot.by_kind(canon_model::envelope::RecordKind::WorkflowEvent) {
-        let Ok(ev) = serde_json::from_value::<WorkflowEvent>(entry.value.clone()) else {
+    for raw in &read.records {
+        let Ok(ev) = serde_json::from_value::<WorkflowEvent>(raw.0.clone()) else {
             continue;
         };
         if ev.event != WorkflowEventKind::Skip {

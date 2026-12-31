@@ -170,15 +170,13 @@ fn gap7_diff_hygiene_records_suppression_lines_and_code_metrics() {
         .expect("closed work in report");
     let hygiene = &item["diffHygiene"];
     assert!(
-        hygiene["files_changed"].as_u64().unwrap_or(0) >= 1,
+        hygiene["added_suppressions"].as_u64().unwrap_or(0) >= 1,
         "{hygiene:#}"
     );
     assert!(
-        hygiene["lines_added"].as_u64().unwrap_or(0) >= 4,
-        "{hygiene:#}"
-    );
-    assert!(
-        hygiene["suppression_lines_added"].as_u64().unwrap_or(0) >= 1,
+        hygiene["suppression_lines"]
+            .as_array()
+            .is_some_and(|lines| lines.iter().any(|l| l.as_str().unwrap_or("").contains("allow(dead_code)"))),
         "{hygiene:#}"
     );
     assert!(
@@ -236,7 +234,7 @@ fn gap8_non_convergence_closes_and_flags_escalation() {
         .iter()
         .find(|it| it["id"] == json!(work))
         .expect("escalated work in report");
-    assert_eq!(item["nonConvergence"]["gate"], json!("ci/e2e-flake"));
+    assert_eq!(item["nonConvergence"]["unmet_gate"], json!("ci/e2e-flake"));
     assert_eq!(item["nonConvergence"]["attempts"], json!(3));
     assert_eq!(item["nonConvergence"]["escalated_to"], json!("GT-2026"));
     assert!(

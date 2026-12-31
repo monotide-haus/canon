@@ -222,7 +222,7 @@ function WorkflowSkipsSection({
                           {skip.repo}
                         </a>
                       ) : (
-                        "—"
+                        "-"
                       )}
                     </td>
                   ) : null}
