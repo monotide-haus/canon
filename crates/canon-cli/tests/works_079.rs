@@ -478,7 +478,8 @@ fn issue_527_decision_ref_verifier_rejects_fake_and_accepts_existing_via_file_an
         "canon.yaml",
         &format!("{base_yaml}\nworks:\n  decision_verifier: \"true\"\n"),
     );
-    let w3 = shop.opened("ada", &["design#login"]);
+    let after_w1 = format!("after:{w1}");
+    let w3 = shop.opened("ada", &["design#login", "--because", &after_w1]);
     shop.refused(
         "ada",
         &[
@@ -666,6 +667,7 @@ levels:
         &[
             "subjects",
             "create",
+            "--id",
             "new-billing",
             "--title",
             "New Billing",
@@ -682,19 +684,21 @@ levels:
         &[
             "changes",
             "create",
+            "--id",
             "add-billing",
             "--title",
             "Add Billing",
-            "--summary",
-            "Initial billing implementation",
             "--subject",
             "new-billing",
         ],
     );
+    let after_small = format!("after:{w_small}");
     let w_unshipped = shop.opened(
         "ada",
         &[
             "design#login",
+            "--because",
+            &after_small,
             "--work-kind",
             "fix",
             "--change",
