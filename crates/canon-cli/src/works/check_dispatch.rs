@@ -155,9 +155,18 @@ pub(crate) fn say(report: &WorkCheckDispatchReport) {
         .stage
         .as_deref()
         .map_or_default(|s| format!(" stage={s}"));
-    crate::say!(false, "{status}: {} -> {}{stage}", report.work_id, report.actor);
+    crate::say!(
+        false,
+        "{status}: {} -> {}{stage}",
+        report.work_id,
+        report.actor
+    );
     if !report.pending_stages.is_empty() {
-        crate::say!(false, "pending stages: {}", report.pending_stages.join(", "));
+        crate::say!(
+            false,
+            "pending stages: {}",
+            report.pending_stages.join(", ")
+        );
     }
     if let Some(reason) = &report.reason {
         crate::say!(false, "reason: {reason}");

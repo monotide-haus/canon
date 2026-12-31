@@ -168,7 +168,10 @@ steps:
     )
     .expect("write design doc");
     git(repo.path(), &["add", "-A"]);
-    git(repo.path(), &["commit", "-qm", "configure 0.82 staged repo"]);
+    git(
+        repo.path(),
+        &["commit", "-qm", "configure 0.82 staged repo"],
+    );
     let (lock_code, lock_body) = run_json(repo.path(), &["workflows", "lock"]);
     assert_eq!(lock_code, 0, "{lock_body}");
     git(repo.path(), &["add", "-A"]);
@@ -240,10 +243,7 @@ fn open_screen_work(repo: &Path, item: &str) -> String {
         ],
     );
     assert_eq!(code, 0, "open screen work failed: {body}");
-    body["data"]["id"]
-        .as_str()
-        .expect("work id")
-        .to_string()
+    body["data"]["id"].as_str().expect("work id").to_string()
 }
 
 #[test]
@@ -314,8 +314,7 @@ fn stage_entry_and_close_receipt_gates_enforce_schema_and_work_id() {
     assert_eq!(code, 0, "{body}");
     assert_eq!(body["data"]["allowed"], false, "{body}");
     assert_eq!(
-        body["data"]["requiredReceiptSchema"],
-        ".canon/schemas/mockup-entry.schema.json",
+        body["data"]["requiredReceiptSchema"], ".canon/schemas/mockup-entry.schema.json",
         "{body}"
     );
     assert_eq!(body["data"]["receiptSealed"], false, "{body}");
@@ -473,8 +472,7 @@ fn stage_entry_and_close_receipt_gates_enforce_schema_and_work_id() {
         "{mockup_stage}"
     );
     assert_eq!(
-        mockup_stage["receipt"]["schema"],
-        ".canon/schemas/mockup-entry.schema.json",
+        mockup_stage["receipt"]["schema"], ".canon/schemas/mockup-entry.schema.json",
         "{mockup_stage}"
     );
 
@@ -912,7 +910,10 @@ workflows:
     )
     .expect("write design doc");
     git(repo.path(), &["add", "-A"]);
-    git(repo.path(), &["commit", "-qm", "configure directive & assignee guards"]);
+    git(
+        repo.path(),
+        &["commit", "-qm", "configure directive & assignee guards"],
+    );
 
     let db_path = repo.path().join(".canon/works.sqlite");
     let place_json = serde_json::to_string(&json!({
@@ -1088,7 +1089,10 @@ workflows:
         "s-7",
     ]);
     assert_eq!(code, 0, "citation-only open should succeed: {body}");
-    let warnings = body["meta"]["warnings"].as_array().cloned().unwrap_or_default();
+    let warnings = body["meta"]["warnings"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     assert!(
         warnings
             .iter()

@@ -997,8 +997,8 @@ fn evaluate_dispatch_inner(
         .as_ref()
         .map(|_| super::stage_receipt::sealed_stage_receipt(found, &assigned.stage).is_some());
     let max_rounds = rule.and_then(|r| r.max_rounds);
-    let round_count =
-        max_rounds.map(|_| super::stage_receipt::stage_round_count(found, opening, &assigned.stage));
+    let round_count = max_rounds
+        .map(|_| super::stage_receipt::stage_round_count(found, opening, &assigned.stage));
 
     let (pending_stages, order_reason, order_hint) = if let (Some(req), Some(cur)) =
         (requested_stage, current_stage_id)
@@ -1019,9 +1019,7 @@ fn evaluate_dispatch_inner(
                 found.id,
                 pending.join(", ")
             );
-            let hint = format!(
-                "finish stage `{cur}` and advance to `{next_stage}` first"
-            );
+            let hint = format!("finish stage `{cur}` and advance to `{next_stage}` first");
             (pending, Some(reason), Some(hint))
         } else if tgt_idx < cur_idx
             && !super::stage_receipt::has_human_answer_since_stage_entry(found, cur)

@@ -574,10 +574,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("works/searched.rs", &["works searched"]),
     ("works/settle.rs", &["works settle"]),
     ("works/settle_released.rs", &["works settle-released"]),
-    (
-        "works/stage_receipt.rs",
-        &["works hand", "works close"],
-    ),
+    ("works/stage_receipt.rs", &["works hand", "works close"]),
     (
         "works/stages.rs",
         &[
