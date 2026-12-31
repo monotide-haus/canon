@@ -597,7 +597,7 @@ impl Pages {
                 &json!({"ok": true, "data": {"configured": false, "total": 0, "items": []}}),
             ));
         };
-        const VAULT_MAX_BODY_BYTES: u64 = 2 * 1024 * 1024;
+        const VAULT_MAX_BODY_BYTES: u64 = 16 * 1024 * 1024;
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_millis(vault.timeout_ms)))
             .http_status_as_error(false)
@@ -651,19 +651,16 @@ impl Pages {
                 ));
             }
         };
-        let parsed: Value = match serde_json::from_str(&body) {
-            Ok(value) => value,
-            Err(_) => {
-                return Ok(json_response(
-                    200,
-                    &json!({"ok": true, "data": {
-                        "configured": true,
-                        "total": 0,
-                        "items": [],
-                        "error": "vault index returned invalid JSON",
-                    }}),
-                ));
-            }
+        let Some(parsed) = parse_vault_index_body(&body) else {
+            return Ok(json_response(
+                200,
+                &json!({"ok": true, "data": {
+                    "configured": true,
+                    "total": 0,
+                    "items": [],
+                    "error": "vault index returned invalid JSON",
+                }}),
+            ));
         };
         let mut items = normalize_vault_items(&parsed);
         if let Some(needle) = &filter_q {
@@ -970,6 +967,29 @@ fn first_str<'a>(obj: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a str> 
         .filter(|s| !s.is_empty())
 }
 
+/// Parses a Vault catalog index body in either single JSON document form (array or object
+/// containing `items`/`documents`/`entries`/`works`/`records`) or NDJSON/JSONL form (one JSON
+/// object per non-empty line).
+fn parse_vault_index_body(body: &str) -> Option<Value> {
+    if let Ok(value) = serde_json::from_str::<Value>(body) {
+        return Some(value);
+    }
+    let mut rows: Vec<Value> = Vec::new();
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let row: Value = serde_json::from_str(trimmed).ok()?;
+        rows.push(row);
+    }
+    if rows.is_empty() {
+        None
+    } else {
+        Some(Value::Array(rows))
+    }
+}
+
 fn normalize_vault_items(root: &Value) -> Vec<Value> {
     let raw_slice = root
         .as_array()
@@ -999,31 +1019,42 @@ fn normalize_vault_items(root: &Value) -> Vec<Value> {
         if let Some(kind) = first_str(obj, &["kind", "type", "category"]) {
             norm.insert("kind".to_string(), Value::String(kind.to_string()));
         }
-        if let Some(status) = first_str(obj, &["status", "state"]) {
+        if let Some(status) = first_str(obj, &["status", "state", "intake"]) {
             norm.insert("status".to_string(), Value::String(status.to_string()));
         }
         if let Some(updated) = first_str(
             obj,
-            &["updatedAt", "updated_at", "date", "createdAt", "created_at"],
+            &[
+                "updatedAt",
+                "updated_at",
+                "body_verified_at",
+                "date",
+                "created",
+                "createdAt",
+                "created_at",
+            ],
         ) {
             norm.insert("updatedAt".to_string(), Value::String(updated.to_string()));
         }
-        if let Some(path) = first_str(obj, &["path", "uri", "url"]) {
+        if let Some(path) = first_str(obj, &["path", "source", "uri", "url"]) {
             norm.insert("path".to_string(), Value::String(path.to_string()));
         }
-        if let Some(tags) = obj
+        let mut tags_vec: Vec<Value> = obj
             .get("tags")
             .or_else(|| obj.get("keywords"))
             .and_then(Value::as_array)
-        {
-            let strings: Vec<Value> = tags
-                .iter()
-                .filter_map(Value::as_str)
-                .map(|s| Value::String(s.to_string()))
-                .collect();
-            if !strings.is_empty() {
-                norm.insert("tags".to_string(), Value::Array(strings));
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(|s| Value::String(s.to_string()))
+            .collect();
+        if let Some(area) = first_str(obj, &["area"]) {
+            if !tags_vec.iter().any(|v| v.as_str() == Some(area)) {
+                tags_vec.push(Value::String(area.to_string()));
             }
+        }
+        if !tags_vec.is_empty() {
+            norm.insert("tags".to_string(), Value::Array(tags_vec));
         }
         out.push(Value::Object(norm));
     }
@@ -1226,5 +1257,22 @@ mod tests {
         assert!(vault_item_matches(&items[0], "alpha"));
         assert!(!vault_item_matches(&items[0], "canon"));
         assert!(vault_item_matches(&items[1], "canon"));
+
+        // NDJSON / JSONL catalog index format (one JSON object per line)
+        let ndjson = concat!(
+            "{\"id\":\"DOC-2026-0003\",\"title\":\"Rate Control Draft\",\"kind\":\"design\",\"intake\":\"confirmed\",\"area\":\"alpha\",\"created\":\"2026-12-30\",\"source\":\"projects/alpha/rate\"}\n",
+            "\n",
+            "{\"id\":\"DOC-2026-0004\",\"title\":\"Beta Spec\",\"kind\":\"research\",\"body_verified_at\":\"2026-12-31\"}\n",
+        );
+        let parsed_ndjson = parse_vault_index_body(ndjson).expect("ndjson parses");
+        let ndjson_items = normalize_vault_items(&parsed_ndjson);
+        assert_eq!(ndjson_items.len(), 2);
+        assert_eq!(ndjson_items[0]["id"], "DOC-2026-0003");
+        assert_eq!(ndjson_items[0]["status"], "confirmed");
+        assert_eq!(ndjson_items[0]["updatedAt"], "2026-12-30");
+        assert_eq!(ndjson_items[0]["path"], "projects/alpha/rate");
+        assert!(vault_item_matches(&ndjson_items[0], "alpha"));
+        assert_eq!(ndjson_items[1]["updatedAt"], "2026-12-31");
+        assert!(parse_vault_index_body("not json\n").is_none());
     }
 }
