@@ -495,12 +495,15 @@ fn issue_527_decision_ref_verifier_rejects_fake_and_accepts_existing_via_file_an
     );
 
     // 3b. file: path escaping repo root in canon.yaml is refused
+    let outside_dir = tempfile::tempdir().unwrap();
+    let outside_registry = outside_dir.path().join("outside-decisions.txt");
+    fs::write(&outside_registry, "GT-1234\n").unwrap();
     write(
         shop.repo(),
         "canon.yaml",
         &format!(
             "{base_yaml}\nworks:\n  decision_verifier: \"file:{}\"\n",
-            registry.display()
+            outside_registry.display()
         ),
     );
     shop.refused(
@@ -701,8 +704,6 @@ levels:
             &after_small,
             "--work-kind",
             "fix",
-            "--change",
-            "add-billing",
             "--title",
             "Tiny change on unshipped subject",
         ],
@@ -715,6 +716,8 @@ levels:
             "works",
             "close",
             &w_unshipped,
+            "--change",
+            "add-billing",
             "--delivered",
             &format!("code={tiny_commit}"),
             "--what-changed",
