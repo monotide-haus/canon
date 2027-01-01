@@ -2,6 +2,21 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.2 (2027-01-01)
+
+Keep serving the last committed cross-repository works snapshot during background re-indexing on `Others::AsHeld` reads, and determine `workflows.works_since` pre-cutoff eligibility from the earliest recorded activity of a change even after it is re-adopted into a new subject.
+
+### Fixed
+
+- `canon-server` cross-repository snapshot serving (`crates/canon-server/src/works.rs`): track whether a repository has completed at least one successful `works-index` (`Reading::indexed`), clear `held` and schedule background re-indexing atomically under a single lock in `Works::moved`, and keep serving the previously committed SQLite snapshot on `Others::AsHeld` reads (`milestones.list`, `milestones.get`, `works.get`, `works.list`, `board`, `graph.audit`) while a warm background re-index is running instead of reporting `notRead: "the server is reading it"` and flipping milestones to `state: "unknown"`. Cold starts (never indexed) and failed reads still honestly report `notRead`, and `Others::Awaited` write paths still await fresh indexing.
+- `canon subjects move <id> --to adopted --override-reason` (`crates/canon-cli/src/workflow/commands/completion.rs`): compute `change_created_at` for `workflows.works_since` pre-cutoff eligibility as the minimum timestamp across `changes`, workflow `events`, `reviews`, and `findings` rather than short-circuiting on the latest active `Change` record, so pre-cutoff changes re-adopted into a new or split subject after `works_since` retain pre-cutoff waiver eligibility.
+- `packages/dashboard`: enforce strict `rhei lint` (`--strict`, zero warnings) in `packages/dashboard` check scripts and tests (merged on `main` via `#556`).
+- Conformance corpus (`conformance/cases/`): re-bless expectations for `0.85.2` (superseding untagged/unpublished `0.85.1` whose conformance stamp remained on `0.85.0`).
+
+### Rollback
+
+- Ledger records remain append-only and backward-compatible for reads. To roll back `canon-server`, pin `0.85.0` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.0`.
+
 ## 0.85.1 (2027-01-01)
 
 Parallelize `canon-server` GitHub check-run workers across repositories while preserving per-repository serialization, and make the external directive verifier fail open with an explicit unverified marker when the upstream verifier is unavailable.

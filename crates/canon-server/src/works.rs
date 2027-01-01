@@ -87,6 +87,9 @@ struct Reading {
     running: bool,
     /// What the database holds, by the key and the commit of the last run that went well.
     held: Option<String>,
+    /// Whether at least one index of this repository succeeded into `works.db`, so SQLite already holds a committed snapshot
+    /// while a background refresh runs.
+    indexed: bool,
     /// Why the last run did not.
     failed: Option<&'static str>,
 }
@@ -301,8 +304,13 @@ impl Works {
             let readings = self.readings();
             for repository in repositories {
                 let why = match readings.get(repository) {
-                    Some(reading) if reading.running => BEING_READ,
                     Some(reading) if reading.held.is_some() => continue,
+                    Some(reading)
+                        if reading.running && reading.indexed && reading.failed.is_none() =>
+                    {
+                        continue;
+                    }
+                    Some(reading) if reading.running => BEING_READ,
                     Some(reading) => reading.failed.unwrap_or(NOT_YET),
                     None => {
                         never_asked.push(repository);
@@ -358,8 +366,15 @@ impl Works {
 
     /// Asks for a run that reads `repository` from now on: its number.
     fn ask(self: &Arc<Self>, repository: &Repository) -> u64 {
+        self.ask_with(repository, false)
+    }
+
+    fn ask_with(self: &Arc<Self>, repository: &Repository, clear_held: bool) -> u64 {
         let mut readings = self.readings();
         let reading = readings.entry(repository.clone()).or_default();
+        if clear_held {
+            reading.held = None;
+        }
         reading.wanted = reading.begun + 1;
         let number = reading.wanted;
         if reading.running {
@@ -394,7 +409,10 @@ impl Works {
             reading.ended = number;
             reading.since = None;
             (reading.held, reading.failed) = match outcome {
-                Ok(key) => (Some(key), None),
+                Ok(key) => {
+                    reading.indexed = true;
+                    (Some(key), None)
+                }
                 Err(why) => (None, Some(why)),
             };
             drop(readings);
@@ -477,10 +495,7 @@ impl Works {
     /// What the database holds of `repository` may differ from its records: a run about works wrote there, or read it at another
     /// commit. It is read again, and nobody waits for that.
     pub(crate) fn moved(self: &Arc<Self>, repository: &Repository) {
-        if let Some(reading) = self.readings().get_mut(repository) {
-            reading.held = None;
-        }
-        self.ask(repository);
+        self.ask_with(repository, true);
     }
 
     /// A write that said nothing of works went into `repository`, or its code was fetched. When that moved what the database is
