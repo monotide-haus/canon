@@ -134,9 +134,13 @@ pub(crate) fn index_with(
     (items, left_out): (&Items, &[LeftOut]),
     state: Option<&str>,
 ) -> Result<Indexed, IndexError> {
-    if let Some(state) = state
-        && holds(db, name, state)?
-        && !(private.is_some() && misses_a_private_event(db)?)
+    let digest = digest_of(items, left_out);
+    // without the folder of the private works less is known of the same records
+    let with = if private.is_some() { " private" } else { "" };
+    let state = state.map(|state| format!("{state}{with}"));
+    if let Some(state) = &state
+        && holds(db, name, state, &digest)?
+        && !(private.is_some() && misses_a_private_event(db, Some(name))?)
     {
         return Ok(Indexed::default());
     }
@@ -149,16 +153,24 @@ pub(crate) fn index_with(
     }
     let indexed = index_listed(db, name, repo, private, listed, (items, left_out))?;
     if let Some(state) = state {
-        note_state_if_free(db, name, state, &digest_of(items, left_out));
+        note_state_if_free(db, name, &state, &digest);
     }
     Ok(indexed)
 }
 
-/// Whether the database holds the repository `name` as it is in `state`.
-fn holds(db: &Db, name: &str, state: &str) -> rusqlite::Result<bool> {
+/// Whether the database holds the repository `name` as it is in `state`, with the items of `digest`: a source that could not be
+/// read for a moment leaves other items behind in the same state.
+fn holds(db: &Db, name: &str, state: &str, digest: &str) -> rusqlite::Result<bool> {
     db.conn()
-        .prepare_cached("SELECT EXISTS (SELECT 1 FROM repository WHERE name = ?1 AND state = ?2)")?
-        .query_row([name, state], |row| row.get(0))
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM repository WHERE name = ?1 AND state = ?2 AND items = ?3)")?
+        .query_row([name, state, digest], |row| row.get(0))
+}
+
+/// Takes the note of a state away from `repository`, in each transaction that writes what is read from its records.
+pub(crate) fn forget_state(tx: &Transaction<'_>, repository: i64) -> rusqlite::Result<()> {
+    tx.prepare_cached("UPDATE repository SET state = NULL WHERE id = ?1 AND state IS NOT NULL")?
+        .execute([repository])?;
+    Ok(())
 }
 
 /// Notes that the database holds the repository `name` as it is in `state`, unless a run at another commit wrote other items than
@@ -174,11 +186,12 @@ fn note_state_if_free(db: &Db, name: &str, state: &str, digest: &str) {
     drop(noted);
 }
 
-/// Whether an event of a private work could not be read. It may come back, and nothing in the records says so then.
-pub(crate) fn misses_a_private_event(db: &Db) -> rusqlite::Result<bool> {
+/// Whether an event of a private work of the repository `name`, or of any, could not be read. It may come back, and nothing in
+/// the records says so then.
+pub(crate) fn misses_a_private_event(db: &Db, name: Option<&str>) -> rusqlite::Result<bool> {
     db.conn()
-        .prepare_cached("SELECT EXISTS (SELECT 1 FROM work JOIN event ON event.work = work.key WHERE work.private AND json_extract(event.body, '$.event') = 'private')")?
-        .query_row([], |row| row.get(0))
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM work JOIN repository ON repository.id = work.repository JOIN event ON event.work = work.key WHERE work.private AND (?1 IS NULL OR repository.name = ?1) AND json_extract(event.body, '$.event') = 'private')")?
+        .query_row([name], |row| row.get(0))
 }
 
 /// [`index`] from the folders `listed` a moment ago. Other runs may have written and indexed since.
@@ -194,11 +207,6 @@ fn index_listed(
     let tx = db.write()?;
     tx.execute(
         "INSERT INTO repository (name) VALUES (?1) ON CONFLICT DO NOTHING",
-        [name],
-    )?;
-    // what this run writes may be of another state, so nobody trusts the note until a run that names one ends
-    tx.execute(
-        "UPDATE repository SET state = NULL WHERE name = ?1 AND state IS NOT NULL",
         [name],
     )?;
     let (repository, held_items, was_indexed): (i64, Option<String>, bool) = tx.query_row(
@@ -219,6 +227,8 @@ fn index_listed(
         let there = folders(&ledger, RecordKind::WorkEvent)?;
         gone.retain(|folder| !there.contains_key(*folder));
     }
+    // what this run writes may be of another state, so nobody trusts the note until a run that names one ends
+    forget_state(&tx, repository)?;
     for folder in &gone {
         super::note::of_folder(&tx, repository, name, folder)?;
         forget(&tx, repository, folder)?;
@@ -275,6 +285,7 @@ fn index_listed(
         }
         writes = true;
         let tx = db.write()?;
+        forget_state(&tx, repository)?;
         for folder in &differ {
             super::note::of_folder(&tx, repository, name, &folder.name)?;
             forget(&tx, repository, &folder.name)?;
@@ -805,9 +816,10 @@ mod tests {
         // other items came in before the note was made
         let digest = digest_of(&items, &none);
         note_state_if_free(&db, REPOSITORY, "three", "of other items");
-        assert!(!holds(&db, REPOSITORY, "three").unwrap());
+        assert!(!holds(&db, REPOSITORY, "three", &digest).unwrap());
         note_state_if_free(&db, REPOSITORY, "three", &digest);
-        assert!(holds(&db, REPOSITORY, "three").unwrap());
+        assert!(holds(&db, REPOSITORY, "three", &digest).unwrap());
+        assert!(!holds(&db, REPOSITORY, "three", "of other items").unwrap());
     }
 
     #[test]

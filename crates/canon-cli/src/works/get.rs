@@ -133,7 +133,7 @@ fn ground(
     (mut looked_at, all_works): (BTreeSet<String>, bool),
     roadmaps: BTreeSet<String>,
 ) -> Result<Option<AnswerGround>, DbError> {
-    if place.has_told() || (place.private.is_some() && misses_a_private_event(&place.db)?) {
+    if place.has_told() || (place.private.is_some() && misses_a_private_event(&place.db, None)?) {
         return Ok(None);
     }
     let targets = found.work.opening().into_iter();
