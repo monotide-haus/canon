@@ -66,6 +66,8 @@ pub(crate) struct PortfolioRepo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) burnup: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) calibration: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) hot_sheet: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) daily: Option<Value>,
@@ -94,6 +96,10 @@ pub(crate) struct PortfolioSummary {
     pub(crate) milestones_unknown: usize,
     pub(crate) milestones_at_risk: usize,
     pub(crate) milestones_late: usize,
+    pub(crate) milestones_on_time: usize,
+    pub(crate) milestones_on_time_judged: usize,
+    pub(crate) milestones_missing_target: usize,
+    pub(crate) milestones_retroactive_target: usize,
     pub(crate) waiting_on_operator: usize,
 }
 
@@ -238,6 +244,7 @@ impl PortfolioBuilder {
         let blockers_val = data.get("blockers").map_or_else(|| json!([]), Clone::clone);
         let delta = optional_value(data, "delta");
         let burnup = optional_value(data, "burnup");
+        let calibration = optional_value(data, "calibration");
         let hot_sheet = optional_value(data, "hotSheet");
         let daily = optional_value(data, "daily");
         let workflow_skips = optional_value(data, "workflowSkips");
@@ -270,6 +277,11 @@ impl PortfolioBuilder {
         self.summary.milestones_unknown += milestones_unknown_count(&summary_val, &milestones_val);
         self.summary.milestones_late += count_of(&summary_val, "milestonesLate");
         self.summary.milestones_at_risk += milestones_at_risk_count(&summary_val, &milestones_val);
+        self.summary.milestones_on_time += count_of(&summary_val, "milestonesOnTime");
+        self.summary.milestones_on_time_judged += count_of(&summary_val, "milestonesOnTimeJudged");
+        self.summary.milestones_missing_target += count_of(&summary_val, "milestonesMissingTarget");
+        self.summary.milestones_retroactive_target +=
+            count_of(&summary_val, "milestonesRetroactiveTarget");
 
         let repo_waiting = extract_waiting(repo, data);
         merge_hot_sheet(repo, data, &repo_waiting, &mut self.hot_sheet);
@@ -283,6 +295,7 @@ impl PortfolioBuilder {
             blockers: blockers_val,
             delta,
             burnup,
+            calibration,
             hot_sheet,
             daily,
             workflow_skips,
@@ -774,6 +787,10 @@ mod tests {
                 milestones_unknown: 0,
                 milestones_at_risk: 1,
                 milestones_late: 1,
+                milestones_on_time: 0,
+                milestones_on_time_judged: 0,
+                milestones_missing_target: 0,
+                milestones_retroactive_target: 0,
                 waiting_on_operator: 2,
             }
         );

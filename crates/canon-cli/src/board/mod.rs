@@ -898,6 +898,19 @@ pub(crate) fn build_for_repo(
                         consider(dt);
                     }
                 }
+                for item_ref in &eff_links.items {
+                    let parsed = ItemRef::parse(item_ref, &place.here);
+                    if parsed.repository == place.here
+                        && let Some(dt) = states.built_at(&parsed.item)
+                    {
+                        consider(dt);
+                    }
+                }
+                for item_id in counted_items(&eff_links.items, &known).0 {
+                    if let Some(dt) = states.built_at(&item_id) {
+                        consider(dt);
+                    }
+                }
                 for sref in &milestone.links.canon {
                     if let Some(&dt) = subject_shipped_at.get(sref) {
                         consider(dt);
@@ -1128,6 +1141,19 @@ pub(crate) fn build_for_repo(
             alerts.directive_backref_missing += 1;
         }
     }
+    alerts.unestimated_open = work_rows
+        .iter()
+        .filter(|row| {
+            !row.found.hidden
+                && row.found.state() == WorkState::Open
+                && row
+                    .found
+                    .work
+                    .opening()
+                    .and_then(|(_, o)| o.estimate_raw_min)
+                    .is_none()
+        })
+        .count();
     alerts.total = alerts.unverified_link
         + alerts.unknown_activity
         + alerts.empty_evidence_close
@@ -1142,6 +1168,16 @@ pub(crate) fn build_for_repo(
         .iter()
         .filter(|m| m.state == MilestoneState::Unknown)
         .count();
+    let milestones_on_time = milestones
+        .iter()
+        .filter(|m| m.on_time == Some(true))
+        .count();
+    let milestones_on_time_judged = milestones.iter().filter(|m| m.on_time.is_some()).count();
+    let milestones_missing_target = milestones
+        .iter()
+        .filter(|m| m.state != MilestoneState::Done && m.target.is_none())
+        .count();
+    let milestones_retroactive_target = milestones.iter().filter(|m| m.retroactive_target).count();
     let subjects_blocked = subjects
         .iter()
         .filter(|s| s.open_blockers > 0 || !s.reasons.is_empty())
@@ -1156,6 +1192,10 @@ pub(crate) fn build_for_repo(
         milestones_done,
         milestones_late,
         milestones_unknown,
+        milestones_on_time,
+        milestones_on_time_judged,
+        milestones_missing_target,
+        milestones_retroactive_target,
         subjects_total: subjects.len(),
         subjects_blocked,
         directives_total: directives.summary.total,
@@ -1248,6 +1288,11 @@ pub(crate) fn build_for_repo(
     let workflow_skips =
         crate::works::closing_query::collect_workflow_skips(&place.repo, since_dt, None);
 
+    let calibration = Some(crate::roadmap::calibration::calibrate_board_works(
+        &place.here,
+        &work_rows,
+    ));
+
     Ok(BoardReport {
         as_of,
         repository: place.here,
@@ -1266,6 +1311,7 @@ pub(crate) fn build_for_repo(
         stale_asks,
         delta: board_delta,
         burnup,
+        calibration,
         hot_sheet,
         daily,
         workflow_skips,

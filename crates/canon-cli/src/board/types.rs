@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::directives::list::DirectiveLine;
 use crate::reports::Report;
+use crate::roadmap::calibration::WorkCalibrateReport;
 use crate::roadmap::count::{Counted, MilestoneState, Unread};
 use crate::roadmap::cpm::ComputedRisk;
 use crate::works::report::{AlreadyDone, DailyWorkCount, Holder, Wait, WorkflowSkipSummary};
@@ -58,6 +59,8 @@ pub struct BoardAlertSummary {
     pub unknown_activity: usize,
     pub empty_evidence_close: usize,
     pub directive_backref_missing: usize,
+    /// Open works opened without a raw duration estimate; informational only and excluded from `total`.
+    pub unestimated_open: usize,
 }
 
 /// Counts of standing `wait` stops on open works grouped by `WaitKind` (0.78).
@@ -85,6 +88,10 @@ pub struct BoardSummary {
     pub milestones_done: usize,
     pub milestones_late: usize,
     pub milestones_unknown: usize,
+    pub milestones_on_time: usize,
+    pub milestones_on_time_judged: usize,
+    pub milestones_missing_target: usize,
+    pub milestones_retroactive_target: usize,
     pub subjects_total: usize,
     pub subjects_blocked: usize,
     pub directives_total: usize,
@@ -440,6 +447,8 @@ pub struct BoardReport {
     pub delta: Option<BoardDelta>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub burnup: Option<BoardBurnup>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calibration: Option<WorkCalibrateReport>,
     pub hot_sheet: BoardHotSheet,
     /// Daily opened/closed work counts (`YYYY-MM-DD` UTC, 0.79).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -511,6 +520,8 @@ pub struct PortfolioRepo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub burnup: Option<PortfolioObject>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub calibration: Option<PortfolioObject>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hot_sheet: Option<PortfolioObject>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub daily: Option<PortfolioArray>,
@@ -539,6 +550,10 @@ pub struct PortfolioSummary {
     pub milestones_unknown: usize,
     pub milestones_at_risk: usize,
     pub milestones_late: usize,
+    pub milestones_on_time: usize,
+    pub milestones_on_time_judged: usize,
+    pub milestones_missing_target: usize,
+    pub milestones_retroactive_target: usize,
     pub waiting_on_operator: usize,
 }
 

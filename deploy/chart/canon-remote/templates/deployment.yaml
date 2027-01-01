@@ -84,6 +84,9 @@ spec:
             {{- if and $settings.directives .Values.secrets.directives .Values.secrets.directives.name }}
             - {name: directives, mountPath: /etc/canon/directives, readOnly: true}
             {{- end }}
+            {{- if and $settings.actuals .Values.secrets.actuals .Values.secrets.actuals.name }}
+            - {name: actuals, mountPath: /etc/canon/actuals, readOnly: true}
+            {{- end }}
             {{- if $platform }}
             - {name: platform, mountPath: /etc/canon/platform, readOnly: true}
             {{- end }}
@@ -166,6 +169,16 @@ spec:
             defaultMode: 0440
             items:
               - {key: {{ .tokenKey }}, path: token}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.secrets.actuals }}
+        {{- if and $settings.actuals .name }}
+        - name: actuals
+          secret:
+            secretName: {{ .name }}
+            defaultMode: 0440
+            items:
+              - {key: {{ .passwordKey }}, path: password}
         {{- end }}
         {{- end }}
         {{- if $platform }}

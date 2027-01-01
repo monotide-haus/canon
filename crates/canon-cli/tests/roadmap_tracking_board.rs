@@ -15,7 +15,7 @@ use std::path::Path;
 use canon_model::MilestoneEvent;
 use chrono::{Duration, Utc};
 use serde_json::{Value, json};
-use works_shop::{SETTINGS, Shop, git, said, served, shop, write};
+use works_shop::{SETTINGS, Server, Shop, git, said, served, shop, write};
 
 fn roadmap_settings(extra_roadmap_yaml: &str) -> String {
     format!(
@@ -1023,4 +1023,236 @@ fn board_work_projects_closed_by_receiver_and_results() {
         "imported-closed work must omit closedBy: {w_imp:#}"
     );
     assert_eq!(w_imp["results"], json!(["acme/app#7"]), "{w_imp:#}");
+}
+
+#[test]
+fn board_embeds_calibration_milestone_on_time_rollups_unestimated_open_and_item_done_at() {
+    let shop = shop();
+    write(shop.repo(), "canon.yaml", &roadmap_settings(""));
+
+    let now = Utc::now();
+    let closed_at = (now - Duration::hours(2)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let future_target = (now + Duration::days(30)).format("%Y-%m-%d").to_string();
+
+    // 1) Item-counted milestone (`m-item-done`) completed via a closed work targeting `design#login`.
+    let w_login = shop.opened(
+        "ada",
+        &[
+            "design#login",
+            "--title",
+            "Deliver login item",
+            "--estimate-raw-min",
+            "100",
+        ],
+    );
+    shop.record(
+        &w_login,
+        2,
+        &json!({
+            "at": closed_at,
+            "event": "close",
+            "results": [{ "row": "code", "file": "src/session.rs" }],
+            "actual_active_min": 20,
+            "actual_wait_min": 5,
+            "tokens_total": 12000,
+            "attribution_method": "direct"
+        }),
+    );
+
+    // 2) Second paired direct work so calibration transitions out of `default_tenth` into `low_confidence`.
+    let because = format!("after:{w_login}");
+    let w_second = shop.opened(
+        "ada",
+        &[
+            "design#login",
+            "--title",
+            "Refine login item",
+            "--estimate-raw-min",
+            "100",
+            "--because",
+            &because,
+        ],
+    );
+    shop.record(
+        &w_second,
+        2,
+        &json!({
+            "at": closed_at,
+            "event": "close",
+            "results": [{ "row": "code", "file": "src/session.rs" }],
+            "actual_active_min": 30,
+            "actual_wait_min": 10,
+            "tokens_total": 18000,
+            "attribution_method": "direct"
+        }),
+    );
+
+    // 3) Unestimated open work: must increment `alerts.unestimatedOpen` without degrading board health.
+    let _w_open_unest = shop.opened("ada", &["design#payment", "--title", "Open payment work"]);
+
+    // 4) Work-counted milestone with retroactive target (excluded from judged on-time denominator).
+    let w_retro = shop.opened("ada", &["design#lockout", "--title", "Retro work"]);
+    shop.record(
+        &w_retro,
+        2,
+        &json!({
+            "at": closed_at,
+            "event": "close",
+            "results": [{ "row": "code", "file": "src/session.rs" }]
+        }),
+    );
+
+    write_roadmap(
+        &shop,
+        json!([
+            {
+                "id": "m-item-done",
+                "title": "Item-counted milestone",
+                "order": 1,
+                "target": future_target,
+                "owner": "ada",
+                "links": { "items": ["design#login"] }
+            },
+            {
+                "id": "m-missing-target",
+                "title": "Open without target",
+                "order": 2,
+                "owner": "ada",
+                "links": { "items": ["design#payment"] }
+            },
+            {
+                "id": "m-retro",
+                "title": "Retroactive target milestone",
+                "order": 3,
+                "target": future_target,
+                "owner": "ada",
+                "links": { "works": [w_retro] }
+            }
+        ]),
+    );
+    git(shop.repo(), &["add", "-A"]);
+    git(shop.repo(), &["commit", "-qm", "roadmap"]);
+
+    let after_close = (now - Duration::hours(1)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    persist_milestone_event(
+        shop.repo(),
+        "m-retro",
+        &after_close,
+        json!({
+            "event": "target_set",
+            "target": future_target,
+            "reason": "backfilled after completion"
+        }),
+    );
+
+    let board = shop.answer("cy", &["board"]);
+    assert_eq!(board["ok"], true, "{board:#}");
+    let data = &board["data"];
+
+    // Health stays `ok`: unestimated open work is informational only and never counted in `alerts.total`.
+    assert_eq!(data["health"], "ok", "{data:#}");
+    let summary = &data["summary"];
+    assert_eq!(summary["alerts"]["total"], 0, "{summary:#}");
+    assert_eq!(summary["alerts"]["unestimatedOpen"], 1, "{summary:#}");
+
+    // Item-counted milestone has `doneAt` and `onTime: true`.
+    let milestones = data["milestones"].as_array().unwrap();
+    let m_item = milestones
+        .iter()
+        .find(|m| m["id"] == "m-item-done")
+        .unwrap();
+    assert_eq!(m_item["state"], "done", "{m_item:#}");
+    assert!(
+        m_item["doneAt"].is_string(),
+        "expected item-counted doneAt: {m_item:#}"
+    );
+    assert_eq!(m_item["onTime"], true, "{m_item:#}");
+
+    // Milestone on-time rollup counts only judged non-retroactive milestones.
+    assert_eq!(summary["milestonesOnTime"], 1, "{summary:#}");
+    assert_eq!(summary["milestonesOnTimeJudged"], 1, "{summary:#}");
+    assert_eq!(summary["milestonesMissingTarget"], 1, "{summary:#}");
+    assert_eq!(summary["milestonesRetroactiveTarget"], 1, "{summary:#}");
+
+    // Calibration is embedded directly in `canon board` output.
+    let cal = &data["calibration"];
+    assert_eq!(cal["summary"]["directPairedRows"], 2, "{cal:#}");
+    let build_class = cal["classes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["directPairedCount"] == 2)
+        .unwrap();
+    assert_eq!(build_class["status"], "low_confidence", "{build_class:#}");
+    assert!(
+        build_class["scaleFactor"].as_f64().unwrap() > 0.1,
+        "expected shrinkage scaleFactor > prior 0.1: {build_class:#}"
+    );
+}
+
+#[test]
+fn works_calibrate_and_board_include_cross_repo_for_works_under_target_repo() {
+    let mut server = Server::of(["acme/app".to_string(), "acme/ops".to_string()]);
+    server.without_code = Some("acme/ops");
+    write_roadmap(
+        server.shop("acme/app"),
+        json!([
+            {
+                "id": "m1-app",
+                "title": "App Launch",
+                "order": 1,
+                "links": { "items": ["design#login"] }
+            }
+        ]),
+    );
+
+    // Open and close a paired direct work in `acme/ops` targeting `--for-repository acme/app`.
+    let opened = server.run(
+        "acme/ops",
+        "ada",
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--for-repository",
+            "acme/app",
+            "--title",
+            "Cross-repo calibration work",
+            "--estimate-raw-min",
+            "100",
+        ],
+    );
+    assert_eq!(opened["ok"], true, "{opened:#}");
+    let wid = opened["data"]["id"].as_str().unwrap().to_string();
+    server.shop("acme/ops").record(
+        &wid,
+        2,
+        &json!({
+            "event": "close",
+            "results": [{ "row": "code", "file": "src/session.rs" }],
+            "actual_active_min": 40,
+            "actual_wait_min": 5,
+            "tokens_total": 20000,
+            "attribution_method": "direct"
+        }),
+    );
+
+    // Both `works calibrate` and `board` on `acme/app` attribute the cross-repo closed work to `acme/app`.
+    let cal = server.run("acme/app", "cy", &["works", "calibrate"]);
+    assert_eq!(cal["ok"], true, "{cal:#}");
+    assert_eq!(cal["data"]["summary"]["directPairedRows"], 1, "{cal:#}");
+    let classes = cal["data"]["classes"].as_array().unwrap();
+    assert!(
+        classes
+            .iter()
+            .any(|c| c["repository"] == "acme/app" && c["directPairedCount"] == 1),
+        "expected cross-repo work normalized under acme/app: {cal:#}"
+    );
+
+    let board = server.run("acme/app", "cy", &["board"]);
+    assert_eq!(board["ok"], true, "{board:#}");
+    assert_eq!(
+        board["data"]["calibration"]["summary"]["directPairedRows"], 1,
+        "{board:#}"
+    );
 }

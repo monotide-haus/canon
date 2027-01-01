@@ -11,6 +11,7 @@
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/InlineAlert.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/InlineCode.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/Inputs.tsx";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/components/KpiStrip.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/Layout.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/LoadingState.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/MarkerHighlight.tsx";
@@ -18,6 +19,8 @@
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/Presence.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/Prose.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/ScrollArea.tsx";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/components/SplitBar.tsx";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/components/StatCard.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/StateDrawing.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/Swap.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/components/UnpluggedArt.tsx";
@@ -54,6 +57,7 @@
 @source "../../../node_modules/@rhodeve/rhei-ui/src/hooks/use-mutation-observer.ts";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/hooks/use-pending.ts";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/hooks/use-resize-observer.ts";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/hooks/use-seen.ts";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/hooks/use-timeout.ts";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/icons/animated-icons.tsx";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/icons/animated.ts";
@@ -120,6 +124,9 @@
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/prose_copysource1.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/prose_showall1.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/prose_showless1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/statdelta_down1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/statdelta_flat1.js";
+@source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/statdelta_up1.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_copyerrordetails2.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_emptytitle1.js";
 @source "../../../node_modules/@rhodeve/rhei-ui/src/paraglide/messages/states_errorcode1.js";

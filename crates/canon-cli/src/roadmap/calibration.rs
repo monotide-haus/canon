@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
-use canon_model::work_event::AttributionMethod;
+use canon_model::work_event::{AttributionMethod, WorkState};
 use rusqlite::params;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -20,6 +20,7 @@ use crate::context::resolve_repo_root;
 use crate::reports::Report;
 use crate::works::db::one_moment;
 use crate::works::find;
+use crate::works::list::BoardWorkRow;
 use crate::works::place::{Place, db_error, reader};
 
 /// Default prior scale factor (`actual_active_min / estimate_raw_min = 0.10`).
@@ -520,7 +521,71 @@ pub(crate) fn parse_actuals_tsv(text: &str) -> Result<Vec<CalibrationRow>, CliEr
     Ok(rows)
 }
 
-/// Load closed work rows from the repository's canon works DB.
+/// Build one calibration row from a loaded closed work, normalized to `place_here` so cross-repo
+/// works (`for:`, `target`, or `work_milestone`) calibrate under the target repository.
+fn calibration_row_from_found(place_here: &str, found: &find::Found) -> CalibrationRow {
+    let opening = found.work.opening();
+    let work_kind = opening
+        .map_or("fix", |(_, o)| o.work_kind.as_str())
+        .to_string();
+    let estimate_raw_min = opening.and_then(|(_, o)| o.estimate_raw_min).map(f64::from);
+    let owner = opening.map(|(ev, _)| ev.envelope.actor.agent_id.clone());
+
+    // Pick the latest closing carrying metrics, or the first closing if none has metrics.
+    let closing = found
+        .work
+        .closings()
+        .map(|(_, c)| c)
+        .filter(|c| {
+            c.actual_active_min.is_some()
+                || c.attribution_method.is_some()
+                || c.tokens_total.is_some()
+        })
+        .last()
+        .or_else(|| found.work.closings().next().map(|(_, c)| c));
+
+    let active_min = closing.and_then(|c| c.actual_active_min).map(f64::from);
+    let wait_min = closing.and_then(|c| c.actual_wait_min).map(f64::from);
+    let elapsed_min = match (active_min, wait_min) {
+        (Some(a), Some(w)) => Some(a + w),
+        (Some(a), None) => Some(a),
+        _ => match (found.work.opened_at(), found.work.end()) {
+            (Some(open_at), Some(end)) if end.at >= open_at => {
+                Some((end.at - open_at).num_seconds() as f64 / 60.0)
+            }
+            _ => None,
+        },
+    };
+    let tokens_total = closing.and_then(|c| c.tokens_total);
+    let attribution_method = closing.and_then(|c| c.attribution_method);
+
+    CalibrationRow {
+        repository: place_here.to_string(),
+        owner,
+        work_kind,
+        active_min,
+        elapsed_min,
+        tokens_total,
+        estimate_raw_min,
+        attribution_method,
+    }
+}
+
+/// Calibrate closed, non-hidden works already loaded for `canon board`.
+pub(crate) fn calibrate_board_works(
+    place_here: &str,
+    work_rows: &[BoardWorkRow],
+) -> WorkCalibrateReport {
+    let rows: Vec<CalibrationRow> = work_rows
+        .iter()
+        .filter(|row| !row.found.hidden && row.found.state() == WorkState::Closed)
+        .map(|row| calibration_row_from_found(place_here, &row.found))
+        .collect();
+    calibrate_rows(&rows, "works")
+}
+
+/// Load closed work rows from the repository's canon works DB, including works in readable
+/// covered repositories whose `target`, `for`, or `milestone` references `place.here`.
 fn load_closed_work_rows(repo: &Path) -> Result<Vec<CalibrationRow>, CliError> {
     let caller = reader();
     let mut place = Place::enter_without_items(repo, caller.as_ref())?;
@@ -528,14 +593,34 @@ fn load_closed_work_rows(repo: &Path) -> Result<Vec<CalibrationRow>, CliError> {
         let conn = place.db.conn();
         let _moment = one_moment(conn)?;
         let sql = |error: rusqlite::Error| db_error(&error.into());
+        let readable: Vec<&str> = place
+            .covered
+            .iter()
+            .filter(|held| held.readable)
+            .map(|held| held.name.as_str())
+            .collect();
+        let readable_json = serde_json::Value::from(readable.as_slice()).to_string();
         let keys: Vec<i64> = conn
             .prepare_cached(
-                "SELECT work.key FROM work JOIN repository ON repository.id = work.repository \
-                 WHERE repository.name = ?1 AND work.state = 'closed' \
+                "SELECT DISTINCT work.key, work.opened_at
+                 FROM work
+                 JOIN repository ON repository.id = work.repository
+                 WHERE work.state = 'closed'
+                   AND (
+                     repository.name = ?1
+                     OR (
+                       repository.name IN (SELECT value FROM json_each(?2))
+                       AND (
+                         EXISTS (SELECT 1 FROM target WHERE target.work = work.key AND target.repository = ?1)
+                         OR EXISTS (SELECT 1 FROM work_for WHERE work_for.work = work.key AND work_for.repository = ?1)
+                         OR EXISTS (SELECT 1 FROM work_milestone WHERE work_milestone.work = work.key AND work_milestone.repository = ?1)
+                       )
+                     )
+                   )
                  ORDER BY work.opened_at ASC, work.key ASC",
             )
             .and_then(|mut stmt| {
-                let iter = stmt.query_map(params![place.here], |row| row.get(0))?;
+                let iter = stmt.query_map(params![place.here, readable_json], |row| row.get(0))?;
                 iter.collect()
             })
             .map_err(sql)?;
@@ -546,51 +631,7 @@ fn load_closed_work_rows(repo: &Path) -> Result<Vec<CalibrationRow>, CliError> {
             if found.hidden {
                 continue;
             }
-            let opening = found.work.opening();
-            let work_kind = opening
-                .map_or("fix", |(_, o)| o.work_kind.as_str())
-                .to_string();
-            let estimate_raw_min = opening.and_then(|(_, o)| o.estimate_raw_min).map(f64::from);
-            let owner = opening.map(|(ev, _)| ev.envelope.actor.agent_id.clone());
-
-            // Pick the latest closing carrying metrics, or the first closing if none has metrics.
-            let closing = found
-                .work
-                .closings()
-                .map(|(_, c)| c)
-                .filter(|c| {
-                    c.actual_active_min.is_some()
-                        || c.attribution_method.is_some()
-                        || c.tokens_total.is_some()
-                })
-                .last()
-                .or_else(|| found.work.closings().next().map(|(_, c)| c));
-
-            let active_min = closing.and_then(|c| c.actual_active_min).map(f64::from);
-            let wait_min = closing.and_then(|c| c.actual_wait_min).map(f64::from);
-            let elapsed_min = match (active_min, wait_min) {
-                (Some(a), Some(w)) => Some(a + w),
-                (Some(a), None) => Some(a),
-                _ => match (found.work.opened_at(), found.work.end()) {
-                    (Some(open_at), Some(end)) if end.at >= open_at => {
-                        Some((end.at - open_at).num_seconds() as f64 / 60.0)
-                    }
-                    _ => None,
-                },
-            };
-            let tokens_total = closing.and_then(|c| c.tokens_total);
-            let attribution_method = closing.and_then(|c| c.attribution_method);
-
-            collected.push(CalibrationRow {
-                repository: found.repository,
-                owner,
-                work_kind,
-                active_min,
-                elapsed_min,
-                tokens_total,
-                estimate_raw_min,
-                attribution_method,
-            });
+            collected.push(calibration_row_from_found(&place.here, &found));
         }
         collected
     };

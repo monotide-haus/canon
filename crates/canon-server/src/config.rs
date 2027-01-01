@@ -47,6 +47,12 @@
 //! vault:                           # read-only Vault catalog index for `/web/api/vault/research`; absent: disabled
 //!   indexUrl: http://vault.example.internal:8790/v1/vault/catalog-index
 //!   timeoutMs: 3000                # default 3000 (1..=30000)
+//! actuals:                         # read-only ClickHouse actuals reader for `works.close`; absent: disabled
+//!   clickhouseUrl: http://clickhouse.example.internal:8123
+//!   username: canon_actuals
+//!   passwordFile: /etc/canon/actuals/password
+//!   table: llm_usage.gateway_requests   # default
+//!   timeoutMs: 5000                # default 5000 (1..=20000)
 //! githubActions: true              # accept GitHub Actions' identity token for the job's own repository
 //! githubActionsIssuer: https://token.actions.githubusercontent.com   # the default; GitHub Enterprise has its own
 //! ```
@@ -394,6 +400,95 @@ struct WrittenVault {
 const VAULT_DEFAULT_TIMEOUT_MS: u64 = 3_000;
 const VAULT_MAX_TIMEOUT_MS: u64 = 30_000;
 
+/// Read-only ClickHouse endpoint queried on `works.close` to populate measured active duration and
+/// token counts automatically. Absent: disabled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActualsConfig {
+    pub clickhouse_url: String,
+    pub username: String,
+    pub password_file: PathBuf,
+    pub table: String,
+    pub timeout_ms: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WrittenActuals {
+    clickhouse_url: String,
+    username: String,
+    password_file: PathBuf,
+    #[serde(default)]
+    table: Option<String>,
+    #[serde(default)]
+    timeout_ms: Option<u64>,
+}
+
+const ACTUALS_DEFAULT_TABLE: &str = "llm_usage.gateway_requests";
+const ACTUALS_DEFAULT_TIMEOUT_MS: u64 = 5_000;
+const ACTUALS_MAX_TIMEOUT_MS: u64 = 20_000;
+
+fn is_sql_table_identifier(name: &str) -> bool {
+    let mut parts = name.split('.');
+    let valid_ident = |seg: &str| {
+        let mut bytes = seg.bytes();
+        bytes
+            .next()
+            .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+            && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    };
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(a), None, None) => valid_ident(a),
+        (Some(a), Some(b), None) => valid_ident(a) && valid_ident(b),
+        _ => false,
+    }
+}
+
+fn actuals_config(written: WrittenActuals) -> Result<ActualsConfig, (&'static str, &'static str)> {
+    let mut url = written.clickhouse_url.trim().to_string();
+    url.truncate(url.trim_end_matches('/').len());
+    if !is_http_url(&url) || url.contains(['?', '#']) {
+        return Err((
+            "actuals.clickhouseUrl",
+            "is not an http(s) URL without user information or query",
+        ));
+    }
+    let username = written.username.trim().to_string();
+    if username.is_empty() || username.bytes().any(|b| b < 0x20 || b == 0x7f) {
+        return Err((
+            "actuals.username",
+            "must be non-empty and contain no control characters",
+        ));
+    }
+    if written.password_file.as_os_str().is_empty() {
+        return Err(("actuals.passwordFile", "is empty"));
+    }
+    let table = written
+        .table
+        .as_deref()
+        .map_or(ACTUALS_DEFAULT_TABLE, str::trim)
+        .to_string();
+    if !is_sql_table_identifier(&table) {
+        return Err((
+            "actuals.table",
+            "must be a SQL table identifier (`table` or `database.table`)",
+        ));
+    }
+    let timeout_ms = written.timeout_ms.unwrap_or(ACTUALS_DEFAULT_TIMEOUT_MS);
+    if timeout_ms == 0 || timeout_ms > ACTUALS_MAX_TIMEOUT_MS {
+        return Err((
+            "actuals.timeoutMs",
+            "must be between 1 and 20000 milliseconds",
+        ));
+    }
+    Ok(ActualsConfig {
+        clickhouse_url: url,
+        username,
+        password_file: written.password_file,
+        table,
+        timeout_ms,
+    })
+}
+
 fn vault_config(written: WrittenVault) -> Result<VaultConfig, (&'static str, &'static str)> {
     let url = written.index_url.trim().to_string();
     if !is_http_url(&url) {
@@ -577,6 +672,8 @@ struct Written {
     #[serde(default)]
     vault: Option<WrittenVault>,
     #[serde(default)]
+    actuals: Option<WrittenActuals>,
+    #[serde(default)]
     directives: Option<WrittenDirectives>,
     #[serde(default)]
     github_actions: bool,
@@ -613,6 +710,8 @@ pub struct Config {
     pub approvers: Vec<Approver>,
     /// Read-only Vault research catalog index endpoint; `None` disables `/web/api/vault/research`.
     pub vault: Option<VaultConfig>,
+    /// Optional read-only ClickHouse actuals reader for enriching `works.close`.
+    pub actuals: Option<ActualsConfig>,
     /// Optional directive text assembly and webhook automation settings.
     pub directives: Option<DirectivesConfig>,
     /// The issuer whose CI identity tokens are taken; `None`: none are.
@@ -945,6 +1044,11 @@ impl Config {
             .map(vault_config)
             .transpose()
             .map_err(|(field, problem)| invalid(field, problem))?;
+        let actuals = file
+            .actuals
+            .map(actuals_config)
+            .transpose()
+            .map_err(|(field, problem)| invalid(field, problem))?;
         let directives = file
             .directives
             .map(|written| directives_config(written, &owners))
@@ -976,6 +1080,7 @@ impl Config {
             sign_on: file.sign_on,
             approvers,
             vault,
+            actuals,
             directives,
             github_actions: file.github_actions.then_some(actions_issuer),
             workload_issuers,
@@ -1235,6 +1340,39 @@ mod tests {
         assert_eq!(
             field(&format!("{GOOD}directives:\n  repository: other/work\n")),
             "directives.repository"
+        );
+    }
+
+    #[test]
+    fn actuals_config_parses_and_rejects_invalid_values() {
+        let ok = Config::parse(
+            &format!(
+                "{GOOD}actuals:\n  clickhouseUrl: http://clickhouse.example.internal:8123/\n  username: canon_actuals\n  passwordFile: /etc/canon/actuals/password\n"
+            ),
+            "c.yaml",
+        )
+        .expect("actuals config parses");
+        assert_eq!(
+            ok.actuals,
+            Some(ActualsConfig {
+                clickhouse_url: "http://clickhouse.example.internal:8123".to_string(),
+                username: "canon_actuals".to_string(),
+                password_file: PathBuf::from("/etc/canon/actuals/password"),
+                table: "llm_usage.gateway_requests".to_string(),
+                timeout_ms: 5_000,
+            })
+        );
+        assert_eq!(
+            field(&format!(
+                "{GOOD}actuals:\n  clickhouseUrl: http://clickhouse.example.internal:8123\n  username: canon_actuals\n  passwordFile: /etc/canon/actuals/password\n  table: \"llm_usage.requests; DROP TABLE x\"\n"
+            )),
+            "actuals.table"
+        );
+        assert_eq!(
+            field(&format!(
+                "{GOOD}actuals:\n  clickhouseUrl: http://clickhouse.example.internal:8123\n  username: canon_actuals\n  passwordFile: /etc/canon/actuals/password\n  timeoutMs: 25000\n"
+            )),
+            "actuals.timeoutMs"
         );
     }
 }

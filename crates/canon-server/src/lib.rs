@@ -2,6 +2,7 @@
 //! operations in it for clients over HTTP. A request names an operation and carries its input as JSON; the server runs the
 //! `canon` binary in the repository's folder and returns its answer. A client needs no checkout and no git.
 
+pub mod actuals;
 pub mod archive;
 pub mod backup;
 pub mod catalog;

@@ -35,6 +35,8 @@ interface Api {
   specs: SpecList;
   specById: Record<string, SpecDetail>;
   scenarios: ScenarioLedger;
+  /** Last query string received by `/web/api/board` or `/web/api/repos/acme/widget/board`. */
+  lastBoardQuery?: string;
   portfolioBoard: PortfolioBoard;
   repoBoard: RepoBoard;
   vaultResearch: VaultResearchResponse;
@@ -161,8 +163,10 @@ beforeAll(async () => {
               { status: 404 },
             );
       }
-      if (pathname === "/web/api/board")
+      if (pathname === "/web/api/board") {
+        api.lastBoardQuery = new URL(request.url).search;
         return Response.json({ ok: true, data: api.portfolioBoard });
+      }
       if (pathname === "/web/api/vault/research") {
         const q = new URL(request.url).searchParams.get("q")?.toLowerCase() ?? "";
         const items = q
@@ -175,8 +179,10 @@ beforeAll(async () => {
           data: { ...api.vaultResearch, total: items.length, items },
         });
       }
-      if (pathname === "/web/api/repos/acme/widget/board")
+      if (pathname === "/web/api/repos/acme/widget/board") {
+        api.lastBoardQuery = new URL(request.url).search;
         return Response.json({ ok: true, data: api.repoBoard });
+      }
       if (pathname === "/web/api/repos/acme/widget/scenarios")
         return Response.json({ ok: true, data: api.scenarios });
       if (pathname === CALLS)
@@ -1124,5 +1130,155 @@ test("server.web.28 portfolio board and repo board render daily counts, workflow
   const repoPage = await open(1200, `${LIST}/board`);
   await says(repoPage, "Add portfolio board UI");
   await says(repoPage, "Backend only");
+  await repoPage.close();
+}, 30_000);
+
+test("server.web.29 board defaults to since=7d and renders plan-vs-actual burn-up, milestone fidelity, and calibration table", async () => {
+  const sampleBurnup = {
+    since: "7d",
+    totalScope: 7,
+    completedBefore: 2,
+    completedInWindow: 3,
+    addedInWindow: 2,
+    droppedInWindow: 1,
+    remaining: 2,
+  };
+  const sampleCalibration = {
+    summary: {
+      source: "works",
+      priorRatio: 0.1,
+      totalRows: 6,
+      directRows: 5,
+      directPairedRows: 5,
+      prorataRows: 1,
+      noneRows: 0,
+      classesTotal: 2,
+      classesCalibrated: 1,
+      classesInsufficient: 1,
+    },
+    classes: [
+      {
+        repository: "acme/widget",
+        workKind: "build",
+        status: "calibrated",
+        insufficientData: false,
+        scaleFactor: 0.3,
+        shrinkageWeight: 0.5,
+        directCount: 5,
+        directPairedCount: 5,
+        prorataCount: 0,
+        noneCount: 0,
+        activeMin: { p25: 40, p50: 48, p75: 55, p90: 62 },
+        flowEfficiencyP50: 0.8,
+        tokensTotalP50: 42000,
+      },
+      {
+        repository: "acme/widget",
+        workKind: "fix",
+        status: "default_tenth",
+        insufficientData: true,
+        scaleFactor: 0.1,
+        shrinkageWeight: 0,
+        directCount: 0,
+        directPairedCount: 0,
+        prorataCount: 1,
+        noneCount: 0,
+      },
+    ],
+  };
+
+  api.portfolioBoard = {
+    asOf: "2027-01-01T12:00:00Z",
+    since: "7d",
+    repos: [
+      {
+        repo: "acme/widget",
+        health: "ok",
+        summary: {
+          worksOpen: 2,
+          worksBlocked: 0,
+          milestonesDone: 2,
+          milestonesTotal: 4,
+          milestonesOnTime: 1,
+          milestonesOnTimeJudged: 2,
+          milestonesMissingTarget: 1,
+          milestonesRetroactiveTarget: 0,
+        },
+        blockers: [],
+        burnup: sampleBurnup,
+        calibration: sampleCalibration,
+      },
+    ],
+    errors: [],
+    omittedRepos: 0,
+    summary: {
+      reposTotal: 1,
+      reposHealthy: 1,
+      worksOpen: 2,
+      worksBlocked: 0,
+      milestonesTotal: 4,
+      milestonesDone: 2,
+      milestonesAtRisk: 0,
+      milestonesLate: 1,
+      milestonesOnTime: 1,
+      milestonesOnTimeJudged: 2,
+      milestonesMissingTarget: 1,
+      milestonesRetroactiveTarget: 0,
+      waitingOnOperator: 0,
+    },
+    waitingOnOperator: [],
+    hotSheet: { completed: [], atRiskOrBlocked: [], needsDecision: [] },
+    daily: [{ date: "2027-01-01", opened: 2, closed: 3 }],
+    workflowSkips: [],
+  };
+
+  const portfolio = await open(1200, "/web/board");
+  expect(api.lastBoardQuery).toBe("?since=7d");
+  await says(portfolio, "Scope completed");
+  await says(portfolio, "5/7");
+  await says(portfolio, "+2 added");
+  await says(portfolio, "-1 dropped");
+  await says(portfolio, "Milestone schedule fidelity");
+  await says(portfolio, "Estimation calibration");
+  await says(portfolio, "Calibrated");
+  await says(portfolio, "Default 1/10");
+  await says(portfolio, "1/2 classes");
+  await says(portfolio, "0.30x");
+  await says(portfolio, "48m");
+  await says(portfolio, "80%");
+  await says(portfolio, "42k");
+  expect(await shows(portfolio, "$")).toBe(false);
+  await portfolio.close();
+
+  api.repoBoard = {
+    ...api.repoBoard,
+    summary: {
+      ...api.repoBoard.summary,
+      milestonesTotal: 3,
+      milestonesDone: 2,
+      milestonesOnTime: 2,
+      milestonesOnTimeJudged: 2,
+      milestonesMissingTarget: 0,
+      milestonesRetroactiveTarget: 0,
+      alerts: {
+        total: 0,
+        unverifiedLink: 0,
+        unknownActivity: 0,
+        emptyEvidenceClose: 0,
+        directiveBackrefMissing: 0,
+        unestimatedOpen: 2,
+      },
+    },
+    burnup: sampleBurnup,
+    calibration: sampleCalibration,
+  };
+  const repoPage = await open(1200, `${LIST}/board`);
+  expect(api.lastBoardQuery).toBe("?since=7d");
+  await says(repoPage, "Scope completed");
+  await says(repoPage, "2 without raw estimate");
+  await says(repoPage, "Estimation calibration");
+  await says(repoPage, "48m");
+  await says(repoPage, "80%");
+  await says(repoPage, "42k");
   await repoPage.close();
 }, 30_000);

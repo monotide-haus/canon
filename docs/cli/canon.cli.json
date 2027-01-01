@@ -3119,6 +3119,7 @@
                 "asOf",
                 "blockers",
                 "burnup",
+                "calibration",
                 "daily",
                 "delta",
                 "directives",
@@ -3261,6 +3262,12 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "unestimatedOpen": {
+                "description": "Open works opened without a raw duration estimate; informational only and excluded from `total`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
               "unknownActivity": {
                 "format": "uint",
                 "minimum": 0,
@@ -3277,7 +3284,8 @@
               "unverifiedLink",
               "unknownActivity",
               "emptyEvidenceClose",
-              "directiveBackrefMissing"
+              "directiveBackrefMissing",
+              "unestimatedOpen"
             ],
             "type": "object"
           },
@@ -3906,6 +3914,16 @@
                   }
                 ]
               },
+              "calibration": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkCalibrateReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "daily": {
                 "description": "Daily opened/closed work counts (`YYYY-MM-DD` UTC, 0.79).",
                 "items": {
@@ -4241,6 +4259,26 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "milestonesMissingTarget": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesOnTime": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesOnTimeJudged": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesRetroactiveTarget": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
               "milestonesTotal": {
                 "format": "uint",
                 "minimum": 0,
@@ -4319,6 +4357,10 @@
               "milestonesDone",
               "milestonesLate",
               "milestonesUnknown",
+              "milestonesOnTime",
+              "milestonesOnTimeJudged",
+              "milestonesMissingTarget",
+              "milestonesRetroactiveTarget",
               "subjectsTotal",
               "subjectsBlocked",
               "directivesTotal",
@@ -4619,6 +4661,15 @@
               "directiveBackrefMissing"
             ],
             "type": "object"
+          },
+          "CalibrationStatus": {
+            "description": "Calibration confidence state for one reference class.",
+            "enum": [
+              "default_tenth",
+              "low_confidence",
+              "calibrated"
+            ],
+            "type": "string"
           },
           "ComputedRisk": {
             "description": "Schedule risk computed from lateness, float, blockers, declared health, and upstream dependencies.",
@@ -5175,6 +5226,34 @@
             ],
             "type": "object"
           },
+          "DurationQuantiles": {
+            "description": "Empirical duration quantiles (in minutes) across direct observations in a reference class.",
+            "properties": {
+              "p25": {
+                "format": "double",
+                "type": "number"
+              },
+              "p50": {
+                "format": "double",
+                "type": "number"
+              },
+              "p75": {
+                "format": "double",
+                "type": "number"
+              },
+              "p90": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "p25",
+              "p50",
+              "p75",
+              "p90"
+            ],
+            "type": "object"
+          },
           "Holder": {
             "description": "Who holds a work.",
             "properties": {
@@ -5470,6 +5549,16 @@
                   }
                 ]
               },
+              "calibration": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PortfolioObject"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "daily": {
                 "anyOf": [
                   {
@@ -5550,6 +5639,26 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "milestonesMissingTarget": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesOnTime": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesOnTimeJudged": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesRetroactiveTarget": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
               "milestonesTotal": {
                 "format": "uint",
                 "minimum": 0,
@@ -5596,7 +5705,126 @@
               "milestonesUnknown",
               "milestonesAtRisk",
               "milestonesLate",
+              "milestonesOnTime",
+              "milestonesOnTimeJudged",
+              "milestonesMissingTarget",
+              "milestonesRetroactiveTarget",
               "waitingOnOperator"
+            ],
+            "type": "object"
+          },
+          "ReferenceClassCalibration": {
+            "description": "Calibrated metrics for one `(repository, work_kind)` reference class.",
+            "properties": {
+              "activeMin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DurationQuantiles"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "directCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directPairedCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "elapsedMin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DurationQuantiles"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "flowEfficiencyP50": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "insufficientData": {
+                "type": "boolean"
+              },
+              "noneCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "p50Ratio": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "p85Ratio": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "prorataCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "prorataRatioP50": {
+                "description": "Auxiliary ratio median computed strictly over `session_prorata` rows; never mixed into `scaleFactor`.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "repository": {
+                "type": "string"
+              },
+              "scaleFactor": {
+                "format": "double",
+                "type": "number"
+              },
+              "shrinkageWeight": {
+                "format": "double",
+                "type": "number"
+              },
+              "status": {
+                "$ref": "#/schemas/CalibrationStatus"
+              },
+              "tokensTotalP50": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "workKind": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "repository",
+              "workKind",
+              "status",
+              "insufficientData",
+              "scaleFactor",
+              "shrinkageWeight",
+              "directCount",
+              "directPairedCount",
+              "prorataCount",
+              "noneCount"
             ],
             "type": "object"
           },
@@ -5752,6 +5980,90 @@
                 "type": "string"
               }
             ]
+          },
+          "WorkCalibrateReport": {
+            "description": "Output report for `canon works calibrate`.",
+            "properties": {
+              "classes": {
+                "items": {
+                  "$ref": "#/schemas/ReferenceClassCalibration"
+                },
+                "type": "array"
+              },
+              "summary": {
+                "$ref": "#/schemas/WorkCalibrateSummary"
+              }
+            },
+            "required": [
+              "summary",
+              "classes"
+            ],
+            "type": "object"
+          },
+          "WorkCalibrateSummary": {
+            "description": "Top-level rollup counts for a calibration run.",
+            "properties": {
+              "classesCalibrated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "classesInsufficient": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "classesTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directPairedRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "noneRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "priorRatio": {
+                "format": "double",
+                "type": "number"
+              },
+              "prorataRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "source": {
+                "type": "string"
+              },
+              "totalRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "source",
+              "priorRatio",
+              "totalRows",
+              "directRows",
+              "directPairedRows",
+              "prorataRows",
+              "noneRows",
+              "classesTotal",
+              "classesCalibrated",
+              "classesInsufficient"
+            ],
+            "type": "object"
           },
           "WorkState": {
             "enum": [

@@ -30,6 +30,7 @@ use super::{
     Kind, Output, PULL_REQUEST_OPERATIONS, RUN_TIMEOUT, Records, Repositories, Repository,
     StoreError, Writer, Written, log_problem,
 };
+use crate::actuals::ActualsReader;
 use crate::archive::{Fetched, NoOriginals, Originals, has_moved};
 use crate::catalog::{DROPPED_ARGUMENTS, Operation, Served};
 use crate::errors::error;
@@ -53,6 +54,8 @@ pub struct Operations {
     /// Where the originals of moved evidence come from, when the settings name a lake.
     originals: Option<Originals>,
     works: Option<Arc<Works>>,
+    /// Optional read-only ClickHouse actuals reader for enriching `works.close`.
+    actuals: Option<Arc<ActualsReader>>,
 }
 
 impl fmt::Debug for Operations {
@@ -95,7 +98,15 @@ impl Operations {
             written: None,
             originals: None,
             works: None,
+            actuals: None,
         }
+    }
+
+    /// The same, reading measured duration and token actuals on `works.close`.
+    #[must_use]
+    pub fn with_actuals(mut self, actuals: Arc<ActualsReader>) -> Operations {
+        self.actuals = Some(actuals);
+        self
     }
 
     /// The same, telling `written` of every committed write.
@@ -547,6 +558,9 @@ impl Operations {
             Some(place) => Some(place),
             None => self.works_place(&call)?,
         };
+        if call.operation == "works.close" && writes {
+            self.enrich_close_actuals(&mut call, &commit, place.as_ref());
+        }
         let mut ran: Option<Ran> = None;
         let mut grounds = None;
         // a read with files takes the writer's lock too: the files are placed for it alone. A call that only the database hears
@@ -624,6 +638,103 @@ impl Operations {
             add_notice(&mut answer.run, &notice, call.output);
         }
         answer
+    }
+
+    /// Enrich `works.close` input with measured ClickHouse actuals when configured and not
+    /// supplied by the caller. Always fails open so closing a work is never blocked.
+    fn enrich_close_actuals(
+        &self,
+        call: &mut Invocation<'_>,
+        commit: &str,
+        place: Option<&WorksPlace>,
+    ) {
+        let Some(actuals) = &self.actuals else {
+            return;
+        };
+        if call.input.contains_key("actualActiveMin")
+            || call.input.contains_key("attributionMethod")
+        {
+            return;
+        }
+        let Some(work_id) = text(&call.input, "work").map(str::to_string) else {
+            return;
+        };
+        let mut get_input = Map::new();
+        get_input.insert("id".to_string(), Value::String(work_id.clone()));
+        let get_call = Invocation {
+            repository: call.repository,
+            operation: "works.get",
+            input: get_input,
+            commit: Some(commit),
+            caller: call.caller,
+            acting: call.acting,
+            key: None,
+            files: Vec::new(),
+            output: Output::Json,
+        };
+        let mut fetched: Option<Result<Run, atip::Error>> = None;
+        if let Err(problem) = self.records.read(call.repository, commit, &mut |folder| {
+            fetched = Some(
+                self.spawn(folder, &get_call, false, None, place)
+                    .map(|said| said.run),
+            );
+        }) {
+            log_problem("actuals enrichment could not read work metadata", &problem);
+            return;
+        }
+        let Some(Ok(run)) = fetched else {
+            return;
+        };
+        if run.exit != 0 {
+            return;
+        }
+        let Ok(doc) = serde_json::from_str::<Value>(&run.stdout) else {
+            return;
+        };
+        let data = &doc["data"];
+        let Some(opened_str) = data["openedAt"].as_str() else {
+            return;
+        };
+        let Ok(opened_at) = chrono::DateTime::parse_from_rfc3339(opened_str) else {
+            return;
+        };
+        let mut handoff_ids = vec![work_id];
+        if let Some(canonical_id) = data["id"].as_str() {
+            handoff_ids.push(canonical_id.to_string());
+        }
+        if let Some(former) = data["formerIds"].as_array() {
+            for item in former {
+                if let Some(s) = item.as_str() {
+                    handoff_ids.push(s.to_string());
+                }
+            }
+        }
+        match actuals.measure(&handoff_ids, opened_at.to_utc(), Utc::now()) {
+            Ok(Some(measured)) => {
+                call.input
+                    .entry("actualActiveMin".to_string())
+                    .or_insert_with(|| Value::from(measured.actual_active_min));
+                call.input
+                    .entry("actualWaitMin".to_string())
+                    .or_insert_with(|| Value::from(measured.actual_wait_min));
+                call.input
+                    .entry("tokensIn".to_string())
+                    .or_insert_with(|| Value::from(measured.tokens_in));
+                call.input
+                    .entry("tokensTotal".to_string())
+                    .or_insert_with(|| Value::from(measured.tokens_total));
+                call.input
+                    .entry("attributionMethod".to_string())
+                    .or_insert_with(|| Value::from(measured.attribution_method));
+            }
+            Ok(None) => {}
+            Err(problem) => {
+                log_problem(
+                    "actuals enrichment skipped after telemetry query error",
+                    &problem,
+                );
+            }
+        }
     }
 
     /// The call in the repository alone. `keep`: whether a successful run is committed.

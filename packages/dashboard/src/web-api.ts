@@ -157,6 +157,11 @@ export interface BoardSummary {
   milestonesTotal: number;
   milestonesDone: number;
   milestonesLate: number;
+  milestonesUnknown?: number;
+  milestonesOnTime?: number;
+  milestonesOnTimeJudged?: number;
+  milestonesMissingTarget?: number;
+  milestonesRetroactiveTarget?: number;
   subjectsTotal: number;
   subjectsBlocked: number;
   blockersTotal: number;
@@ -168,7 +173,63 @@ export interface BoardSummary {
     unknownActivity: number;
     emptyEvidenceClose: number;
     directiveBackrefMissing: number;
+    unestimatedOpen?: number;
   };
+}
+
+export interface BoardBurnup {
+  since: string;
+  totalScope: number;
+  completedBefore: number;
+  completedInWindow: number;
+  addedInWindow: number;
+  droppedInWindow: number;
+  remaining: number;
+}
+
+export interface DurationQuantiles {
+  p25: number;
+  p50: number;
+  p75: number;
+  p90: number;
+}
+
+export interface ReferenceClassCalibration {
+  repository: string;
+  workKind: string;
+  status: "default_tenth" | "low_confidence" | "calibrated" | string;
+  insufficientData: boolean;
+  scaleFactor: number;
+  shrinkageWeight: number;
+  directCount: number;
+  directPairedCount: number;
+  prorataCount: number;
+  noneCount: number;
+  p50Ratio?: number;
+  p85Ratio?: number;
+  activeMin?: DurationQuantiles;
+  elapsedMin?: DurationQuantiles;
+  flowEfficiencyP50?: number;
+  tokensTotalP50?: number;
+  prorataRatioP50?: number;
+}
+
+export interface WorkCalibrateSummary {
+  source: string;
+  priorRatio: number;
+  totalRows: number;
+  directRows: number;
+  directPairedRows: number;
+  prorataRows: number;
+  noneRows: number;
+  classesTotal: number;
+  classesCalibrated: number;
+  classesInsufficient: number;
+}
+
+export interface WorkCalibrateReport {
+  summary: WorkCalibrateSummary;
+  classes: ReferenceClassCalibration[];
 }
 
 export interface RepoBoard {
@@ -178,6 +239,8 @@ export interface RepoBoard {
   summary: BoardSummary;
   works: BoardWork[];
   blockers: BoardBlocker[];
+  burnup?: BoardBurnup;
+  calibration?: WorkCalibrateReport;
   hotSheet?: {
     completed: string;
     atRiskOrBlocked: string;
@@ -192,6 +255,8 @@ export interface PortfolioRepo {
   health: string;
   summary: Partial<BoardSummary>;
   blockers: BoardBlocker[];
+  burnup?: BoardBurnup;
+  calibration?: WorkCalibrateReport;
   daily?: DailyWorkCount[];
   workflowSkips?: WorkflowSkipSummary[];
 }
@@ -209,8 +274,13 @@ export interface PortfolioBoard {
     worksBlocked: number;
     milestonesTotal: number;
     milestonesDone: number;
+    milestonesUnknown?: number;
     milestonesAtRisk: number;
     milestonesLate: number;
+    milestonesOnTime?: number;
+    milestonesOnTimeJudged?: number;
+    milestonesMissingTarget?: number;
+    milestonesRetroactiveTarget?: number;
     waitingOnOperator: number;
   };
   waitingOnOperator: {
