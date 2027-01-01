@@ -350,3 +350,41 @@ impl Hook for Webhook {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_merged_pull_request_tells_its_branch_unless_it_is_of_a_fork() {
+        let repository = Repository::parse("acme/widget").unwrap();
+        let told = |head_repository: serde_json::Value| {
+            let payload: Payload = serde_json::from_value(json!({
+                "action": "closed",
+                "repository": {"full_name": "Acme/Widget"},
+                "pull_request": {
+                    "number": 7,
+                    "merged": true,
+                    "merge_commit_sha": "a".repeat(40),
+                    "head": {"ref": "feat/line", "repo": head_repository},
+                },
+            }))
+            .unwrap();
+            let (tasks, _) = tasks(&repository, "pull_request", &payload);
+            tasks
+                .into_iter()
+                .find_map(|task| match task {
+                    Task::PullMerged { head_branch, .. } => Some(head_branch),
+                    _ => None,
+                })
+                .expect("the merge is told")
+        };
+        assert_eq!(
+            told(json!({"full_name": "Acme/Widget"})).as_deref(),
+            Some("feat/line")
+        );
+        assert_eq!(told(json!({"full_name": "someone/widget"})), None);
+        // the fork is gone
+        assert_eq!(told(serde_json::Value::Null), None);
+    }
+}
