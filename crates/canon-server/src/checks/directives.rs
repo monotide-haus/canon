@@ -214,29 +214,34 @@ fn work_matches_merged_pr(
     if mentions_pr {
         return true;
     }
+    // only a branch of the repository itself is given: one of a fork merged nothing that a work declared
     let Some(branch) = head_branch.filter(|b| !b.is_empty()) else {
         return false;
     };
-    let branch_matches = work["branches"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .any(|b| b == branch);
-    if !branch_matches {
-        return false;
-    }
     let for_repos: Vec<&str> = work["forRepositories"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-    if !for_repos.is_empty() {
-        return for_repos.iter().any(|r| r.eq_ignore_ascii_case(repo_lower));
-    }
-    let work_repo = work["repository"].as_str().unwrap_or(target_repo_lower);
-    work_repo.eq_ignore_ascii_case(repo_lower)
+    // a bare name is a branch of the repositories the work is for, or of its own
+    let is_of_a_bare_name = || {
+        if !for_repos.is_empty() {
+            return for_repos.iter().any(|r| r.eq_ignore_ascii_case(repo_lower));
+        }
+        let work_repo = work["repository"].as_str().unwrap_or(target_repo_lower);
+        work_repo.eq_ignore_ascii_case(repo_lower)
+    };
+    work["branches"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .any(|declared| match declared.split_once(':') {
+            // `<owner>/<name>:<branch>`, as a brought-in work declares it; a branch name has no colon
+            Some((named, name)) => name == branch && named.eq_ignore_ascii_case(repo_lower),
+            None => declared == branch && is_of_a_bare_name(),
+        })
 }
 
 fn directive_matches_release_repo(row: &Value, repo_lower: &str, target_repo_lower: &str) -> bool {
@@ -334,6 +339,29 @@ mod tests {
             "acme/widget#99",
             Some("feat/same-repo")
         ));
+    }
+
+    /// works.merged.10, works.merged.11
+    #[test]
+    fn a_branch_declared_with_its_repository_is_of_that_repository_alone() {
+        let work =
+            json!({"branches": ["Acme/Widget:feat/line"], "forRepositories": ["acme/other"]});
+        let matches = |repository: &str, branch: Option<&str>| {
+            work_matches_merged_pr(
+                &work,
+                repository,
+                "acme/hub",
+                &format!("{repository}/pull/7"),
+                &format!("{repository}#7"),
+                branch,
+            )
+        };
+        assert!(matches("acme/widget", Some("feat/line")));
+        // the repository it names, not the one the work is for
+        assert!(!matches("acme/other", Some("feat/line")));
+        assert!(!matches("acme/widget", Some("feat/other")));
+        // a fork's branch and one of no known repository arrive as no branch
+        assert!(!matches("acme/widget", None));
     }
 
     #[test]

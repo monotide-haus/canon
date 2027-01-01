@@ -24,6 +24,13 @@ const REPLACED: Title = Title {
     ja: "置き換える決定",
 };
 
+/// What a brief only refers to.
+const REFERENCES: Title = Title {
+    en: "References",
+    ko: "참고",
+    ja: "参照",
+};
+
 /// What the brief of a hand-over is looked through for.
 const HAND_OVER: [Title; 4] = [
     Title {
@@ -41,11 +48,7 @@ const HAND_OVER: [Title; 4] = [
         ko: "변경",
         ja: "変更",
     },
-    Title {
-        en: "References",
-        ko: "참고",
-        ja: "参照",
-    },
+    REFERENCES,
 ];
 
 /// The label of a line that writes down an option that was set aside.
@@ -67,6 +70,11 @@ impl Title {
                 Some(Shipped::Ja) => name == self.ja,
                 _ => false,
             }
+    }
+
+    /// Whether `name` is the title in any language canon ships.
+    fn is_any(&self, name: &str) -> bool {
+        name == self.en || name == self.ko || name == self.ja
     }
 }
 
@@ -95,9 +103,17 @@ fn sections<'l>(
     title: &'l Title,
     language: &'l Language,
 ) -> impl Iterator<Item = Range<usize>> + 'l {
+    sections_where(lines, |name| title.is(name, language))
+}
+
+/// What stands under each heading of `lines` whose title `is_wanted`.
+fn sections_where<'l>(
+    lines: &'l [Line],
+    is_wanted: impl Fn(&str) -> bool + 'l,
+) -> impl Iterator<Item = Range<usize>> + 'l {
     lines.iter().enumerate().filter_map(move |(at, line)| {
         let (level, name) = heading(&line.text)?;
-        title.is(name, language).then(|| {
+        is_wanted(name).then(|| {
             let below = &lines[at + 1..];
             let length = below
                 .iter()
@@ -411,6 +427,31 @@ fn is_filled(value: &serde_yaml::Value) -> bool {
     }
 }
 
+/// `text` of a brief or a draft without what it only refers to: what stands under a `References` heading and the
+/// `references` member of its front matter, in any language canon ships, so that no setting has to be read.
+pub(crate) fn without_references(text: &str) -> String {
+    // the headings are read with fenced code blank, what stands under them with it
+    let shape = parse(text).lines;
+    let referred: Vec<Range<usize>> =
+        sections_where(&shape, |name| REFERENCES.is_any(name)).collect();
+    let mut kept = String::new();
+    for (at, line) in body_lines(text).iter().enumerate() {
+        if !referred.iter().any(|section| section.contains(&at)) {
+            kept.push_str(&line.text);
+            kept.push('\n');
+        }
+    }
+    for (key, value) in &front_matter(text) {
+        let is_reference = key
+            .as_str()
+            .is_some_and(|key| REFERENCES.is_any(key) || key.eq_ignore_ascii_case(REFERENCES.en));
+        if !is_reference && let Ok(said) = serde_yaml::to_string(value) {
+            kept.push_str(&said);
+        }
+    }
+    kept
+}
+
 /// Which of `Next`, `Facts`, `Changes` and `References` the brief `text` has neither as a heading with something under it
 /// nor as a filled front-matter member.
 pub(crate) fn missing_of_hand_over(text: &str, language: &Language) -> Vec<&'static str> {
@@ -509,5 +550,15 @@ mod tests {
         let ko = "## 다음\n\n하나\n## 사실\n\n둘\n## 변경\n\n셋\n## 참고\n\n넷\n";
         assert_eq!(missing_of_hand_over(ko, &language("ko")), [""; 0]);
         assert_eq!(missing_of_hand_over(ko, &en), all);
+    }
+
+    #[test]
+    fn what_a_brief_only_refers_to_is_left_out_in_every_language() {
+        let brief = "---\nfacts: [a/b#1]\nreferences: [a/b#2]\n---\n## Next\n\na/b#3\n\n## References\n\na/b#4\n\n### more\n\na/b#5\n\n## 참고\n\na/b#6\n\n## Facts\n\n```sh\n## References\n```\n\na/b#7\n";
+        let kept = without_references(brief);
+        let named: Vec<u32> = (1..=7)
+            .filter(|number| kept.contains(&format!("a/b#{number}")))
+            .collect();
+        assert_eq!(named, [1, 3, 7]);
     }
 }

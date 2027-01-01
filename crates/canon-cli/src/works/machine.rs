@@ -7,6 +7,7 @@ use rusqlite::{Connection, OpenFlags};
 
 use super::db::DbError;
 use super::place::{Place, database, db_error};
+use super::pull_hint;
 use super::report::{WorksBackupReport, WorksIndexReport};
 use crate::cli::works::{WorksBackupArgs, WorksIndexArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
@@ -14,20 +15,26 @@ use crate::context::resolve_repo_root;
 
 pub(crate) fn run_index(args: &WorksIndexArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
-    let indexed = Place::indexed(&repo, args.afresh).and_then(|indexed| {
-        super::note::holding(indexed.0.db.conn())?;
-        Ok(indexed)
+    let indexed = Place::indexed(&repo, args.afresh).and_then(|(place, indexed, changed)| {
+        let merged = place.merged.as_ref();
+        let noted = merged
+            .map(|merged| pull_hint::note(&place, merged))
+            .transpose()?
+            .flatten();
+        super::note::holding(place.db.conn())?;
+        Ok((place, indexed, changed, noted))
     });
     match indexed {
-        Ok((place, indexed, changed)) => {
+        Ok((place, indexed, changed, noted)) => {
+            if !changed && noted.is_none() {
+                crate::json_out::mark_unchanged();
+            }
             let report = WorksIndexReport {
                 repository: place.here,
                 folders: indexed.folders,
                 items: indexed.items,
+                merged: noted,
             };
-            if !changed {
-                crate::json_out::mark_unchanged();
-            }
             if args.json {
                 crate::json_out::data("works-index", &report);
             } else {

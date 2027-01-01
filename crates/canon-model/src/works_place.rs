@@ -41,6 +41,24 @@ pub struct WorksPlace {
     /// Whether the run ends its stderr with a [`WorksNote`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub asks: bool,
+    /// A merged pull request of `here` the server was told of, for `works-index` to note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merged: Option<MergedPull>,
+}
+
+/// A merge, as its delivery told it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MergedPull {
+    pub number: u64,
+    /// The commit of the merge.
+    pub rev: String,
+    /// The branch that was merged, when it is one of the repository itself; absent for the branch of a fork, and where the
+    /// delivery does not say whose it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    /// When the server received the delivery.
+    pub heard_at: DateTime<Utc>,
 }
 
 /// Comes before the [`WorksNote`] on stderr, which it ends. JSON escapes the character, so the last one there is this one.

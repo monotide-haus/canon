@@ -605,17 +605,10 @@ fn candidate_changes(
     }
     let mut out = Vec::new();
     for target in &opening.targets {
-        if let Some(slug) = target.strip_prefix("change:") {
-            if let Ok(change) = ChangeId::parse(slug) {
-                push_unique_change(&mut out, change);
-            }
-        } else if let Some((head, item)) = target.split_once('#') {
-            let source = head.rsplit_once(':').map_or(head, |(_, source)| source);
-            if source == "changes"
-                && let Ok(change) = ChangeId::parse(item)
-            {
-                push_unique_change(&mut out, change);
-            }
+        if let Some((_, slug)) = super::pull_hint::change_of_target(target)
+            && let Ok(change) = ChangeId::parse(slug)
+        {
+            push_unique_change(&mut out, change);
         }
     }
     let mut commits: Vec<&str> = Vec::new();

@@ -268,6 +268,9 @@ pub struct WorkReport {
     /// Of an open work that nobody holds: whether it is done already. Absent when nothing says so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub already_done: Option<AlreadyDone>,
+    /// Of an open work: the merges of pull requests of it that were heard after it was last saved.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reconcile_hint: Vec<ReconcileHint>,
     /// How the last hold ended, when nobody holds the work.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hold_ended: Option<String>,
@@ -330,8 +333,8 @@ pub struct WorkReport {
 
 impl Report for WorkReport {
     /// 1.1: `notLookedAtSince`. 1.2: `milestones`, `milestonesUnknown`, `offRoadmap` and the `at` of a wait. 1.3:
-    /// `searchNotGiven`. 1.4: `search` and `alreadyDone`. 1.5: `workflowPlan`.
-    const SCHEMA_VERSION: &'static str = "1.5";
+    /// `searchNotGiven`. 1.4: `search` and `alreadyDone`. 1.5: `workflowPlan`. 1.6: `reconcileHint`.
+    const SCHEMA_VERSION: &'static str = "1.6";
 }
 
 /// Stage plan and intake metadata exposed on `canon works get --json` (0.81).
@@ -530,6 +533,34 @@ pub struct Branch {
     pub merged_as: Option<String>,
 }
 
+/// A merged pull request that belongs to an open work and was heard after the work was last saved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconcileHint {
+    /// `<owner>/<name>#<number>`.
+    pub pull_request: String,
+    /// The commit of the merge.
+    pub rev: String,
+    /// When the server received the delivery of the merge.
+    pub heard_at: String,
+    /// Why it belongs to the work.
+    pub via: Vec<Via>,
+}
+
+/// Why a merged pull request belongs to a work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Via {
+    /// The work declared the merged branch.
+    Branch,
+    /// The work is about the pull request.
+    Target,
+    /// The pull request was linked on a change the work is about.
+    Change,
+    /// The draft or the brief that was saved last names it.
+    Text,
+}
+
 /// What a work said of another one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -584,6 +615,9 @@ pub struct WorkListed {
     /// Of an open work that nobody holds: whether it is done already. Absent when nothing says so.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub already_done: Option<AlreadyDone>,
+    /// Of an open work: the merges of pull requests of it that were heard after it was last saved.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reconcile_hint: Vec<ReconcileHint>,
     #[serde(flatten)]
     pub membership: Membership,
     /// Immutable raw duration estimate in minutes recorded at work opening.
@@ -609,8 +643,8 @@ pub struct WorkListReport {
 
 impl Report for WorkListReport {
     /// 1.1: `milestones`, `milestonesUnknown`, `movedAt` and `waits` of each work. 1.2: `searchNotGiven`. 1.3:
-    /// `alreadyDone`. 1.4: `version` and `draftAt`. 1.5: `surface` and `activeStage`.
-    const SCHEMA_VERSION: &'static str = "1.5";
+    /// `alreadyDone`. 1.4: `version` and `draftAt`. 1.5: `surface` and `activeStage`. 1.6: `reconcileHint`.
+    const SCHEMA_VERSION: &'static str = "1.6";
 }
 
 /// An opening or a draft that this machine keeps.
@@ -953,9 +987,25 @@ pub struct WorksIndexReport {
     pub folders: usize,
     /// Whether the items differed.
     pub items: bool,
+    /// The merge the server told of, when it was noted now; absent for one that was noted before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged: Option<MergeNoted>,
 }
 
-impl Report for WorksIndexReport {}
+impl Report for WorksIndexReport {
+    /// 1.1: `merged`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
+
+/// Which open works a merge belongs to.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeNoted {
+    /// How many, the private ones too.
+    pub count: usize,
+    /// `<owner>/<name>:<id>` of those that are not private.
+    pub works: Vec<String>,
+}
 
 /// The `works-import` report.
 #[derive(Debug, Serialize, JsonSchema)]

@@ -285,6 +285,16 @@ fn brought_draft(found: &Found) -> Option<&ImportedDraft> {
     found.work.import()?.draft.as_ref()
 }
 
+/// [`brought_draft`] as a single work shows it.
+pub(crate) fn brought(found: &Found) -> Option<Draft> {
+    brought_draft(found).map(|draft| Draft {
+        by: draft.by.clone(),
+        number: found.work.import().map_or(0, WorkImport::highest_hold),
+        at: time(draft.at),
+        text: draft.text.clone(),
+    })
+}
+
 /// The last draft that was saved here of a work, as a list needs it: without its text.
 pub(crate) struct SavedDraft {
     pub(crate) at: String,
@@ -348,15 +358,7 @@ pub(crate) fn last_draft(
             serde_json::from_str(&states).unwrap_or_default(),
         )));
     }
-    Ok(brought_draft(found).map(|draft| {
-        let draft = Draft {
-            by: draft.by.clone(),
-            number: found.work.import().map_or(0, WorkImport::highest_hold),
-            at: time(draft.at),
-            text: draft.text.clone(),
-        };
-        (draft, Vec::new())
-    }))
+    Ok(brought(found).map(|draft| (draft, Vec::new())))
 }
 
 /// The brief of the last hand-over that has one, and the number of the hold it ended; none for one from another tool, which

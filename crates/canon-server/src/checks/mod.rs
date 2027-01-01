@@ -29,6 +29,8 @@ use std::num::NonZeroUsize;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use canon_model::works_place::MergedPull;
+use chrono::{DateTime, Utc};
 use serde_json::{Map, Value, json};
 
 pub use self::format::NAME;
@@ -81,12 +83,26 @@ pub trait Gate: Send + Sync {
     ) -> Result<Value, String> {
         Ok(json!({"ok": true, "data": {}}))
     }
+
+    /// Has `merged`, a pull request of `repository`, noted in the database of the works: which works it belongs to, null
+    /// for one that was noted before and on a server without works.
+    ///
+    /// # Errors
+    /// Why it was not noted.
+    fn note_merge(&self, _repository: &Repository, _merged: MergedPull) -> Result<Value, String> {
+        Ok(Value::Null)
+    }
 }
 
 impl Gate for Operations {
     fn judge(&self, repository: &Repository, input: Map<String, Value>) -> Result<Value, String> {
         self.gate(repository, input)
             .map_err(|refusal| refusal.message().to_string())
+    }
+
+    fn note_merge(&self, repository: &Repository, merged: MergedPull) -> Result<Value, String> {
+        self.works()
+            .map_or(Ok(Value::Null), |works| works.merged(repository, merged))
     }
 
     fn call_system(
@@ -135,12 +151,16 @@ pub enum Task {
         to: String,
     },
     Pull(Repository, u64),
-    /// A pull request merged into `repository`: advance linked answering directives to `merged` (never `done`).
+    /// A pull request merged into `repository`: note it for the works, and advance linked answering directives to `merged`
+    /// (never `done`).
     PullMerged {
         repository: Repository,
         number: u64,
         rev: String,
+        /// The merged branch, when it is one of `repository` itself.
         head_branch: Option<String>,
+        /// When the delivery was received.
+        heard_at: DateTime<Utc>,
     },
     /// A tag was pushed to `repository`: advance matching `merged` directives to `released` (never `deployed`).
     TagReleased {
@@ -601,7 +621,24 @@ impl Checks {
                 number,
                 rev,
                 head_branch,
+                heard_at,
             } => {
+                let merged = MergedPull {
+                    number: *number,
+                    rev: rev.clone(),
+                    branch: head_branch.clone(),
+                    heard_at: *heard_at,
+                };
+                let mut said = json!({"pullMerged": number, "rev": rev});
+                match gate.note_merge(repository, merged) {
+                    Ok(noted) if noted.is_null() => {}
+                    Ok(noted) => {
+                        said["works"] = noted["count"].clone();
+                        said["ids"] = noted["works"].clone();
+                    }
+                    Err(error) => said["error"] = error.into(),
+                }
+                log(repository, &said);
                 let target = self.directives_target(repository);
                 directives::on_pull_merged(
                     gate,
@@ -940,12 +977,13 @@ pub fn commit_task(repository: &Repository, from: &str, to: &str) -> Option<Task
     })
 }
 
-/// The task of a merged pull request; `None` when `rev` is no commit.
+/// The task of a merged pull request, whose delivery was received at `heard_at`; `None` when `rev` is no commit.
 pub fn pull_merged_task(
     repository: &Repository,
     number: u64,
     rev: &str,
     head_branch: Option<String>,
+    heard_at: DateTime<Utc>,
 ) -> Option<Task> {
     let is_commit = is_sha(rev) && rev.bytes().any(|byte| byte != b'0');
     is_commit.then(|| Task::PullMerged {
@@ -953,6 +991,7 @@ pub fn pull_merged_task(
         number,
         rev: rev.to_string(),
         head_branch,
+        heard_at,
     })
 }
 
@@ -1038,8 +1077,9 @@ mod tests {
     #[test]
     fn pull_merged_and_tag_released_tasks_reject_zero_sha_and_empty_tag() {
         let zero = "0".repeat(40);
-        assert!(pull_merged_task(&repository(), 5, &zero, None).is_none());
-        assert!(pull_merged_task(&repository(), 5, HEAD, Some("feat/a".into())).is_some());
+        assert!(pull_merged_task(&repository(), 5, &zero, None, Utc::now()).is_none());
+        let branch = Some("feat/a".into());
+        assert!(pull_merged_task(&repository(), 5, HEAD, branch, Utc::now()).is_some());
         assert!(tag_released_task(&repository(), "", HEAD).is_none());
         assert!(tag_released_task(&repository(), "v1.0.0", &zero).is_none());
         assert_eq!(

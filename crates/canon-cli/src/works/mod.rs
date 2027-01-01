@@ -41,6 +41,7 @@ pub(crate) mod place;
 mod private;
 pub mod record;
 pub(crate) mod release;
+pub(crate) mod pull_hint;
 pub mod report;
 pub(crate) mod save;
 pub(crate) mod search;

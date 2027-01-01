@@ -17,7 +17,7 @@ use super::index::misses_a_private_event;
 use super::leftover::Leftovers;
 use super::place::{Place, reader};
 use super::report::{AlreadyDone, Answered, Branch, RevalidationSummary, WorkReport};
-use super::{claim, event, found, merged, note, notices, view};
+use super::{claim, event, found, merged, note, notices, pull_hint, view};
 use crate::cli::works::WorkGetArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -205,6 +205,11 @@ fn get(args: &WorkGetArgs) -> Result<Got, CliError> {
     } else {
         view::states(list, draft.as_ref(), brief.as_ref())
     };
+    let reconcile_hint = pull_hint::noted(place.db.conn())?.of(
+        &place,
+        &found,
+        draft.as_ref().map(|(draft, _)| draft),
+    );
     let hold_ended = view::hold_ended(&place, &found)?;
     let opened_at = found.work.opened_at();
     let branches = if found.repository == place.here {
@@ -250,6 +255,7 @@ fn get(args: &WorkGetArgs) -> Result<Got, CliError> {
         search_not_given: event::assigned(found.work.unsearched()),
         search: found.work.searches().cloned().collect(),
         already_done,
+        reconcile_hint,
         hold_ended,
         brief: brief.map(|(brief, _)| brief),
         draft: draft.map(|(draft, _)| draft),
@@ -376,6 +382,10 @@ pub(crate) fn say(report: &WorkReport, here: &str) {
         }
         None => {}
     }
+    part(
+        "merged since it was last saved",
+        pull_hint::said(&report.reconcile_hint),
+    );
     part("directives", report.directives.join(", "));
     part(
         "unverified directives",

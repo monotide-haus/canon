@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use canon_model::SessionId;
 use canon_model::files::canon_yaml::WorksSection;
-use canon_model::works_place::{SeenSession, WORKS_ENV, WorksPlace};
+use canon_model::works_place::{MergedPull, SeenSession, WORKS_ENV, WorksPlace};
 use canon_store::git::GitCall;
 use chrono::Utc;
 
@@ -55,6 +55,8 @@ pub(crate) struct Place {
     pub(crate) decision_verifier: Option<DecisionVerifierSource>,
     /// Whether the server knows that an earlier call with the same key was recorded.
     pub(crate) repeat: bool,
+    /// The merge the server told of, for `works-index` to note.
+    pub(crate) merged: Option<MergedPull>,
     /// The sessions that called the server lately.
     seen: Vec<SeenSession>,
     /// What the server calls the records and the code of `here` that this run reads.
@@ -215,6 +217,7 @@ impl Place {
                 silent_after,
                 decision_verifier: env_verifier,
                 repeat: told.repeat,
+                merged: told.merged,
                 seen: told.seen,
                 state: told.state,
                 is_copy: false,
@@ -252,6 +255,7 @@ impl Place {
                         .map(DecisionVerifierSource::RepoConfig)
                 }),
                 repeat: false,
+                merged: None,
                 seen: Vec::new(),
                 state: None,
                 is_copy: as_copy,

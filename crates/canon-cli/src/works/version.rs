@@ -19,7 +19,7 @@ use serde::Serialize;
 use super::db::DbError;
 use super::find::Found;
 use super::place::Place;
-use super::report::{AlreadyDone, Given, WorkLine};
+use super::report::{AlreadyDone, Given, ReconcileHint, WorkLine};
 use super::view::SavedDraft;
 use super::{get, notices, view};
 use crate::cli_error::CliError;
@@ -27,7 +27,7 @@ use crate::roadmap::membership::Membership;
 
 /// Raised with every change of what `works get` shows of a work whose events, holder and items stay as they are. The version of
 /// canon is no part of a value: each release would have every board read every work again.
-const SHOWN_AS: u32 = 1;
+const SHOWN_AS: u32 = 2;
 /// How many hexadecimal digits a value has.
 const DIGITS: usize = 16;
 
@@ -46,6 +46,7 @@ struct Shown<'a> {
     draft: Option<&'a str>,
     membership: &'a Membership,
     already_done: Option<&'a AlreadyDone>,
+    reconcile_hint: &'a [ReconcileHint],
     unanswered: Vec<String>,
     not_looked_at: Vec<String>,
     /// Sorted `kind=item_event/` filenames when the list hashed them without reading the files.
@@ -152,8 +153,8 @@ impl<'p> Versions<'p> {
         all
     }
 
-    /// The value of `found`, whose last draft saved here is `saved`; `line`, `given`, `membership` and
-    /// `already_done` say of it what they do in the list.
+    /// The value of `found`, whose last draft saved here is `saved`; `line`, `given`, `membership`, `already_done` and
+    /// `reconcile_hint` say of it what they do in the list.
     pub(crate) fn of(
         &self,
         found: &Found,
@@ -162,6 +163,7 @@ impl<'p> Versions<'p> {
         membership: &Membership,
         already_done: Option<&AlreadyDone>,
         saved: Option<&SavedDraft>,
+        reconcile_hint: &[ReconcileHint],
     ) -> Result<String, CliError> {
         let place = self.place;
         let events = found.work.events.iter();
@@ -204,6 +206,7 @@ impl<'p> Versions<'p> {
             draft: saved.map(|draft| draft.digest.as_str()),
             membership,
             already_done,
+            reconcile_hint,
             unanswered,
             not_looked_at,
             item_event_files,

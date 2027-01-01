@@ -560,8 +560,15 @@ impl Server {
             .into()
     }
 
-    /// `operation` over HTTP at `repository`, its route taken from the server's own OpenAPI document.
-    fn act(&self, repository: &str, operation: &str, role: &str, actor: &str, input: Value) {
+    /// `operation` over HTTP at `repository`, its route taken from the server's own OpenAPI document: the data of its answer.
+    fn act(
+        &self,
+        repository: &str,
+        operation: &str,
+        role: &str,
+        actor: &str,
+        input: Value,
+    ) -> Value {
         let base = format!("{}/repos/{repository}", self.url);
         let authorization = format!("Bearer {}", self.token);
         let agent = Server::agent();
@@ -601,18 +608,33 @@ impl Server {
             !in_path
         });
         let url = format!("{base}{path}");
-        let request = match method.as_str() {
-            "patch" => agent.patch(&url),
-            "put" => agent.put(&url),
-            _ => agent.post(&url),
+        let session = format!("{actor}-1");
+        let sent = if method == "get" {
+            let mut request = agent.get(&url);
+            for (name, value) in &input {
+                let value = value.as_str().map_or_else(|| value.to_string(), str::to_string);
+                request = request.query(name, value);
+            }
+            request
+                .header("Authorization", &authorization)
+                .header("Canon-Actor", actor)
+                .header("Canon-Session", session)
+                .header("Canon-Role", role)
+                .call()
+        } else {
+            let request = match method.as_str() {
+                "patch" => agent.patch(&url),
+                "put" => agent.put(&url),
+                _ => agent.post(&url),
+            };
+            request
+                .header("Authorization", &authorization)
+                .header("Canon-Actor", actor)
+                .header("Canon-Session", session)
+                .header("Canon-Role", role)
+                .send_json(Value::Object(input))
         };
-        let mut response = request
-            .header("Authorization", &authorization)
-            .header("Canon-Actor", actor)
-            .header("Canon-Session", format!("{actor}-1"))
-            .header("Canon-Role", role)
-            .send_json(Value::Object(input))
-            .unwrap();
+        let mut response = sent.unwrap();
         let said = response.body_mut().read_to_string().unwrap();
         assert!(
             response.status().is_success(),
@@ -620,6 +642,46 @@ impl Server {
             response.status(),
             self.log()
         );
+        let mut answer: Value = serde_json::from_str(&said).unwrap();
+        answer["data"].take()
+    }
+
+    /// What was logged of merged pull requests and their works, the first first.
+    fn merges_logged(&self) -> Vec<Value> {
+        let said = self.log();
+        let lines = said
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok());
+        lines
+            .filter(|line| line["event"] == "checks" && !line["what"]["pullMerged"].is_null())
+            .map(|line| line["what"].clone())
+            .collect()
+    }
+
+    /// Send the delivery `id` and wait until the merge it tells of is logged.
+    fn merge(&self, id: &str, payload: &Value) -> Value {
+        let before = self.merges_logged().len();
+        let status = self.deliver(id, "pull_request", payload);
+        assert_eq!(status, 202, "{}", self.log());
+        self.wait("the merge is noted", Duration::from_secs(30), || {
+            self.merges_logged().len() > before
+        });
+        self.merges_logged().swap_remove(before)
+    }
+
+    /// The works of `works`, as another tool kept them, brought into a repository of records alone.
+    fn bring_in(&self, works: &[Value]) {
+        let mut settings: Value =
+            serde_json::from_slice(&fs::read(&self.settings).unwrap()).unwrap();
+        settings["repositories"] = json!([{"name": BROUGHT, "code": "none"}]);
+        fs::write(&self.settings, settings.to_string()).unwrap();
+        let file = self.log.with_file_name("works.ndjson");
+        let lines: String = works.iter().map(|line| format!("{line}\n")).collect();
+        fs::write(&file, lines).unwrap();
+        self.once(&["create", "--repository", BROUGHT, "--closed"]);
+        let file = file.display().to_string();
+        self.once(&["import-works", "--repository", BROUGHT, "--input", &file]);
+        self.once(&["open", "--repository", BROUGHT]);
     }
 
     fn link(&self, operation: &str, number: u64) {
@@ -1585,4 +1647,81 @@ fn checks_parallel_across_repositories_and_serialized_per_repository() {
         max_widget, 1,
         "tasks for the same repository must never run concurrently"
     );
+}
+
+/// A repository of records alone, whose brought-in works declare their branches.
+const BROUGHT: &str = "acme/records";
+
+/// The delivery that tells pull request `number` of [`REPOSITORY`] was merged, its branch in `head`.
+fn merged_pull(number: u64, head: &str) -> Value {
+    json!({"action": "closed", "repository": {"full_name": "Acme/Widget"}, "pull_request": {
+        "number": number, "merged": true, "merge_commit_sha": "0123456789abcdef0123456789abcdef01234567",
+        "head": {"ref": "feat/line", "repo": {"full_name": head}}}})
+}
+
+/// A brought-in work that declares the branch `feat/line` of [`REPOSITORY`].
+fn branched(id: &str) -> Value {
+    json!({
+        "id": id, "title": format!("The work {id}"), "openedAt": "2026-01-01T00:00:00Z",
+        "forRepositories": [REPOSITORY], "branches": [format!("{REPOSITORY}:feat/line")]
+    })
+}
+
+/// F1 and F2, over the network: the delivery is what tells a work of the merge, once however often
+/// it arrives, and only a pull request's own repository can name one of its branches.
+/// works.merged.01, works.merged.05, works.merged.11
+#[test]
+fn a_delivered_merge_is_noted_once_and_shows_on_the_works_of_its_pull_request() {
+    let mut server = Server::prepare();
+    server.bring_in(&[branched("w-branch")]);
+    server.start();
+    let work = |server: &Server| {
+        let input = json!({"id": "w-branch"});
+        server.act(BROUGHT, "works.get", "planner", "mia", input)
+    };
+    assert!(work(&server)["reconcileHint"].is_null());
+
+    let merged = merged_pull(7, REPOSITORY);
+    let logged = server.merge("merge-7", &merged);
+    assert_eq!(logged["works"], 1, "{logged}");
+    assert_eq!(logged["ids"], json!([format!("{BROUGHT}:w-branch")]), "{logged}");
+    // the answer the server had kept is dropped
+    let hint = work(&server)["reconcileHint"].clone();
+    assert_eq!(hint.as_array().map(Vec::len), Some(1), "{hint}");
+    assert_eq!(hint[0]["pullRequest"], format!("{REPOSITORY}#7"));
+    assert_eq!(hint[0]["via"], json!(["branch"]));
+    let list = server.act(BROUGHT, "works.list", "planner", "mia", json!({}));
+    assert_eq!(list["works"][0]["reconcileHint"], hint);
+
+    // GitHub sends the same merge again: nothing new, and the time it was first heard stays
+    let again = server.merge("merge-7-again", &merged);
+    assert!(again["works"].is_null(), "{again}");
+    assert_eq!(work(&server)["reconcileHint"], hint);
+
+    // a fork whose branch has the same name tells nothing of this repository's branch
+    let logged = server.merge("merge-8", &merged_pull(8, "stranger/widget"));
+    assert_eq!(logged["works"], 0, "{logged}");
+    // nor does a delivery that does not say whose the branch is
+    let mut unnamed = merged_pull(9, REPOSITORY);
+    unnamed["pull_request"]["head"]["repo"] = Value::Null;
+    let logged = server.merge("merge-9", &unnamed);
+    assert_eq!(logged["works"], 0, "{logged}");
+    assert_eq!(work(&server)["reconcileHint"], hint);
+}
+
+/// F1: a merge that could not be noted is said and dropped, and gives no hint.
+/// works.merged.02
+#[test]
+fn a_merge_that_cannot_be_noted_is_logged_and_gives_no_hint() {
+    let server = Server::started();
+    let works = server.log.with_file_name("data").join("works.db");
+    if works.is_file() {
+        fs::remove_file(&works).unwrap();
+    }
+    fs::create_dir_all(&works).unwrap();
+
+    let logged = server.merge("merge-7", &merged_pull(7, REPOSITORY));
+    assert_eq!(logged["pullMerged"], 7, "{logged}");
+    assert!(logged["error"].is_string(), "{logged}");
+    assert!(logged["works"].is_null(), "{logged}");
 }

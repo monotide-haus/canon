@@ -17,7 +17,9 @@ use super::target::{NONE, may_be_there};
 use super::version::Versions;
 use super::{
     hold::{self, Caller},
-    look, view,
+    look,
+    pull_hint::{self, Hints},
+    view,
 };
 use crate::cli::works::{StateArg, WorkListArgs};
 use crate::cli_error::{CliError, CliErrorExt as _, refused};
@@ -319,6 +321,8 @@ fn listed(
     let leftovers = Leftovers::new(place);
     let versions = Versions::new(place).map_err(|error| db_error(&error))?;
     let drafts = view::saved_drafts(place).map_err(|error| db_error(&error))?;
+    // one question for the merges and one for the drafts, however many works the list holds
+    let hints = Hints::new(conn).map_err(|error| db_error(&error))?;
     let asked: Vec<_> = args
         .milestone
         .iter()
@@ -375,6 +379,7 @@ fn listed(
         let saved = drafts
             .get(&found.id)
             .filter(|_| found.repository == place.here && !found.hidden);
+        let reconcile_hint = hints.of(place, &found);
         works.push(WorkListed {
             version: versions.of(
                 &found,
@@ -383,6 +388,7 @@ fn listed(
                 &membership,
                 already_done.as_ref(),
                 saved,
+                &reconcile_hint,
             )?,
             draft_at: view::draft_at(&found, saved),
             membership,
@@ -392,6 +398,7 @@ fn listed(
                 .and_then(|opening| super::stages::active_stage_id(&found, opening))
                 .map(str::to_string),
             already_done,
+            reconcile_hint,
             work: line,
             given,
             former_ids: view::former_ids(&found),
@@ -470,6 +477,10 @@ pub(crate) fn run(args: &WorkListArgs) -> u8 {
                 }
                 if let Some(AlreadyDone::Yes { by }) = &listed.already_done {
                     crate::say!(false, "  already done by {}", by.join(", "));
+                }
+                if !listed.reconcile_hint.is_empty() {
+                    let merged = pull_hint::said(&listed.reconcile_hint);
+                    crate::say!(false, "  merged since it was last saved: {merged}");
                 }
                 // said where the works were picked by it: a team then reads whose rows they are
                 if args.search_not_given {

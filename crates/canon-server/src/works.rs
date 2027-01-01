@@ -25,7 +25,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::works_place::{
-    CoveredRepository, NamedSession, SeenSession, WORKS_ENV, WorksNote, WorksPlace,
+    CoveredRepository, MergedPull, NamedSession, SeenSession, WORKS_ENV, WorksNote, WorksPlace,
 };
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_json::{Value, json};
@@ -235,6 +235,7 @@ impl Works {
             seen: self.not_noted(),
             state: None,
             asks: true,
+            merged: None,
         }
     }
 
@@ -424,18 +425,7 @@ impl Works {
     /// Reads `repository` into the database with `canon works-index`: the key of what was read.
     fn index(&self, repository: &Repository) -> Result<String, &'static str> {
         let (_, commit) = self.key(repository)?;
-        let covered = CoveredRepository {
-            name: repository.to_string(),
-            readable: true,
-            writable: true,
-            without_code: self.code.is_without(repository),
-            not_ready: None,
-            path: self
-                .records
-                .folder_path(repository)
-                .map(|p| p.to_string_lossy().into_owned()),
-        };
-        let mut place = self.told(repository, vec![covered]);
+        let mut place = self.told(repository, vec![self.whole(repository)]);
         let mut outcome = Err(NOT_READ);
         self.records
             .read(repository, &commit, &mut |folder| {
@@ -465,12 +455,56 @@ impl Works {
         outcome
     }
 
+    /// `repository` as a run of the server's own sees it: to read and to write.
+    fn whole(&self, repository: &Repository) -> CoveredRepository {
+        CoveredRepository {
+            name: repository.to_string(),
+            readable: true,
+            writable: true,
+            without_code: self.code.is_without(repository),
+            not_ready: None,
+            path: self
+                .records
+                .folder_path(repository)
+                .map(|p| p.to_string_lossy().into_owned()),
+        }
+    }
+
+    /// Has a run of `works-index` note that a pull request of `repository` was merged, and gives which works it belongs to;
+    /// null for one that was noted before.
+    ///
+    /// # Errors
+    /// Why nothing was noted. Nobody tries again.
+    pub(crate) fn merged(
+        &self,
+        repository: &Repository,
+        merged: MergedPull,
+    ) -> Result<Value, String> {
+        let (_, commit) = self.key(repository)?;
+        let repositories = self.records.repositories();
+        let repositories = repositories.map_err(|problem| problem.to_string())?;
+        // the works of every repository may be about it, and their changes may have it linked
+        let covered = repositories.iter().map(|one| self.whole(one)).collect();
+        let mut place = self.told(repository, covered);
+        place.merged = Some(merged);
+        let mut outcome = Err("no run read the repository".to_string());
+        self.records
+            .read(repository, &commit, &mut |folder| {
+                place.state = state_of(&*self.records, repository, folder);
+                outcome = self.run_index(repository, folder, &place);
+            })
+            .map_err(|problem| problem.to_string())?;
+        let mut data = outcome?;
+        self.noted(&place.seen);
+        Ok(data["merged"].take())
+    }
+
     fn run_index(
         &self,
         repository: &Repository,
         folder: &Folder<'_>,
         place: &WorksPlace,
-    ) -> Result<(), String> {
+    ) -> Result<Value, String> {
         let _place = self
             .line
             .enter(records_held(folder.path), Instant::now())
@@ -640,13 +674,14 @@ fn run_machine(
     words: &[&str],
     place: &WorksPlace,
     limit: Duration,
-) -> (Result<(), String>, Option<WorksNote>) {
-    let (answer, note, status) = match answer_of(canon, environment, folder, words, place, limit) {
+) -> (Result<Value, String>, Option<WorksNote>) {
+    let ended = answer_of(canon, environment, folder, words, place, limit);
+    let (mut answer, note, status) = match ended {
         Ok(ended) => ended,
         Err(problem) => return (Err(problem), None),
     };
     if status.success() {
-        return (Ok(()), note);
+        return (Ok(answer["data"].take()), note);
     }
     let code = answer["error"]["code"].as_str().unwrap_or("no code");
     let problem = format!("canon {} ended with {status} ({code})", words[0]);
@@ -708,6 +743,7 @@ pub(crate) fn run_in(
         seen: Vec::new(),
         state: None,
         asks: false,
+        merged: None,
     };
     let mut environment = own_environment();
     environment.push(("CANON_CODE_COMMIT", folder.commit.into()));
@@ -869,6 +905,7 @@ fn copy_whole(
         seen: Vec::new(),
         state: None,
         asks: false,
+        merged: None,
     };
     run_machine(
         canon,
@@ -879,6 +916,7 @@ fn copy_whole(
         limit,
     )
     .0
+    .map(drop)
     .map_err(unavailable)
 }
 

@@ -10,6 +10,7 @@ use std::io::Read;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use chrono::{DateTime, Utc};
 use ring::hmac;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -120,6 +121,9 @@ struct Named {
 struct HeadRef {
     #[serde(rename = "ref", default)]
     git_ref: String,
+    /// Absent when the fork it came from is gone.
+    #[serde(default)]
+    repo: Option<Named>,
 }
 
 #[derive(Deserialize)]
@@ -159,6 +163,7 @@ impl Webhook {
         content_length: Option<u64>,
         body: &mut dyn Read,
     ) -> (u16, &'static str) {
+        let received = Utc::now();
         let header = |name: &str| {
             headers
                 .iter()
@@ -209,11 +214,17 @@ impl Webhook {
         let Ok(payload) = serde_json::from_slice::<Payload>(&bytes) else {
             return (400, "the body is not an event");
         };
-        self.take(id, event, &payload)
+        self.take(id, event, &payload, received)
     }
 
     /// Hand a signed event over to the background.
-    fn take(&self, id: &str, event: &str, payload: &Payload) -> (u16, &'static str) {
+    fn take(
+        &self,
+        id: &str,
+        event: &str,
+        payload: &Payload,
+        received: DateTime<Utc>,
+    ) -> (u16, &'static str) {
         let Some(repository) = payload
             .repository
             .as_ref()
@@ -244,14 +255,19 @@ impl Webhook {
         if !is_new {
             return (202, "taken before");
         }
-        let (tasks, again) = tasks(&repository, event, payload);
+        let (tasks, again) = tasks(&repository, event, payload, received);
         self.checks.heard(&repository, tasks, again);
         (202, "taken")
     }
 }
 
-/// What `event` asks to look at, and whether a check is to be posted even when it says nothing new.
-fn tasks(repository: &Repository, event: &str, payload: &Payload) -> (Vec<Task>, bool) {
+/// What `event`, received at `received`, asks to look at, and whether a check is to be posted even when it says nothing new.
+fn tasks(
+    repository: &Repository,
+    event: &str,
+    payload: &Payload,
+    received: DateTime<Utc>,
+) -> (Vec<Task>, bool) {
     let pull = |numbered: &Numbered| Task::Pull(repository.clone(), numbered.number);
     let mut tasks = Vec::new();
     let mut again = false;
@@ -276,12 +292,25 @@ fn tasks(repository: &Repository, event: &str, payload: &Payload) -> (Vec<Task>,
                 && let Some(pr) = payload.pull_request.as_ref().filter(|pr| pr.merged)
                 && let Some(rev) = pr.merge_commit_sha.as_deref()
             {
+                // the branch of a fork is not one of the repository, whatever its name says
+                let is_own = |head: &&HeadRef| {
+                    head.repo.as_ref().is_some_and(|named| {
+                        Repository::parse(&named.full_name).is_ok_and(|named| named == *repository)
+                    })
+                };
                 let head_branch = pr
                     .head
                     .as_ref()
+                    .filter(is_own)
                     .map(|head| head.git_ref.clone())
                     .filter(|name| !name.is_empty());
-                tasks.extend(pull_merged_task(repository, pr.number, rev, head_branch));
+                tasks.extend(pull_merged_task(
+                    repository,
+                    pr.number,
+                    rev,
+                    head_branch,
+                    received,
+                ));
             }
         }
         "check_suite" if matches!(payload.action.as_str(), "requested" | "rerequested") => {
