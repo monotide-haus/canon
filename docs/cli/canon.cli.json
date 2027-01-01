@@ -23856,6 +23856,10 @@
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "unchanged": {
+                "description": "True when no document required any change (already numbered or no untracked markers).",
+                "type": "boolean"
               }
             },
             "required": [
@@ -23971,7 +23975,7 @@
                 "type": "integer"
               },
               "unchanged": {
-                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "description": "True when no document required any change (already numbered or no untracked markers).",
                 "type": "boolean"
               },
               "waitingOn": {
