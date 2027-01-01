@@ -8,6 +8,10 @@
 //! something else, and once more when its files are old enough to be told by their times, so an index that is brought up to
 //! date twice in a row is the same file.
 //!
+//! Listing the folders costs every file of every work, so a server names the state of the records and the code it lets a run
+//! read. The database notes the name when it holds all of that state, and a run that is told the same name lists nothing. A run
+//! without a name takes the note away before it writes.
+//!
 //! # What does not read
 //! A file that is no event, and a source of items that cannot be read, is noted with its reason and hides nothing else.
 //!
@@ -118,18 +122,24 @@ pub fn index(
     private: Option<&Path>,
 ) -> Result<Indexed, IndexError> {
     let (items, left_out) = Items::read_apart(repo).map_err(IndexError::Items)?;
-    index_with(db, name, repo, private, &items, &left_out)
+    index_with(db, name, repo, private, (&items, &left_out), None)
 }
 
-/// [`index`] with the items of the repository, which the caller has read.
+/// [`index`] with the items of the repository, which the caller has read, and the name of the state the server lets it read.
 pub(crate) fn index_with(
     db: &mut Db,
     name: &str,
     repo: &Path,
     private: Option<&Path>,
-    items: &Items,
-    left_out: &[LeftOut],
+    (items, left_out): (&Items, &[LeftOut]),
+    state: Option<&str>,
 ) -> Result<Indexed, IndexError> {
+    if let Some(state) = state
+        && holds(db, name, state)?
+        && !(private.is_some() && misses_a_private_event(db)?)
+    {
+        return Ok(Indexed::default());
+    }
     let mut listed = folders(&repo.join(paths::LEDGER_DIR), RecordKind::WorkEvent)?;
     if private.is_some() {
         // what was read without the folder is read again with it
@@ -137,7 +147,38 @@ pub(crate) fn index_with(
             folder.stamp.push_str(" private");
         }
     }
-    index_listed(db, name, repo, private, listed, (items, left_out))
+    let indexed = index_listed(db, name, repo, private, listed, (items, left_out))?;
+    if let Some(state) = state {
+        note_state_if_free(db, name, state, &digest_of(items, left_out));
+    }
+    Ok(indexed)
+}
+
+/// Whether the database holds the repository `name` as it is in `state`.
+fn holds(db: &Db, name: &str, state: &str) -> rusqlite::Result<bool> {
+    db.conn()
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM repository WHERE name = ?1 AND state = ?2)")?
+        .query_row([name, state], |row| row.get(0))
+}
+
+/// Notes that the database holds the repository `name` as it is in `state`, unless a run at another commit wrote other items than
+/// those with `digest` meanwhile. A favour to the runs after this one, as [`note_times_if_free`].
+fn note_state_if_free(db: &Db, name: &str, state: &str, digest: &str) {
+    let noted = db.write_if_free().and_then(|tx| {
+        tx.execute(
+            "UPDATE repository SET state = ?2 WHERE name = ?1 AND items = ?3",
+            [name, state, digest],
+        )?;
+        tx.commit()
+    });
+    drop(noted);
+}
+
+/// Whether an event of a private work could not be read. It may come back, and nothing in the records says so then.
+pub(crate) fn misses_a_private_event(db: &Db) -> rusqlite::Result<bool> {
+    db.conn()
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM work JOIN event ON event.work = work.key WHERE work.private AND json_extract(event.body, '$.event') = 'private')")?
+        .query_row([], |row| row.get(0))
 }
 
 /// [`index`] from the folders `listed` a moment ago. Other runs may have written and indexed since.
@@ -153,6 +194,11 @@ fn index_listed(
     let tx = db.write()?;
     tx.execute(
         "INSERT INTO repository (name) VALUES (?1) ON CONFLICT DO NOTHING",
+        [name],
+    )?;
+    // what this run writes may be of another state, so nobody trusts the note until a run that names one ends
+    tx.execute(
+        "UPDATE repository SET state = NULL WHERE name = ?1 AND state IS NOT NULL",
         [name],
     )?;
     let (repository, held_items, was_indexed): (i64, Option<String>, bool) = tx.query_row(
@@ -729,6 +775,39 @@ mod tests {
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap()
+    }
+
+    #[test]
+    fn a_state_the_database_holds_is_not_read_again_until_a_run_without_one_or_of_another_wrote() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        std::fs::write(repo.join("canon.yaml"), "storage: { mode: local }\n").unwrap();
+        let mut db = Db::open(&repo.join(paths::WORKS_DB_FILE)).unwrap();
+        let is_open = |work: &str| (work.to_string(), WorkState::Open.as_str().to_string());
+        let (items, none) = (Items::default(), Vec::new());
+        let read = |db: &mut Db, state: Option<&str>| {
+            index_with(db, REPOSITORY, repo, None, (&items, &none), state).unwrap();
+            held(db)
+        };
+        open(repo, "w1");
+        assert_eq!(read(&mut db, Some("one")), [is_open("w1")]);
+        // the server says that nothing moved, so nobody looks
+        open(repo, "w2");
+        assert_eq!(read(&mut db, Some("one")), [is_open("w1")]);
+        assert_eq!(read(&mut db, Some("two")), [is_open("w1"), is_open("w2")]);
+
+        // whoever names no state may leave another one behind
+        let folder = repo.join(paths::LEDGER_DIR).join("kind=work_event/work=w1");
+        read(&mut db, None);
+        std::fs::remove_dir_all(folder).unwrap();
+        assert_eq!(read(&mut db, Some("two")), [is_open("w2")]);
+
+        // other items came in before the note was made
+        let digest = digest_of(&items, &none);
+        note_state_if_free(&db, REPOSITORY, "three", "of other items");
+        assert!(!holds(&db, REPOSITORY, "three").unwrap());
+        note_state_if_free(&db, REPOSITORY, "three", &digest);
+        assert!(holds(&db, REPOSITORY, "three").unwrap());
     }
 
     #[test]

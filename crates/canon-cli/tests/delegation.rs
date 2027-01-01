@@ -905,6 +905,7 @@ fn f5_policy_unapproved_and_a_brief_check_blocker_come_in_their_order() {
             "PERSON_APPROVED",
             "POLICY_UNAPPROVED",
             "REVIEW_REVISE",
+            "REVIEW_ROUND_CAP",
             "SAME_ACTOR",
             "SAME_SESSION",
             "SCOPE_KINDS",

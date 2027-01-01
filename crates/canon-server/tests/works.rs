@@ -784,39 +784,6 @@ fn another_repository_is_read_again_when_its_works_or_items_moved_and_not_for_a_
 }
 
 #[test]
-fn a_read_looks_for_changed_works_only_while_the_database_may_lag_behind_the_records() {
-    let world = World::new();
-    let first = world.open("standing#branches", "k1");
-    // whether the list was told that nothing changed, and the works it names
-    let list = || {
-        world.told();
-        let listed = world.ok("works.list", json!({}), Call::default());
-        let told = world.told();
-        let (_, place) = told
-            .iter()
-            .find(|(command, _)| command == "works list")
-            .unwrap();
-        let works = listed["data"]["works"].as_array().unwrap();
-        let ids: BTreeSet<String> = works
-            .iter()
-            .map(|work| work["id"].as_str().unwrap().to_string())
-            .collect();
-        (place.is_current, ids)
-    };
-    until("the database is as the records are", || list().0);
-    assert_eq!(list(), (true, BTreeSet::from([first.clone()])));
-
-    world.hold("index", true);
-    let second = world.open("standing#issues", "k2");
-    world.until_held();
-    let both = BTreeSet::from([first, second]);
-    assert_eq!(list(), (false, both.clone()), "it is not read again yet");
-    world.hold("index", false);
-    until("the database is as the records are", || list().0);
-    assert_eq!(list(), (true, both));
-}
-
-#[test]
 fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_private_work() {
     let world = World::new();
     let call = |key| Call {
@@ -1941,6 +1908,40 @@ fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
         json!([{"repository": REPOSITORY, "id": "first", "title": "first"}]),
         "{shown:#}"
     );
+}
+
+#[test]
+fn a_read_is_told_the_state_it_reads_which_a_write_and_a_fetch_change_and_a_writer_is_told_none() {
+    let world = World::new();
+    let first = world.open("standing#branches", "k1");
+    let told_of = |command: &str| {
+        let told = world.told();
+        let (_, place) = told.iter().find(|(run, _)| run == command).unwrap();
+        place.state.clone()
+    };
+    assert_eq!(told_of("works open"), None);
+    // the state the list was told, and the works it names
+    let list = || {
+        world.told();
+        let listed = world.ok("works.list", json!({}), Call::default());
+        let works = listed["works"].as_array().unwrap().iter();
+        let ids: BTreeSet<String> = works.map(id_of).collect();
+        (told_of("works list").expect("a state"), ids)
+    };
+    let before = list();
+    assert_eq!(before.1, BTreeSet::from([first.clone()]));
+    assert_eq!(list(), before);
+
+    let second = world.open("standing#issues", "k2");
+    let written = list();
+    assert_ne!(written.0, before.0);
+    assert_eq!(written.1, BTreeSet::from([first, second]));
+
+    push_code(&world, &[("notes.md", "more\n".to_string())]);
+    world.code.refresh(&named(REPOSITORY)).unwrap();
+    let fetched = list();
+    assert_ne!(fetched.0, written.0);
+    assert_eq!(fetched.1, written.1);
 }
 
 /// Commits `files` to the code of the first repository and pushes the commit to its code host.

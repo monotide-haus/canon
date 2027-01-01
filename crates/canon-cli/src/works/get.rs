@@ -13,6 +13,7 @@ use rusqlite::params;
 use super::compare::ItemRef;
 use super::db::{DbError, one_moment};
 use super::find::{self, Found};
+use super::index::misses_a_private_event;
 use super::leftover::Leftovers;
 use super::place::{Place, reader};
 use super::report::{AlreadyDone, Answered, Branch, RevalidationSummary, WorkReport};
@@ -132,7 +133,7 @@ fn ground(
     (mut looked_at, all_works): (BTreeSet<String>, bool),
     roadmaps: BTreeSet<String>,
 ) -> Result<Option<AnswerGround>, DbError> {
-    if place.has_told() || place.misses_a_private_event()? {
+    if place.has_told() || (place.private.is_some() && misses_a_private_event(&place.db)?) {
         return Ok(None);
     }
     let targets = found.work.opening().into_iter();

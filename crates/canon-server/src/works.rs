@@ -92,8 +92,6 @@ struct Reading {
     indexed: bool,
     /// Why the last run did not.
     failed: Option<&'static str>,
-    /// How many runs go on that may leave something else of this repository in the database than its records say.
-    apart: usize,
 }
 
 impl Reading {
@@ -235,7 +233,7 @@ impl Works {
             repositories,
             repeat: false,
             seen: self.not_noted(),
-            is_current: false,
+            state: None,
             asks: true,
         }
     }
@@ -437,11 +435,12 @@ impl Works {
                 .folder_path(repository)
                 .map(|p| p.to_string_lossy().into_owned()),
         };
-        let place = self.told(repository, vec![covered]);
+        let mut place = self.told(repository, vec![covered]);
         let mut outcome = Err(NOT_READ);
         self.records
             .read(repository, &commit, &mut |folder| {
                 // no write runs now, so this is what the run finds
+                place.state = state_of(&*self.records, repository, folder);
                 outcome = self
                     .records
                     .works_key(repository)
@@ -495,32 +494,10 @@ impl Works {
         outcome
     }
 
-    /// A run about works begins that writes in `repository` or reads it at another commit: [`Works::moved`] follows it.
-    pub(crate) fn moves(&self, repository: &Repository) {
-        let mut readings = self.readings();
-        readings.entry(repository.clone()).or_default().apart += 1;
-    }
-
-    /// What the database holds of `repository` may differ from its records, since the run that [`Works::moves`] named ended. It
-    /// is read again, and nobody waits for that.
+    /// What the database holds of `repository` may differ from its records: a run about works wrote there, or read it at another
+    /// commit. It is read again, and nobody waits for that.
     pub(crate) fn moved(self: &Arc<Self>, repository: &Repository) {
         self.ask_with(repository, true);
-        if let Some(reading) = self.readings().get_mut(repository) {
-            reading.apart = reading.apart.saturating_sub(1);
-        }
-    }
-
-    /// Whether the database holds the records and the code of `repository` as they are, so that a run need not look for what
-    /// changed. For one who keeps the writes of the repository out while he asks and while that run goes on.
-    pub(crate) fn is_current(&self, repository: &Repository) -> bool {
-        let held = {
-            let readings = self.readings();
-            let settled = readings
-                .get(repository)
-                .filter(|reading| !reading.running && reading.apart == 0);
-            settled.and_then(|reading| reading.held.clone())
-        };
-        held.is_some_and(|held| self.key(repository).is_ok_and(|(key, _)| key == held))
     }
 
     /// A write that said nothing of works went into `repository`, or its code was fetched. When that moved what the database is
@@ -643,6 +620,17 @@ const NOT_READ: &str = "the server cannot read it now";
 const BEING_READ: &str = "the server is reading it";
 const NOT_YET: &str = "the server has not read it yet";
 
+/// What canon is told that a run reads in `folder` of `repository`, for one who keeps the writes out until that run ends. `None`
+/// when it cannot be said: the run then looks at every file.
+pub(crate) fn state_of(
+    records: &dyn Records,
+    repository: &Repository,
+    folder: &Folder<'_>,
+) -> Option<String> {
+    let held = records.ends(repository).ok()?.records;
+    (!held.is_empty()).then(|| format!("{} {held}", folder.commit))
+}
+
 /// Runs one of canon's commands for the works in `folder`: what came of it, and what it said it changed. The problem holds the
 /// code of canon's refusal and none of its text.
 fn run_machine(
@@ -718,7 +706,7 @@ pub(crate) fn run_in(
         }],
         repeat: false,
         seen: Vec::new(),
-        is_current: false,
+        state: None,
         asks: false,
     };
     let mut environment = own_environment();
@@ -879,7 +867,7 @@ fn copy_whole(
         repositories: Vec::new(),
         repeat: false,
         seen: Vec::new(),
-        is_current: false,
+        state: None,
         asks: false,
     };
     run_machine(

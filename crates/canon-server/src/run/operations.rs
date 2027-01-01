@@ -36,7 +36,7 @@ use crate::catalog::{DROPPED_ARGUMENTS, Operation, Served};
 use crate::errors::error;
 use crate::line::Line;
 use crate::store::{at, records_held};
-use crate::works::{Others, Running, Works};
+use crate::works::{Others, Running, Works, state_of};
 
 /// The operations of the server, run on its repositories.
 pub struct Operations {
@@ -566,21 +566,17 @@ impl Operations {
         // a read with files takes the writer's lock too: the files are placed for it alone. A call that only the database hears
         // of reads them where they were uploaded, so it holds up nobody
         let in_folder = !call.files.is_empty() && !keeps_no_record(call.operation);
-        // the run reads its own repository, perhaps with records that are not kept or at a commit of the call's choice
-        let moves = writes || call.commit.is_some() || call.input.contains_key("rev");
-        let about_works = self.works.as_ref().filter(|_| place.is_some());
-        if let Some(works) = about_works.filter(|_| moves) {
-            works.moves(call.repository);
-        }
         let done = if writes || in_folder {
             self.write(&call, &commit, writes, place.as_ref(), &mut ran)
         } else {
+            // a run at a commit of the call's choice may judge by other items than those of that commit's state
+            let is_plain = call.commit.is_none() && !call.input.contains_key("rev");
             self.records.read(call.repository, &commit, &mut |folder| {
-                // no write runs now, so what is found here holds until the run ends
+                // no write runs now, so this is what the run finds
                 let place = place.clone().map(|place| WorksPlace {
-                    is_current: !facts.writes
-                        && !moves
-                        && about_works.is_some_and(|works| works.is_current(call.repository)),
+                    state: is_plain
+                        .then(|| state_of(&*self.records, call.repository, folder))
+                        .flatten(),
                     ..place
                 });
                 ran = Some(
@@ -602,7 +598,8 @@ impl Operations {
                     works.kept.wrote(call.acting);
                 }
             }
-            if moves {
+            // the run read its own repository, perhaps with records that are not kept or at a commit of the call's choice
+            if writes || call.commit.is_some() || call.input.contains_key("rev") {
                 works.moved(call.repository);
             }
         }

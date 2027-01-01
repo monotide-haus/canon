@@ -57,8 +57,8 @@ pub(crate) struct Place {
     pub(crate) repeat: bool,
     /// The sessions that called the server lately.
     seen: Vec<SeenSession>,
-    /// Whether the server says that `db` holds the records of `here` as they are.
-    is_current: bool,
+    /// What the server calls the records and the code of `here` that this run reads.
+    state: Option<String>,
     /// Whether `db` is a copy in memory. The keys of its rows are not those of the file.
     is_copy: bool,
     caller: Option<Caller>,
@@ -216,7 +216,7 @@ impl Place {
                 decision_verifier: env_verifier,
                 repeat: told.repeat,
                 seen: told.seen,
-                is_current: told.is_current,
+                state: told.state,
                 is_copy: false,
                 caller: None,
                 told: Vec::new(),
@@ -253,7 +253,7 @@ impl Place {
                 }),
                 repeat: false,
                 seen: Vec::new(),
-                is_current: false,
+                state: None,
                 is_copy: as_copy,
                 caller: None,
                 told: Vec::new(),
@@ -345,7 +345,15 @@ impl Place {
         left_out: &[LeftOut],
     ) -> Result<Place, CliError> {
         let mut place = Place::open(repo, true)?;
-        place.bring(items, left_out)?;
+        index_with(
+            &mut place.db,
+            &place.here,
+            repo,
+            place.private.as_deref(),
+            (items, left_out),
+            place.state.as_deref(),
+        )
+        .map_err(index_error)?;
         Ok(place)
     }
 
@@ -379,49 +387,17 @@ impl Place {
         items: &Items,
         left_out: &[LeftOut],
     ) -> Result<Indexed, CliError> {
-        let indexed = self.bring(items, left_out)?;
-        self.note_seen()?;
-        Ok(indexed)
-    }
-
-    /// Brings the database up to date with the records of `here`, unless the server says that it is.
-    fn bring(&mut self, items: &Items, left_out: &[LeftOut]) -> Result<Indexed, CliError> {
-        // a database that was lost meanwhile holds nothing, whatever the server remembers of it
-        if self.is_current && self.is_indexed()? && !self.misses_a_private_event()? {
-            return Ok(Indexed::default());
-        }
-        index_with(
+        let indexed = index_with(
             &mut self.db,
             &self.here,
             &self.repo,
             self.private.as_deref(),
-            items,
-            left_out,
+            (items, left_out),
+            self.state.as_deref(),
         )
-        .map_err(index_error)
-    }
-
-    /// Whether the database has read the records of `here` once.
-    fn is_indexed(&self) -> Result<bool, DbError> {
-        Ok(self
-            .db
-            .conn()
-            .prepare_cached(
-                "SELECT EXISTS (SELECT 1 FROM repository WHERE name = ?1 AND indexed)",
-            )?
-            .query_row([&self.here], |row| row.get(0))?)
-    }
-
-    /// Whether an event of a private work could not be read. It may come back, and nothing in the records says so then.
-    pub(crate) fn misses_a_private_event(&self) -> Result<bool, DbError> {
-        if self.private.is_none() {
-            return Ok(false);
-        }
-        Ok(self
-            .db
-            .conn()
-            .prepare_cached("SELECT EXISTS (SELECT 1 FROM work JOIN event ON event.work = work.key WHERE work.private AND json_extract(event.body, '$.event') = 'private')")?
-            .query_row([], |row| row.get(0))?)
+        .map_err(index_error)?;
+        self.note_seen()?;
+        Ok(indexed)
     }
 
     /// Notes the sessions that called the server lately.
