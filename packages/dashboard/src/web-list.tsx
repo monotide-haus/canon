@@ -137,7 +137,7 @@ function Row({ repository, row }: { repository: string; row: BriefRow }) {
           <span className="flex min-w-0 flex-col gap-1">
             <span
               lang={langOf(title)}
-              className="text-base font-medium underline-offset-2 group-hover:underline md:text-sm"
+              className="text-base font-medium underline-offset-2 group-hover:underline @3xl:text-sm"
             >
               {title}
             </span>

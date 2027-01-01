@@ -37,6 +37,7 @@ function run(command: string, args: string[]) {
 function lintCopy() {
   return run("node", [
     join(dashboard, "../../scripts/design-lint.mjs"),
+    "--strict",
     copy,
     "src",
     "index.html",
@@ -53,10 +54,10 @@ function fontFiles(folder: string): string[] {
 }
 
 test(
-  "report.dashboard.24 the dashboard's sources have no colour of their own",
+  "report.dashboard.24 the dashboard's sources pass strict rhei lint with zero findings",
   () => {
     const { status, out } = run("bun", ["run", "check"]);
-    expect(out).toContain(" 0 colour findings,");
+    expect(out).toContain(" 0 colour findings, 0 warnings, 0 waived");
     expect(status).toBe(0);
   },
   PROCESS_TIMEOUT_MS,
@@ -74,12 +75,12 @@ test(
 );
 
 test(
-  "report.dashboard.24 a dash only warns",
+  "report.dashboard.24 a dash fails strict check",
   () => {
     writeFileSync(join(copy, "src/planted.ts"), 'export const planted = "one — two";\n');
     const { status, out } = lintCopy();
-    expect(out).toMatch(/^warning src\/planted\.ts:1 global-no-em-dash /m);
-    expect(status).toBe(0);
+    expect(out).toMatch(/^error src\/planted\.ts:1 global-no-em-dash /m);
+    expect(status).toBe(1);
   },
   PROCESS_TIMEOUT_MS,
 );

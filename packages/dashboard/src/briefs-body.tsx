@@ -1,4 +1,4 @@
-import { Badge, InlineCode, MarkerHighlight, Prose } from "@rhodeve/rhei-ui";
+import { Badge, InlineCode, MarkerHighlight, Prose, ScrollArea } from "@rhodeve/rhei-ui";
 import {
   langOf,
   leadIn,
@@ -48,7 +48,7 @@ function Body({ lines, isNew }: { lines: string[]; isNew: IsNew }) {
     if (block.kind === "table")
       return (
         // a table wider than a phone scrolls in its own frame
-        <div key={index} className="overflow-x-auto">
+        <ScrollArea key={index} axis="x">
           <table>
             <thead>
               <tr>
@@ -71,7 +71,7 @@ function Body({ lines, isNew }: { lines: string[]; isNew: IsNew }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       );
     const List = block.ordered ? "ol" : "ul";
     return (

@@ -21,7 +21,7 @@ export function PageFrame({ current, children }: { current: PageName; children: 
     <I18nProvider locale="en-US">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-margin py-6">
         <header className="flex flex-wrap items-center justify-between gap-3 [view-transition-name:header]">
-          <h1 className="text-sm font-semibold">canon dashboard</h1>
+          <h1 className="text-sm font-semibold">Canon dashboard</h1>
           <SegmentedNav aria-label="Pages">
             <SegmentedNavLink
               href={panelsHref(current, window.location.search)}

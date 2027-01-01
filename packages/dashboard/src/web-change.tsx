@@ -207,7 +207,7 @@ function Blockers({ change }: { change: ChangeView }) {
         {blockers.map((blocker, index) => (
           <li key={index} className="flex flex-col items-start gap-1">
             <Severity severity="blocker" />
-            <span className="text-base md:text-sm">{`Line ${blocker.line}: ${blocker.message}`}</span>
+            <span className="text-base @3xl:text-sm">{`Line ${blocker.line}: ${blocker.message}`}</span>
           </li>
         ))}
       </ul>
@@ -224,7 +224,7 @@ function Findings({ change }: { change: ChangeView }) {
           <li key={id} data-finding className="flex flex-col items-start gap-1">
             <Severity severity={record.severity} />
             {/* what the decision hangs on reads at the brief's size */}
-            <span lang={langOf(record.summary)} className="text-base md:text-sm">
+            <span lang={langOf(record.summary)} className="text-base @3xl:text-sm">
               {record.summary}
             </span>
             <span className="text-xs text-muted-foreground">
@@ -356,7 +356,7 @@ function Summary({ repository, change }: { repository: string; change: ChangeVie
       label: "To fix",
       value: (
         <a className={TEXT_LINK} href="#to-fix">
-          {count(brief.blockers.length, "problem")} in the brief
+          {`${count(brief.blockers.length, "problem")} in the brief`}
         </a>
       ),
     });
@@ -404,7 +404,7 @@ function ApprovalBar({
       kind="fade"
       shouldCollapse={false}
       isVisible={isNeeded && isAhead}
-      className="fixed inset-x-0 bottom-0 z-10 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 @3xl:hidden"
     >
       <div data-approval-bar className="border-t bg-background">
         <a
@@ -452,7 +452,7 @@ export function ChangePage({
     (page.current?.querySelector("[data-changed]") ?? heading)?.scrollIntoView({ block: "center" });
   }, [before]);
   return (
-    <div ref={page} className="flex flex-col gap-4" data-change={change.change}>
+    <div ref={page} className="@container flex flex-col gap-4" data-change={change.change}>
       <header className="flex flex-col items-start gap-2">
         <h1
           lang={langOf(title)}
@@ -463,14 +463,14 @@ export function ChangePage({
         </h1>
         {/* the slug first: a status that changes its width moves nothing before it. A wide window has no bar at the
             screen's foot, so the way to the approval is here, in a row that keeps its height without it. */}
-        <div className="flex flex-wrap items-center gap-2 md:pointer-coarse:min-h-target">
+        <div className="flex flex-wrap items-center gap-2 @3xl:pointer-coarse:min-h-target">
           <InlineCode>{change.change}</InlineCode>
           <Swap view={change.status}>
             <StatusBadge status={change.status} />
           </Swap>
           <Presence as="span" kind="fade" shouldCollapse={false} isVisible={canApprove}>
             <a
-              className="hidden text-xs underline underline-offset-2 md:inline-flex md:items-center md:pointer-coarse:min-h-target"
+              className="hidden text-xs underline underline-offset-2 @3xl:inline-flex @3xl:items-center @3xl:pointer-coarse:min-h-target"
               href="#approval"
             >
               Go to approval

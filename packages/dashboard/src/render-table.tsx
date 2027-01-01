@@ -248,7 +248,7 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
           }}
         />
         <p role="status" className="flex h-control items-center text-xs text-muted-foreground">
-          {found.length.toLocaleString("en-US")} of {rows.length.toLocaleString("en-US")} rows
+          {`${found.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} rows`}
         </p>
       </div>
       <TableSwap view={view}>{table}</TableSwap>

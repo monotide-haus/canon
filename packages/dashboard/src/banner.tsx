@@ -13,6 +13,9 @@ import { shortAmong } from "./web-view";
 // a failure is inserted as a new alert and announced, and the provenance is
 // not an alert. None of them fades in either: the part's own entrance would draw the first frame with no banner.
 const STANDING = "motion-safe:animate-none";
+const DASHBOARD_CMD = "canon dashboard";
+const RESTART_AFTER_CMD = " on the computer that runs it and start it again. Without ";
+const RESTART_AFTER_FLAG = " it writes a new snapshot when it starts.";
 
 export function SnapshotBanner({ state }: { state: PageState }) {
   return (
@@ -34,8 +37,9 @@ function Banner({ state }: { state: PageState }) {
         <Callout className={STANDING}>
           <div className="flex flex-col gap-2">
             <p>
-              Numbers below match canon report for the snapshot recorded at the timestamp below —
-              not necessarily the live checkout.
+              {
+                "Numbers below match canon report for the snapshot recorded at the timestamp below, not necessarily the live checkout."
+              }
             </p>
             <DescriptionList
               className="text-foreground"
@@ -59,9 +63,10 @@ function Banner({ state }: { state: PageState }) {
             <p>Failed to load snapshot: {state.message}</p>
             {/* A reload reads the same files again. A new start writes them anew, unless `--snapshot` names a folder. */}
             <p>
-              If a reload does not help, stop <InlineCode>canon dashboard</InlineCode> on the
-              computer that runs it and start it again. Without <InlineCode>--snapshot</InlineCode>{" "}
-              it writes a new snapshot when it starts.
+              If a reload does not help, stop <InlineCode>{DASHBOARD_CMD}</InlineCode>
+              {RESTART_AFTER_CMD}
+              <InlineCode>--snapshot</InlineCode>
+              {RESTART_AFTER_FLAG}
             </p>
             <Button variant="outline" size="sm" onPress={() => window.location.reload()}>
               Reload the page

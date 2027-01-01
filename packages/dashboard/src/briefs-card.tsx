@@ -193,11 +193,7 @@ export function BriefCard({
                 isSelected={isSelected}
                 isDisabled={!brief.approvable || isBusy}
                 onChange={onSelectionChange}
-                className={cn(
-                  "min-w-0 text-base/6 font-semibold data-[disabled]:text-foreground",
-                  // The part's disabled box is a fainter box, read as a free one: a lock stands in its place.
-                  !brief.approvable && "[&_[data-slot=checkbox]]:hidden",
-                )}
+                className="min-w-0 text-base/6 font-semibold data-[disabled]:text-foreground"
               >
                 {brief.approvable ? null : (
                   <Lock aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />

@@ -38,7 +38,7 @@ const QUERY = `
  * paragraph, in a web surface's shorter register.
  */
 export const NOTE =
-  "`hit_rate` is NOT a retrieval hit rate: it is the fraction of that namespace's distilled strategies carrying no `demotion` flag, i.e. exactly `active_count / strategy_count`. `avg_source_trajectories` is the mean number of source trajectories a strategy was distilled from — an explicitly-named stand-in, because canon records no per-strategy reward or effect metric.";
+  "`hit_rate` is NOT a retrieval hit rate: it is the fraction of that namespace's distilled strategies carrying no `demotion` flag, i.e. exactly `active_count / strategy_count`. `avg_source_trajectories` is the mean number of source trajectories a strategy was distilled from, an explicitly-named stand-in because canon records no per-strategy reward or effect metric.";
 
 export const COLUMNS: ColumnDef[] = [
   { key: "role", label: "Role" },
@@ -50,7 +50,7 @@ export const COLUMNS: ColumnDef[] = [
     key: "hit_rate",
     label: "Not-demoted share (hit_rate)",
     description:
-      "Exactly active_count / strategy_count, rounded to 4 places: the share of this namespace's distilled strategies carrying no demotion flag. Not a retrieval hit rate — nothing here counts retrievals.",
+      "Exactly active_count / strategy_count, rounded to 4 places: the share of this namespace's distilled strategies carrying no demotion flag. Not a retrieval hit rate: nothing here counts retrievals.",
     format: (v) => (typeof v === "number" ? `${(v * 100).toFixed(1)}%` : String(v)),
   },
   {

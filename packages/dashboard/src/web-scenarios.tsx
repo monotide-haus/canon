@@ -92,16 +92,14 @@ function SubjectCard({
 }) {
   const title = subject.title ?? subject.id;
   return (
-    <button
-      type="button"
+    <Button
+      variant="plain"
       aria-pressed={selected}
       data-subject={subject.id}
-      onClick={onToggle}
-      className={`min-h-target w-full rounded-lg text-left transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        selected ? "ring-2 ring-ring" : ""
-      }`}
+      onPress={onToggle}
+      className="w-full text-left"
     >
-      <Card className="h-full">
+      <Card className={`h-full w-full transition-shadow ${selected ? "ring-2 ring-ring" : ""}`}>
         <CardContent className="flex flex-col gap-2 py-3">
           <div className="flex items-start justify-between gap-2">
             <span lang={langOf(title)} className="text-sm font-semibold wrap-anywhere">
@@ -130,7 +128,7 @@ function SubjectCard({
           </div>
         </CardContent>
       </Card>
-    </button>
+    </Button>
   );
 }
 
@@ -139,11 +137,11 @@ function ScenarioRow({ scenario }: { scenario: ScenarioItem }) {
   return (
     <li
       data-scenario={scenario.scenario_id}
-      className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 wrap-anywhere"
+      className="@container flex flex-col gap-2 py-3 first:pt-0 last:pb-0 wrap-anywhere"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span lang={langOf(scenario.title)} className="text-base font-medium md:text-sm">
+          <span lang={langOf(scenario.title)} className="text-base font-medium @3xl:text-sm">
             {scenario.title}
           </span>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -281,7 +279,7 @@ export function ScenariosPage({
       </div>
 
       {subjects.length > 0 ? (
-        <section aria-label="Subjects" className="flex flex-col gap-2">
+        <section aria-label="Subjects" className="@container flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base/6 font-semibold">Subjects</h2>
             {selectedSubject !== null ? (
@@ -297,7 +295,7 @@ export function ScenariosPage({
               </Button>
             ) : null}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 lg:grid-cols-3">
             {subjects.map((subject) => (
               <SubjectCard
                 key={subject.id}

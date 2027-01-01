@@ -6,6 +6,7 @@ import {
   EmptyState,
   InlineCode,
   LinkButton,
+  ScrollArea,
   SearchField,
 } from "@rhodeve/rhei-ui";
 import {
@@ -111,58 +112,60 @@ function DailyActivitySection({ daily }: { daily: DailyWorkCount[] }) {
         <span className="text-xs text-muted-foreground">UTC date, most recent first</span>
       </div>
       <Card>
-        <CardContent className="overflow-x-auto py-3">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b text-muted-foreground">
-                <th scope="col" className="py-2 pr-4 font-medium">
-                  Date
-                </th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">
-                  Opened
-                </th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">
-                  Closed
-                </th>
-                <th scope="col" className="w-full py-2 font-medium">
-                  Activity
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {recent.map((row) => {
-                const openPct = Math.round((row.opened / maxVal) * 100);
-                const closePct = Math.round((row.closed / maxVal) * 100);
-                return (
-                  <tr key={row.date} data-daily-date={row.date}>
-                    <td className="py-2 pr-4 font-mono whitespace-nowrap">{row.date}</td>
-                    <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">
-                      {row.opened}
-                    </td>
-                    <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">
-                      {row.closed}
-                    </td>
-                    <td className="py-2">
-                      <div className="flex flex-col gap-1" aria-hidden="true">
-                        <div className="h-1.5 w-full rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-primary/60"
-                            style={{ width: `${openPct}%` }}
-                          />
+        <CardContent className="py-3">
+          <ScrollArea axis="x">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b text-muted-foreground">
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Date
+                  </th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">
+                    Opened
+                  </th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">
+                    Closed
+                  </th>
+                  <th scope="col" className="w-full py-2 font-medium">
+                    Activity
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {recent.map((row) => {
+                  const openPct = Math.round((row.opened / maxVal) * 100);
+                  const closePct = Math.round((row.closed / maxVal) * 100);
+                  return (
+                    <tr key={row.date} data-daily-date={row.date}>
+                      <td className="py-2 pr-4 font-mono whitespace-nowrap">{row.date}</td>
+                      <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">
+                        {row.opened}
+                      </td>
+                      <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">
+                        {row.closed}
+                      </td>
+                      <td className="py-2">
+                        <div className="flex flex-col gap-1" aria-hidden="true">
+                          <div className="h-1.5 w-full rounded-full bg-muted">
+                            <div
+                              className="h-full rounded-full bg-primary/60"
+                              style={{ width: `${openPct}%` }}
+                            />
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-muted">
+                            <div
+                              className="h-full rounded-full bg-primary"
+                              style={{ width: `${closePct}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-primary"
-                            style={{ width: `${closePct}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </ScrollArea>
         </CardContent>
       </Card>
     </section>
@@ -186,70 +189,72 @@ function WorkflowSkipsSection({
         </span>
       </div>
       <Card>
-        <CardContent className="overflow-x-auto py-3">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b text-muted-foreground">
-                {showRepo ? (
-                  <th scope="col" className="py-2 pr-3 font-medium">
-                    Repository
-                  </th>
-                ) : null}
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Change / Step
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Actor
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Rationale
-                </th>
-                <th scope="col" className="py-2 text-right font-medium">
-                  Recorded
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {skips.map((skip, index) => (
-                <tr key={`${skip.repo ?? ""}-${skip.change}-${skip.step}-${index}`}>
+        <CardContent className="py-3">
+          <ScrollArea axis="x">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b text-muted-foreground">
                   {showRepo ? (
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      {skip.repo ? (
-                        <a
-                          className={`underline underline-offset-2 ${TARGET}`}
-                          href={repoBoardHref(skip.repo)}
-                        >
-                          {skip.repo}
-                        </a>
-                      ) : (
-                        "-"
-                      )}
-                    </td>
+                    <th scope="col" className="py-2 pr-3 font-medium">
+                      Repository
+                    </th>
                   ) : null}
-                  <td className="py-2 pr-3">
-                    <div className="flex flex-col gap-0.5">
-                      <InlineCode>{skip.change}</InlineCode>
-                      <span className="text-muted-foreground">
-                        {`${skip.workflow} · ${skip.step}`}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-2 pr-3 whitespace-nowrap">
-                    <InlineCode>{skip.actor}</InlineCode>
-                  </td>
-                  <td
-                    lang={skip.rationale ? langOf(skip.rationale) : undefined}
-                    className="py-2 pr-3 wrap-anywhere"
-                  >
-                    {skip.rationale ?? "No rationale recorded"}
-                  </td>
-                  <td className="py-2 text-right whitespace-nowrap text-muted-foreground tabular-nums">
-                    {day(skip.at)}
-                  </td>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Change / Step
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Actor
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Rationale
+                  </th>
+                  <th scope="col" className="py-2 text-right font-medium">
+                    Recorded
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y">
+                {skips.map((skip, index) => (
+                  <tr key={`${skip.repo ?? ""}-${skip.change}-${skip.step}-${index}`}>
+                    {showRepo ? (
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        {skip.repo ? (
+                          <a
+                            className={`underline underline-offset-2 ${TARGET}`}
+                            href={repoBoardHref(skip.repo)}
+                          >
+                            {skip.repo}
+                          </a>
+                        ) : (
+                          "-"
+                        )}
+                      </td>
+                    ) : null}
+                    <td className="py-2 pr-3">
+                      <div className="flex flex-col gap-0.5">
+                        <InlineCode>{skip.change}</InlineCode>
+                        <span className="text-muted-foreground">
+                          {`${skip.workflow} · ${skip.step}`}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      <InlineCode>{skip.actor}</InlineCode>
+                    </td>
+                    <td
+                      lang={skip.rationale ? langOf(skip.rationale) : undefined}
+                      className="py-2 pr-3 wrap-anywhere"
+                    >
+                      {skip.rationale ?? "No rationale recorded"}
+                    </td>
+                    <td className="py-2 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                      {day(skip.at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollArea>
         </CardContent>
       </Card>
     </section>
@@ -418,69 +423,71 @@ export function PortfolioBoardPage({ initial }: { initial: PortfolioBoard }) {
         <section aria-label="Repositories overview" className="flex flex-col gap-2">
           <h2 className="text-base/6 font-semibold">Repositories</h2>
           <Card>
-            <CardContent className="overflow-x-auto py-3">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b text-muted-foreground">
-                    <th scope="col" className="py-2 pr-4 font-medium">
-                      Repository
-                    </th>
-                    <th scope="col" className="py-2 pr-4 font-medium">
-                      Health
-                    </th>
-                    <th scope="col" className="py-2 pr-4 text-right font-medium">
-                      Open
-                    </th>
-                    <th scope="col" className="py-2 pr-4 text-right font-medium">
-                      Blocked
-                    </th>
-                    <th scope="col" className="py-2 pr-4 text-right font-medium">
-                      Milestones
-                    </th>
-                    <th scope="col" className="py-2 text-right font-medium">
-                      Views
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {board.repos.map((entry) => (
-                    <tr key={entry.repo} data-board-repo={entry.repo}>
-                      <td className="py-2.5 pr-4 font-medium whitespace-nowrap">
-                        <a
-                          className={`inline-flex items-center gap-1 underline-offset-2 hover:underline ${TARGET}`}
-                          href={repoBoardHref(entry.repo)}
-                        >
-                          {entry.repo}
-                          <ChevronRight
-                            aria-hidden="true"
-                            className="size-3.5 text-muted-foreground"
-                          />
-                        </a>
-                      </td>
-                      <td className="py-2.5 pr-4 whitespace-nowrap">
-                        <HealthBadge health={entry.health} />
-                      </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">
-                        {entry.summary.worksOpen ?? 0}
-                      </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">
-                        {entry.summary.worksBlocked ?? 0}
-                      </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums whitespace-nowrap">
-                        {`${entry.summary.milestonesDone ?? 0} / ${entry.summary.milestonesTotal ?? 0}`}
-                      </td>
-                      <td className="py-2.5 text-right whitespace-nowrap">
-                        <a
-                          className={`underline underline-offset-2 text-muted-foreground hover:text-foreground ${TARGET}`}
-                          href={repositoryHref(entry.repo)}
-                        >
-                          Briefs
-                        </a>
-                      </td>
+            <CardContent className="py-3">
+              <ScrollArea axis="x">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b text-muted-foreground">
+                      <th scope="col" className="py-2 pr-4 font-medium">
+                        Repository
+                      </th>
+                      <th scope="col" className="py-2 pr-4 font-medium">
+                        Health
+                      </th>
+                      <th scope="col" className="py-2 pr-4 text-right font-medium">
+                        Open
+                      </th>
+                      <th scope="col" className="py-2 pr-4 text-right font-medium">
+                        Blocked
+                      </th>
+                      <th scope="col" className="py-2 pr-4 text-right font-medium">
+                        Milestones
+                      </th>
+                      <th scope="col" className="py-2 text-right font-medium">
+                        Views
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y">
+                    {board.repos.map((entry) => (
+                      <tr key={entry.repo} data-board-repo={entry.repo}>
+                        <td className="py-2.5 pr-4 font-medium whitespace-nowrap">
+                          <a
+                            className={`inline-flex items-center gap-1 underline-offset-2 hover:underline ${TARGET}`}
+                            href={repoBoardHref(entry.repo)}
+                          >
+                            {entry.repo}
+                            <ChevronRight
+                              aria-hidden="true"
+                              className="size-3.5 text-muted-foreground"
+                            />
+                          </a>
+                        </td>
+                        <td className="py-2.5 pr-4 whitespace-nowrap">
+                          <HealthBadge health={entry.health} />
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          {entry.summary.worksOpen ?? 0}
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          {entry.summary.worksBlocked ?? 0}
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums whitespace-nowrap">
+                          {`${entry.summary.milestonesDone ?? 0} / ${entry.summary.milestonesTotal ?? 0}`}
+                        </td>
+                        <td className="py-2.5 text-right whitespace-nowrap">
+                          <a
+                            className={`underline underline-offset-2 text-muted-foreground hover:text-foreground ${TARGET}`}
+                            href={repositoryHref(entry.repo)}
+                          >
+                            Briefs
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollArea>
             </CardContent>
           </Card>
         </section>

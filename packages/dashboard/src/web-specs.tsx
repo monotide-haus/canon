@@ -47,7 +47,7 @@ function SpecRow({ repository, entry }: { repository: string; entry: SpecEntry }
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-4">
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="inline-flex items-center gap-1.5 text-base font-medium underline-offset-2 group-hover:underline md:text-sm">
+          <span className="inline-flex items-center gap-1.5 text-base font-medium underline-offset-2 group-hover:underline @3xl:text-sm">
             <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
             <span>{name}</span>
           </span>

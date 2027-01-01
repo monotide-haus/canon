@@ -63,6 +63,7 @@ export function returnToApproval(): void {
 }
 
 const names = new Intl.ListFormat("en-US", { type: "disjunction" });
+const POLICY_APPROVE_CMD = "canon policy approve --approver <name>";
 
 /** What follows an approval: a click approves no policy, and a changed one keeps the gate closed. */
 function Next({ policy }: { policy: ChangeView["policy"] }) {
@@ -73,7 +74,7 @@ function Next({ policy }: { policy: ChangeView["policy"] }) {
       {policy === "unapproved"
         ? "Work on it can start. The policy is not approved yet:"
         : "Work on it can start, but the gate stays closed until the policy itself is approved:"}{" "}
-      <InlineCode>canon policy approve --approver &lt;name&gt;</InlineCode>
+      <InlineCode>{POLICY_APPROVE_CMD}</InlineCode>
     </>
   );
 }
