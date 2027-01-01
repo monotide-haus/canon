@@ -155,12 +155,7 @@ fn check_against_set(entries: &BTreeSet<String>, number: &str, label: &str) -> D
     }
 }
 
-fn check_file(
-    repo: &Path,
-    list_path: &str,
-    from_env: bool,
-    number: &str,
-) -> DirectiveCheck {
+fn check_file(repo: &Path, list_path: &str, from_env: bool, number: &str) -> DirectiveCheck {
     let trimmed = list_path.trim();
     let path = Path::new(trimmed);
     let full = if path.is_absolute() {
@@ -302,6 +297,18 @@ fn check_http(spec: &str, from_env: bool, number: &str) -> DirectiveCheck {
                 .to_string(),
         );
     }
+    let extra_headers = if from_env {
+        match crate::workflow::approval_verifier::load_http_verifier_headers(
+            "CANON_DIRECTIVE_VERIFIER_HEADERS",
+            "CANON_DIRECTIVE_VERIFIER_TOKEN_HEADER",
+            "CANON_DIRECTIVE_VERIFIER_TOKEN_FILE",
+        ) {
+            Ok(headers) => headers,
+            Err(err) => return DirectiveCheck::Unavailable(err),
+        }
+    } else {
+        Vec::new()
+    };
     let (base, part) = split_part(number);
     let encoded_base = percent_encode(base);
     let encoded_number = percent_encode(number);
@@ -328,7 +335,11 @@ fn check_http(spec: &str, from_env: bool, number: &str) -> DirectiveCheck {
         .max_redirects(0)
         .build()
         .into();
-    match agent.get(&url).call() {
+    let mut req = agent.get(&url);
+    for (name, value) in &extra_headers {
+        req = req.header(name, value);
+    }
+    match req.call() {
         Ok(mut resp) => match resp.status().as_u16() {
             200..=299 => {
                 let body = resp.body_mut().read_to_string().unwrap_or_default();

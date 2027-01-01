@@ -251,9 +251,8 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
     for workflow in followed {
         if let Some(effective) = ctx.defs.effective.get(&workflow) {
             workflows.push(ctx.progress(change, effective)?);
-            retroactive_follow_ups.extend(super::super::retroactive::follow_ups(
-                effective, &events,
-            ));
+            retroactive_follow_ups
+                .extend(super::super::retroactive::follow_ups(effective, &events));
         }
     }
     let judgement = judge.map(|j| JudgementView {

@@ -212,7 +212,10 @@ pub(crate) static TABLES: Tables = Tables {
             "receiver",
         ),
         name(&["works open", "works describe"], "surface"),
-        name(&["works open", "works describe", "works hand"], "commissioned-by"),
+        name(
+            &["works open", "works describe", "works hand"],
+            "commissioned-by",
+        ),
         sentence(&["works open", "works describe", "works hand"], "order-ref"),
         sentence(&["works open", "works describe"], "stage-owner"),
         sentence(&["works hand", "works check-dispatch"], "stage"),

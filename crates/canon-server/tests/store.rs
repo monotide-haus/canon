@@ -1779,9 +1779,8 @@ fn the_old_keys_of_a_policy_wait_for_the_answer_of_a_person_and_hold_nothing_up(
                 )
                 .unwrap();
                 let _ = fs::remove_file(folder.path.join(".canon/policy.approval.json"));
-                let _ = fs::remove_dir_all(
-                    folder.path.join(".canon/ledger/kind=preservation_event"),
-                );
+                let _ =
+                    fs::remove_dir_all(folder.path.join(".canon/ledger/kind=preservation_event"));
                 true
             },
         )

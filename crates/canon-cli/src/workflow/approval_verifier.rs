@@ -167,6 +167,75 @@ fn verify_file(repo: &Path, list_path: &str, from_env: bool, reference: &str) ->
     ))
 }
 
+/// Parse optional operator HTTP headers and token file for an external verifier.
+///
+/// Only called for environment-configured verifiers (`from_env == true`) so operator secrets are
+/// never sent to repository-configured URLs. Fails closed with `Err(String)` when the headers JSON
+/// is malformed or the token file is unreadable or empty.
+pub(crate) fn load_http_verifier_headers(
+    headers_env: &str,
+    token_header_env: &str,
+    token_file_env: &str,
+) -> Result<Vec<(String, String)>, String> {
+    let headers_raw = std::env::var(headers_env).ok();
+    let token_header_raw = std::env::var(token_header_env).ok();
+    let token_file_raw = std::env::var(token_file_env).ok();
+    parse_http_verifier_headers(
+        headers_env,
+        headers_raw.as_deref(),
+        token_header_raw.as_deref(),
+        token_file_env,
+        token_file_raw.as_deref(),
+    )
+}
+
+fn parse_http_verifier_headers(
+    headers_env: &str,
+    headers_raw: Option<&str>,
+    token_header_raw: Option<&str>,
+    token_file_env: &str,
+    token_file_raw: Option<&str>,
+) -> Result<Vec<(String, String)>, String> {
+    let mut headers: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    if let Some(raw) = headers_raw.map(str::trim).filter(|s| !s.is_empty()) {
+        let parsed: serde_json::Value = serde_json::from_str(raw).map_err(|err| {
+            format!("{headers_env} must be a JSON object of header strings: {err}")
+        })?;
+        let Some(map) = parsed.as_object() else {
+            return Err(format!(
+                "{headers_env} must be a JSON object of header strings"
+            ));
+        };
+        for (name, val) in map {
+            let trimmed_name = name.trim();
+            if trimmed_name.is_empty() {
+                return Err(format!("{headers_env} contains an empty header name"));
+            }
+            let Some(val_str) = val.as_str() else {
+                return Err(format!(
+                    "{headers_env} header `{trimmed_name}` must have a string value"
+                ));
+            };
+            headers.insert(trimmed_name.to_string(), val_str.to_string());
+        }
+    }
+    if let Some(path) = token_file_raw.map(str::trim).filter(|s| !s.is_empty()) {
+        let token = std::fs::read_to_string(path)
+            .map_err(|err| format!("{token_file_env} `{path}` could not be read: {err}"))?;
+        let trimmed = token.trim();
+        if trimmed.is_empty() {
+            return Err(format!("{token_file_env} `{path}` is empty"));
+        }
+        let header_name = token_header_raw.map(str::trim).filter(|s| !s.is_empty());
+        if let Some(name) = header_name {
+            headers.insert(name.to_string(), trimmed.to_string());
+        } else {
+            headers.insert("Authorization".to_string(), format!("Bearer {trimmed}"));
+        }
+    }
+    Ok(headers.into_iter().collect())
+}
+
 fn verify_http(spec: &str, from_env: bool, reference: &str) -> ApprovalCheck {
     if crate::served::served() && !from_env {
         return ApprovalCheck::Unavailable(
@@ -174,6 +243,18 @@ fn verify_http(spec: &str, from_env: bool, reference: &str) -> ApprovalCheck {
                 .to_string(),
         );
     }
+    let extra_headers = if from_env {
+        match load_http_verifier_headers(
+            "CANON_APPROVAL_VERIFIER_HEADERS",
+            "CANON_APPROVAL_VERIFIER_TOKEN_HEADER",
+            "CANON_APPROVAL_VERIFIER_TOKEN_FILE",
+        ) {
+            Ok(headers) => headers,
+            Err(err) => return ApprovalCheck::Unavailable(err),
+        }
+    } else {
+        Vec::new()
+    };
     let encoded = percent_encode(reference);
     let url = if spec.contains("{ref}") {
         spec.replace("{ref}", &encoded)
@@ -194,7 +275,11 @@ fn verify_http(spec: &str, from_env: bool, reference: &str) -> ApprovalCheck {
         .max_redirects(0)
         .build()
         .into();
-    match agent.get(&url).call() {
+    let mut req = agent.get(&url);
+    for (name, value) in &extra_headers {
+        req = req.header(name, value);
+    }
+    match req.call() {
         Ok(mut resp) => match resp.status().as_u16() {
             200..=299 => {
                 let body = resp.body_mut().read_to_string().unwrap_or_default();
@@ -349,14 +434,20 @@ pub(crate) fn verify_stage_receipt_approval(
     parsed_receipt: &serde_json::Value,
 ) -> Result<(), ReceiptApprovalError> {
     let reference = parsed_receipt.as_object().and_then(|obj| {
-        ["approval_ref", "approvalRef", "ticket", "decision_ref", "decisionRef"]
-            .into_iter()
-            .find_map(|key| {
-                obj.get(key)
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-            })
+        [
+            "approval_ref",
+            "approvalRef",
+            "ticket",
+            "decision_ref",
+            "decisionRef",
+        ]
+        .into_iter()
+        .find_map(|key| {
+            obj.get(key)
+                .and_then(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        })
     });
     let Some(reference) = reference else {
         return Err(ReceiptApprovalError::MissingRef);
@@ -413,5 +504,45 @@ mod tests {
             json_approval_outcome(&json!({}), "REF-7"),
             ApprovalCheck::Rejected(_)
         ));
+    }
+
+    #[test]
+    fn parse_http_verifier_headers_validates_json_and_token_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let token_path = dir.path().join("token");
+        std::fs::write(&token_path, "  secret-tok\n").expect("write token");
+        let token_str = token_path.to_str().expect("utf8");
+
+        let headers = parse_http_verifier_headers(
+            "H",
+            Some(r#"{"X-Service":"canon/0.85.0"}"#),
+            Some("X-Service-Token"),
+            "TF",
+            Some(token_str),
+        )
+        .expect("valid headers");
+        assert_eq!(
+            headers,
+            vec![
+                ("X-Service".to_string(), "canon/0.85.0".to_string()),
+                ("X-Service-Token".to_string(), "secret-tok".to_string()),
+            ]
+        );
+
+        let bearer = parse_http_verifier_headers("H", None, None, "TF", Some(token_str))
+            .expect("default bearer");
+        assert_eq!(
+            bearer,
+            vec![("Authorization".to_string(), "Bearer secret-tok".to_string())]
+        );
+
+        let _ = parse_http_verifier_headers("H", Some("{bad"), None, "TF", None).unwrap_err();
+        let _ =
+            parse_http_verifier_headers("H", Some(r#"{"A":123}"#), None, "TF", None).unwrap_err();
+        let missing = dir.path().join("missing");
+        let _ = parse_http_verifier_headers("H", None, None, "TF", missing.to_str()).unwrap_err();
+        let empty = dir.path().join("empty");
+        std::fs::write(&empty, "   \n").expect("write empty");
+        let _ = parse_http_verifier_headers("H", None, None, "TF", empty.to_str()).unwrap_err();
     }
 }

@@ -141,7 +141,14 @@ steps:
     let (code, body) = run_json(
         dir.path(),
         &[
-            "subjects", "create", "--id", "retro-sub", "--domain", "core", "--title", "Retro",
+            "subjects",
+            "create",
+            "--id",
+            "retro-sub",
+            "--domain",
+            "core",
+            "--title",
+            "Retro",
         ],
     );
     assert_eq!(code, 0, "subjects create failed: {body}");
@@ -212,7 +219,10 @@ fn retroactive_detection_policies_and_followup_verification() {
     );
     assert_ne!(code, 0, "disallow step must fail: {body}");
     assert_eq!(body["error"]["code"], "WORKFLOW_STEP_CONFLICT");
-    assert_eq!(body["error"]["reason"], "WORKFLOW_STEP_RETROACTIVE_DISALLOWED");
+    assert_eq!(
+        body["error"]["reason"],
+        "WORKFLOW_STEP_RETROACTIVE_DISALLOWED"
+    );
 
     // 2. `require-approval` step refuses without explicit `--retroactive --rationale`.
     let (code, body) = run_json(
@@ -625,7 +635,10 @@ steps:
             "sess-a",
         ],
     );
-    assert_ne!(code, 0, "expected WORKFLOW_STEP_OUT_OF_ORDER before adopt: {body}");
+    assert_ne!(
+        code, 0,
+        "expected WORKFLOW_STEP_OUT_OF_ORDER before adopt: {body}"
+    );
     assert_eq!(body["error"]["code"], "WORKFLOW_STEP_CONFLICT");
 
     // Record a passing surface review and adopt `demo` via the real CLI, waiving `delivery@1.0.0:audit`.

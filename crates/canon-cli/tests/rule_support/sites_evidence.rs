@@ -613,8 +613,6 @@ pub const SITES: &[Site] = &[
     ),
     site(
         "workflow/approval_verifier.rs:check_waiver_approval:APPROVAL_INVALID#2",
-        Kind::Precondition(
-            "calls the configured approval verifier to verify `--approval-ref`",
-        ),
+        Kind::Precondition("calls the configured approval verifier to verify `--approval-ref`"),
     ),
 ];

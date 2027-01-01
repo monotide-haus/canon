@@ -127,8 +127,11 @@ workflows:
     )
     .expect("write valid order");
     let invalid_order = repo.path().join("bad-order.json");
-    fs::write(&invalid_order, json!({ "question": "missing deadline" }).to_string())
-        .expect("write bad order");
+    fs::write(
+        &invalid_order,
+        json!({ "question": "missing deadline" }).to_string(),
+    )
+    .expect("write bad order");
 
     let base_args = [
         "works",
@@ -163,7 +166,12 @@ workflows:
 
     // 2. Disallowed commissioner -> WORK_ORDER_INVALID.
     let mut args = base_args.to_vec();
-    args.extend(["--commissioned-by", "random-agent", "--order-ref", "order.json"]);
+    args.extend([
+        "--commissioned-by",
+        "random-agent",
+        "--order-ref",
+        "order.json",
+    ]);
     let (code, body) = run_json(repo.path(), &args);
     assert_ne!(code, 0, "expected WORK_ORDER_INVALID: {body}");
     assert_eq!(body["error"]["code"], "WORK_ORDER_INVALID");
@@ -324,7 +332,10 @@ workflows:
             "sess-1",
         ],
     );
-    assert_eq!(code, 0, "valid stage hand with approved receipt failed: {body}");
+    assert_eq!(
+        code, 0,
+        "valid stage hand with approved receipt failed: {body}"
+    );
 }
 
 #[test]
@@ -399,8 +410,7 @@ directives:
     assert_eq!(body["error"]["code"], "DIRECTIVE_NOT_FOUND");
 
     // Missing allowlist file -> fail closed with UPSTREAM_UNAVAILABLE.
-    fs::remove_file(repo.path().join(".canon/directives-allowlist.txt"))
-        .expect("remove allowlist");
+    fs::remove_file(repo.path().join(".canon/directives-allowlist.txt")).expect("remove allowlist");
     let (code, body) = run_json(
         repo.path(),
         &[
@@ -421,19 +431,14 @@ directives:
 
 #[test]
 fn missing_policy_approval_after_prior_assignment_is_corrupt_not_unapproved() {
-    let repo = init_repo_with_yaml(
-        "storage:\n  mode: local\n",
-    );
+    let repo = init_repo_with_yaml("storage:\n  mode: local\n");
     fs::write(
         repo.path().join(".canon/policy.yaml"),
         "delegation:\n  - approver: Human\n    to: planner\n    acts: [brief-approve]\n    requires: approver-reading\n",
     )
     .expect("write policy.yaml");
 
-    let (code, body) = run_json(
-        repo.path(),
-        &["policy", "approve", "--approver", "Human"],
-    );
+    let (code, body) = run_json(repo.path(), &["policy", "approve", "--approver", "Human"]);
     assert_eq!(code, 0, "policy approve failed: {body}");
     assert!(repo.path().join(".canon/policy.approval.json").is_file());
 
@@ -497,4 +502,97 @@ fn missing_policy_approval_after_prior_assignment_is_corrupt_not_unapproved() {
         body["error"]["code"], "POLICY_APPROVAL_CORRUPT",
         "expected POLICY_APPROVAL_CORRUPT when prior assignment exists: {body}"
     );
+}
+
+#[test]
+fn http_directive_verifier_sends_operator_headers_and_checks_demands() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::thread;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let addr = listener.local_addr().expect("local addr");
+    let server = thread::spawn(move || {
+        for _ in 0..3 {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).expect("read");
+            let req = String::from_utf8_lossy(&buf[..n]);
+            let lower = req.to_ascii_lowercase();
+            let has_service = lower.contains("x-service: canon/0.85.0");
+            let has_token = lower.contains("x-service-token: test-secret-token");
+            let first_line = req.lines().next().unwrap_or("");
+            let (status, body) = if !has_service || !has_token {
+                ("422 Unprocessable Entity", r#"{"error":"missing headers"}"#)
+            } else if first_line.contains("/v1/directives/dir_abc ") {
+                (
+                    "200 OK",
+                    r#"{"ok":true,"data":{"directive":{"id":"dir_abc","demands":[{"number":1,"text":"one"}]}}}"#,
+                )
+            } else {
+                ("404 Not Found", r#"{"ok":false}"#)
+            };
+            let resp = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(resp.as_bytes()).expect("write resp");
+        }
+    });
+
+    let repo = init_repo_with_yaml(
+        "storage:\n  mode: local\nitems:\n  sources:\n    - {id: design, headings: \"docs/*.md\"}\n",
+    );
+    let token_path = repo.path().join(".token");
+    fs::write(&token_path, "test-secret-token\n").expect("write token");
+    let url = format!("http://{addr}/v1/directives/{{ref}}");
+    let run_with_env = |directive: &str| {
+        let out = hermetic::canon()
+            .args([
+                "works",
+                "open",
+                "design#trial",
+                "--directive",
+                directive,
+                "--actor",
+                "dev-a",
+                "--session",
+                "sess-1",
+                "--json",
+            ])
+            .current_dir(repo.path())
+            .env("CANON_DIRECTIVE_VERIFIER", &url)
+            .env(
+                "CANON_DIRECTIVE_VERIFIER_HEADERS",
+                r#"{"X-Service":"canon/0.85.0"}"#,
+            )
+            .env("CANON_DIRECTIVE_VERIFIER_TOKEN_HEADER", "X-Service-Token")
+            .env("CANON_DIRECTIVE_VERIFIER_TOKEN_FILE", &token_path)
+            .output()
+            .expect("run canon");
+        let code = out.status.code().unwrap_or(-1);
+        let body: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+            panic!(
+                "bad json ({e}): stdout={}",
+                String::from_utf8_lossy(&out.stdout)
+            )
+        });
+        (code, body)
+    };
+
+    let (code, body) = run_with_env("dir_abc/1");
+    assert_eq!(
+        code, 0,
+        "valid part /1 with auth headers must succeed: {body}"
+    );
+
+    let (code, body) = run_with_env("dir_abc/97");
+    assert_ne!(code, 0, "missing part /97 must be refused: {body}");
+    assert_eq!(body["error"]["code"], "DIRECTIVE_PART_NOT_FOUND");
+
+    let (code, body) = run_with_env("dir_missing/1");
+    assert_ne!(code, 0, "missing directive must be refused: {body}");
+    assert_eq!(body["error"]["code"], "DIRECTIVE_NOT_FOUND");
+
+    server.join().expect("server thread");
 }

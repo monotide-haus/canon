@@ -72,10 +72,22 @@ fn collect(child: &mut Child, deadline: Instant) -> std::io::Result<Option<Ended
 
 /// What a run of canon takes from the server's own environment.
 pub(crate) fn own_environment() -> Vec<(&'static str, OsString)> {
-    ["PATH", "HOME", "TMPDIR"]
-        .into_iter()
-        .filter_map(|name| std::env::var_os(name).map(|value| (name, value)))
-        .collect()
+    [
+        "PATH",
+        "HOME",
+        "TMPDIR",
+        "CANON_APPROVAL_VERIFIER",
+        "CANON_APPROVAL_VERIFIER_HEADERS",
+        "CANON_APPROVAL_VERIFIER_TOKEN_HEADER",
+        "CANON_APPROVAL_VERIFIER_TOKEN_FILE",
+        "CANON_DIRECTIVE_VERIFIER",
+        "CANON_DIRECTIVE_VERIFIER_HEADERS",
+        "CANON_DIRECTIVE_VERIFIER_TOKEN_HEADER",
+        "CANON_DIRECTIVE_VERIFIER_TOKEN_FILE",
+    ]
+    .into_iter()
+    .filter_map(|name| std::env::var_os(name).map(|value| (name, value)))
+    .collect()
 }
 
 /// The canon binary at `canon` with `environment` and nothing else of the server's own. Its output is piped.

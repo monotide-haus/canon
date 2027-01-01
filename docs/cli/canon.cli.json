@@ -104970,12 +104970,36 @@
       "name": "CANON_APPROVAL_VERIFIER"
     },
     {
+      "about": "Optional JSON object of extra HTTP headers (`{\"Header\":\"Value\"}`) sent to an `http(s)://` `CANON_APPROVAL_VERIFIER` endpoint; ignored for repository-configured verifiers",
+      "name": "CANON_APPROVAL_VERIFIER_HEADERS"
+    },
+    {
+      "about": "Optional path to a secret token file sent to an `http(s)://` `CANON_APPROVAL_VERIFIER` endpoint (using `CANON_APPROVAL_VERIFIER_TOKEN_HEADER`, or `Authorization: Bearer <token>` when unset); fails closed if unreadable or empty",
+      "name": "CANON_APPROVAL_VERIFIER_TOKEN_FILE"
+    },
+    {
+      "about": "Optional HTTP header name carrying the token read from `CANON_APPROVAL_VERIFIER_TOKEN_FILE` (for example `X-Service-Token`); defaults to `Authorization` with a `Bearer ` prefix when unset",
+      "name": "CANON_APPROVAL_VERIFIER_TOKEN_HEADER"
+    },
+    {
       "about": "External verifier for `decision:<ref>` deliverables in `works close`: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `works.decision_verifier` in `canon.yaml`",
       "name": "CANON_DECISION_VERIFIER"
     },
     {
       "about": "External verifier for directive and part numbers in `works open` and `works describe`: `registry`, an `http(s)://` URL (`{ref}`, `{part}`, `{number}`), `file:<path>` allowlist, or local command; overrides `directives.verifier` in `canon.yaml`",
       "name": "CANON_DIRECTIVE_VERIFIER"
+    },
+    {
+      "about": "Optional JSON object of extra HTTP headers (`{\"Header\":\"Value\"}`) sent to an `http(s)://` `CANON_DIRECTIVE_VERIFIER` endpoint; ignored for repository-configured verifiers",
+      "name": "CANON_DIRECTIVE_VERIFIER_HEADERS"
+    },
+    {
+      "about": "Optional path to a secret token file sent to an `http(s)://` `CANON_DIRECTIVE_VERIFIER` endpoint (using `CANON_DIRECTIVE_VERIFIER_TOKEN_HEADER`, or `Authorization: Bearer <token>` when unset); fails closed if unreadable or empty",
+      "name": "CANON_DIRECTIVE_VERIFIER_TOKEN_FILE"
+    },
+    {
+      "about": "Optional HTTP header name carrying the token read from `CANON_DIRECTIVE_VERIFIER_TOKEN_FILE` (for example `X-Service-Token`); defaults to `Authorization` with a `Bearer ` prefix when unset",
+      "name": "CANON_DIRECTIVE_VERIFIER_TOKEN_HEADER"
     },
     {
       "about": "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it",

@@ -116,7 +116,8 @@ pub(crate) fn validate_hand(
     };
     let repo_dir = stages::work_repo_path(place, found);
     let wf_config = crate::workflow::define::config(repo_dir)?;
-    let profiles = stages::active_profiles(&wf_config, opening.surface.as_deref(), opening.work_kind);
+    let profiles =
+        stages::active_profiles(&wf_config, opening.surface.as_deref(), opening.work_kind);
     for (profile_name, profile) in profiles {
         for stage in &profile.stages {
             if stage.id == stage_id
@@ -136,11 +137,7 @@ pub(crate) fn validate_hand(
     Ok(())
 }
 
-fn validate_order_ref_schema(
-    repo: &Path,
-    given: &Path,
-    schema_path: &str,
-) -> Result<(), CliError> {
+fn validate_order_ref_schema(repo: &Path, given: &Path, schema_path: &str) -> Result<(), CliError> {
     let (_, parsed) = super::stage_receipt::read_receipt_json(
         repo,
         given,

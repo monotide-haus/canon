@@ -163,6 +163,7 @@ pub mod short;
 mod shown;
 pub mod skills;
 pub mod spec;
+mod spec_env;
 pub mod spec_facts;
 pub mod stale_list;
 pub mod stale_temps;
