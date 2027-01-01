@@ -52,6 +52,7 @@ inventory.sync	inventory.sync.01,inventory.sync.51	inventory.sync.02,inventory.s
 directives.get	directives.items.01	directives.items.02
 directives.list	directives.list.01	directives.list.02
 directives.mark	directives.mark.01	directives.mark.02
+directives.migrate-links	directives.mark.01	directives.mark.02
 directives.register	directives.mark.01	directives.mark.02
 docs.check	authoring.brief-check.01	authoring.brief-check.06
 items.defer	works.items.01	works.items.02
@@ -87,6 +88,7 @@ reviews.surface	review.add.104	review.add.105
 runs.create	dispatch.manifest.01,dispatch.manifest.03	dispatch.manifest.05,dispatch.manifest.07
 runs.diff	query.read.82	dispatch.manifest.28
 runs.end	dispatch.manifest.25	dispatch.manifest.26,dispatch.manifest.27
+scenarios.amend	scenario.retire.01	scenario.retire.02
 scenarios.create	authoring.scaffold.01,authoring.scaffold.12	authoring.scaffold.03,authoring.scaffold.11
 scenarios.retire	scenario.retire.01	scenario.retire.02
 scenarios.supersede	scenario.supersede.01	scenario.supersede.02
@@ -110,6 +112,7 @@ subjects.unadopt	subject.lifecycle.36	subject.lifecycle.37
 tasks.done	gate.task.02,gate.task.07	gate.task.01,gate.task.06
 trace	search.trace.01,search.trace.02	search.trace.04,search.graph.02
 workflows.check	workflow.define.01	workflow.define.02,workflow.define.04
+workflows.close	workflow.retire.01	workflow.retire.02
 workflows.done	workflow.event.01	workflow.order.01,workflow.event.03
 workflows.get	workflow.compose.01	workflow.lock.03
 workflows.judge	workflow.scale.01	workflow.scale.02,workflow.scale.03,workflow.scale.07

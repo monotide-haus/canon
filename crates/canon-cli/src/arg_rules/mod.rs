@@ -210,11 +210,12 @@ pub(crate) struct Tables {
 }
 
 /// Every group's tables, and the rows shared by all.
-pub(crate) fn groups() -> [&'static Tables; 5] {
+pub(crate) fn groups() -> [&'static Tables; 6] {
     [
         &SHARED,
         &evidence::TABLES,
         &authoring::TABLES,
+        &authoring::EXTRA_TABLES,
         &reads::TABLES,
         &values::TABLES,
     ]
@@ -392,6 +393,7 @@ mod values;
 
 /// A kebab-case slug: `[a-z0-9]+(-[a-z0-9]+)*` (change, subject and role ids, a domain, a lane).
 pub const KEBAB: &str = "^[a-z0-9]+(-[a-z0-9]+)*$";
+pub const CHANGE_REF: &str = "^([A-Za-z0-9._-]+/[A-Za-z0-9._-]+:)?[a-z0-9]+(-[a-z0-9]+)*$";
 /// `<area>.<surface>.<nn>`: two `[a-z0-9-]+` words and two or more digits.
 pub const SCENARIO_ID: &str = "^[a-z0-9-]+\\.[a-z0-9-]+\\.[0-9]{2,}$";
 /// `<change>#<n>(.<n>)*`.
@@ -470,6 +472,7 @@ static SHARED: Tables = Tables {
         ("ledger compact", SAFETY),
         ("findings settle", SAFETY),
         ("workflows retire", SAFETY),
+        ("workflows close", SAFETY),
     ],
     validators: &[
         (
@@ -514,11 +517,29 @@ static SHARED: Tables = Tables {
                 "canon workflows retire add-login --workflow release@1 --successor release@2 --rationale ok --approver alice --commit --plan-digest \"\" --json",
             ])],
         ),
+        (
+            "workflows close",
+            &[digest_given(&[
+                "canon workflows close add-login --workflow release@1 --rationale ok --approver alice --commit --plan-digest \"\" --json",
+            ])],
+        ),
     ],
     domains: &[
         DomainRow::new(Scope::ValueName("CHANGE_ID"), Domain::matching(KEBAB))
             .inside(&["add-login", "a", "a1-b2"])
             .outside(&["Add-login", "add_login", "-a", "a-", "a--b", ""]),
+        DomainRow::new(
+            Scope::Arguments(&["works close"], "change"),
+            Domain::matching(CHANGE_REF),
+        )
+        .inside(&["add-login", "acme/app:add-login", "a.b/c_d:a1-b2"])
+        .outside(&[
+            "Add-login",
+            "acme:add-login",
+            "acme/app:Add-login",
+            "acme/app:",
+            "",
+        ]),
         DomainRow::new(Scope::ValueName("SUBJECT_ID"), Domain::matching(KEBAB))
             .inside(&["demo", "a-1"])
             .outside(&["Demo", "de mo", "a--b"]),

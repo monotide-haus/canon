@@ -20,6 +20,7 @@
 //! knows no catalog: the organization's, a house's and a role's workflows are files of the repository like any other.
 
 pub mod artifact;
+pub mod close;
 pub mod commands;
 pub mod concurrent;
 pub mod define;

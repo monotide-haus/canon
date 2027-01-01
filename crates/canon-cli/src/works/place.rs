@@ -205,6 +205,7 @@ impl Place {
                         writable: repository.writable,
                         without_code: repository.without_code,
                         not_ready: repository.not_ready,
+                        path: repository.path.map(PathBuf::from),
                     })
                     .collect(),
                 served: true,
@@ -236,6 +237,7 @@ impl Place {
                     writable: true,
                     without_code: false,
                     not_ready: None,
+                    path: Some(repo.to_path_buf()),
                 }],
                 here,
                 served: false,
@@ -426,6 +428,14 @@ impl Place {
         self.covered
             .iter()
             .any(|held| held.name == repository && held.shows(private))
+    }
+
+    /// The local records checkout path for a readable covered `repository` (0.83).
+    pub(crate) fn repo_path(&self, repository: &str) -> Option<&Path> {
+        self.covered
+            .iter()
+            .find(|held| held.readable && held.name.eq_ignore_ascii_case(repository))
+            .and_then(|held| held.path.as_deref())
     }
 
     /// The place on the file itself, what was read of the records of this repository, and whether that changed the file. Of the

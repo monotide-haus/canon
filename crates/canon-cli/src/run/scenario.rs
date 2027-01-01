@@ -1,7 +1,7 @@
 //! `canon scenarios` — the handlers of the group.
 
 use crate::cli::scenario::{
-    ScenarioCommand, ScenarioNewArgs, ScenarioRetireArgs, ScenarioSupersedeArgs,
+    ScenarioAmendArgs, ScenarioCommand, ScenarioNewArgs, ScenarioRetireArgs, ScenarioSupersedeArgs,
 };
 use chrono::{Timelike, Utc};
 use std::process::ExitCode;
@@ -97,6 +97,35 @@ pub fn run(cmd: ScenarioCommand) -> ExitCode {
                 scenario: &scenario_id,
                 project: project_id.as_ref(),
                 by: &by,
+                reason: &reason,
+                refs: &refs,
+                approver: &approver,
+                relayed_via: relayed_via.as_deref(),
+                relay_ref: relay_ref.as_deref(),
+                actor: actor.as_deref(),
+                session: session.session_id.as_ref(),
+                dry_run: dry_run.dry_run,
+                json,
+            },
+        )),
+        ScenarioCommand::Amend(ScenarioAmendArgs {
+            scenario_id,
+            reason,
+            refs,
+            approver,
+            project_id,
+            relayed_via,
+            relay_ref,
+            actor,
+            session,
+            repo,
+            dry_run,
+            json,
+        }) => ExitCode::from(crate::scenario_state::run_amend(
+            &repo,
+            &crate::scenario_state::AmendCall {
+                scenario: &scenario_id,
+                project: project_id.as_ref(),
                 reason: &reason,
                 refs: &refs,
                 approver: &approver,

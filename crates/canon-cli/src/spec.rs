@@ -413,6 +413,7 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "runs end",
     "scenarios retire",
     "scenarios supersede",
+    "scenarios amend",
     "strategies approval-payload",
     "strategies promote",
     "strategies rollback",
@@ -500,6 +501,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("directives register", &["id", "sourceRef", "actor"]),
     ("directives get", &["id"]),
     ("directives mark", &["directive", "mark", "actor"]),
+    ("directives migrate-links", &["file", "actor"]),
     ("milestones get", &["id"]),
     (
         "milestones reschedule",
@@ -528,6 +530,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         &["change", "trigger", "rationale", "actor"],
     ),
     ("workflows retire", &["changes", "workflow", "successor"]),
+    ("workflows close", &["changes", "workflow"]),
     ("plugins sync", &["id"]),
     ("policy approve", &["approver"]),
     ("prompts create", &["id", "manifest"]),
@@ -549,6 +552,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("scenarios create", &["id", "title"]),
     ("scenarios retire", &["id", "reason", "approver"]),
     ("scenarios supersede", &["id", "by", "reason", "approver"]),
+    ("scenarios amend", &["id", "reason", "approver"]),
     ("search", &["text"]),
     (
         "strategies approval-payload",

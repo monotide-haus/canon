@@ -32,6 +32,14 @@ const ALLOWED: &[(&str, &str)] = &[
         "verdict",
         "`review brief --verdict` is the plan review's `approve|revise`, `evidence add --verdict` the evidence's (0.46: `canon-0-46-approval-delegation`)",
     ),
+    (
+        "change",
+        "`works close --change` accepts cross-repo `<owner>/<repo>:<slug>` references as well as local change slugs (0.83)",
+    ),
+    (
+        "evidence",
+        "`workflows done|verify --evidence` is validated per step kind (`WORKFLOW_EVIDENCE_INVALID`), while `directives mark done --evidence` takes a one-line completion proof reference (0.83)",
+    ),
 ];
 
 // ---------------------------------------------------------------------------
@@ -281,7 +289,7 @@ fn atip_optionvalues_01_project_role_and_domain_take_a_kebab_slug_and_nothing_el
     }
     assert_eq!(
         seen,
-        BTreeMap::from([("domain", 3), ("project", 16), ("role", 12)]),
+        BTreeMap::from([("domain", 3), ("project", 17), ("role", 12)]),
         "every command that has an id option was read"
     );
     // The reviewer-only refusal of `divergence accept --role` is a validator beside the domain, not a second domain.
@@ -873,6 +881,22 @@ const RELAYED: &[(&str, &[&str])] = &[
             "auth.login.01",
             "--by",
             "auth.login.02",
+            "--reason",
+            "ok",
+            "--ref",
+            "r1",
+            "--approver",
+            "Ana",
+            "--actor",
+            "impl",
+        ],
+    ),
+    (
+        "scenarios amend",
+        &[
+            "scenarios",
+            "amend",
+            "auth.login.01",
             "--reason",
             "ok",
             "--ref",
@@ -1743,8 +1767,8 @@ fn atip_optionvalues_13_a_command_that_declares_another_domain_for_the_same_name
     assert!(!sweep_problems(&refs, &["kind"]).is_empty());
     // The allowed names are the allowed ones: every name has one domain in the real documents (`--harness` too, since `canon-0-38-provider-option`), and a seeded fault is found by name.
     let refs: Vec<&Value> = real.iter().collect();
-    // Evidence and brief reviews use independent verdict vocabularies; the other closed sets are nested.
-    let problems = sweep_problems(&refs, &["verdict"]);
+    // Evidence and brief reviews use independent verdict vocabularies; `works close --change` accepts cross-repo change refs; `directives mark --evidence` takes a one-line proof ref; the other closed sets are nested.
+    let problems = sweep_problems(&refs, &["verdict", "change", "evidence"]);
     assert!(problems.is_empty(), "{problems:?}");
     // A set that is not nested is found, and the allowed name skips it.
     let mut seeded = real.clone();
@@ -1760,8 +1784,8 @@ fn atip_optionvalues_13_a_command_that_declares_another_domain_for_the_same_name
         .expect("kind");
     option["possibleValues"] = json!(["change", "no-such-kind"]);
     let refs_seeded: Vec<&Value> = seeded.iter().collect();
-    assert!(sweep_problems(&refs_seeded, &["kind", "verdict"]).is_empty());
-    assert!(sweep_problems(&refs, &["kind", "verdict"]).is_empty());
+    assert!(sweep_problems(&refs_seeded, &["kind", "verdict", "change", "evidence"]).is_empty());
+    assert!(sweep_problems(&refs, &["kind", "verdict", "change", "evidence"]).is_empty());
 }
 
 // ---------------------------------------------------------------------------

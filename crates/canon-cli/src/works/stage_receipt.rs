@@ -174,7 +174,8 @@ pub(crate) fn validate_hand_stage_receipt(
     target_stage: Option<&str>,
     receipt_path: Option<&Path>,
 ) -> Result<Option<WorkReceipt>, CliError> {
-    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let repo_dir = stages::work_repo_path(place, found);
+    let wf_config = crate::workflow::define::config(repo_dir)?;
     let required_schema: Option<String> = found.work.opening().and_then(|(_, opening)| {
         let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
         stages::find_rule(&wf_config, opening, stage_id)
@@ -200,13 +201,13 @@ pub(crate) fn validate_hand_stage_receipt(
             ))));
         };
         let sealed =
-            read_and_validate_receipt(&place.repo, &found.id, path, &[schema_path], "/receipt")?;
+            read_and_validate_receipt(repo_dir, &found.id, path, &[schema_path], "/receipt")?;
         return Ok(Some(sealed));
     }
 
     match receipt_path {
         Some(path) => Ok(Some(read_and_validate_receipt(
-            &place.repo,
+            repo_dir,
             &found.id,
             path,
             &[],
@@ -224,7 +225,8 @@ pub(crate) fn validate_close_receipt(
     opening: &WorkOpening,
     receipt_path: Option<&Path>,
 ) -> Result<Option<WorkReceipt>, CliError> {
-    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let repo_dir = stages::work_repo_path(place, found);
+    let wf_config = crate::workflow::define::config(repo_dir)?;
     let mut required_schemas: Vec<String> = Vec::new();
     for (_, profile) in
         stages::active_profiles(&wf_config, opening.surface.as_deref(), opening.work_kind)
@@ -255,13 +257,13 @@ pub(crate) fn validate_close_receipt(
             ))));
         };
         let refs: Vec<&str> = required_schemas.iter().map(String::as_str).collect();
-        let sealed = read_and_validate_receipt(&place.repo, &found.id, path, &refs, "/receipt")?;
+        let sealed = read_and_validate_receipt(repo_dir, &found.id, path, &refs, "/receipt")?;
         return Ok(Some(sealed));
     }
 
     match receipt_path {
         Some(path) => Ok(Some(read_and_validate_receipt(
-            &place.repo,
+            repo_dir,
             &found.id,
             path,
             &[],
@@ -361,7 +363,8 @@ pub(crate) fn require_hand_round_limit(
     let Some(stage_id) = target_stage.or_else(|| stages::active_stage_id(found, opening)) else {
         return Ok(());
     };
-    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let repo_dir = stages::work_repo_path(place, found);
+    let wf_config = crate::workflow::define::config(repo_dir)?;
     let Some(rule) = stages::find_rule(&wf_config, opening, stage_id) else {
         return Ok(());
     };

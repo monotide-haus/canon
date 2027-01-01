@@ -218,7 +218,7 @@ impl Store {
         self.data.join("new")
     }
 
-    fn path(&self, repository: &Repository) -> PathBuf {
+    pub(crate) fn path(&self, repository: &Repository) -> PathBuf {
         self.repos()
             .join(repository.owner())
             .join(repository.name())
@@ -459,6 +459,10 @@ impl Store {
 impl Records for Store {
     fn repositories(&self) -> Result<Vec<Repository>, StoreError> {
         Store::repositories(self)
+    }
+
+    fn folder_path(&self, repository: &Repository) -> Option<PathBuf> {
+        Some(self.path(repository))
     }
 
     fn read(

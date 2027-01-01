@@ -8,8 +8,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, a verification, or the retirement of
-/// a workflow version (0.62).
+/// What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, a verification, the retirement of
+/// a workflow version (0.62), or the closure of a legacy workflow on an already shipped/adopted change (0.83).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkflowEventKind {
@@ -18,16 +18,18 @@ pub enum WorkflowEventKind {
     Judge,
     Verify,
     Retire,
+    Close,
 }
 
 impl WorkflowEventKind {
     /// Every kind, in the order `canon workflows` lists its writers.
-    pub const ALL: [WorkflowEventKind; 5] = [
+    pub const ALL: [WorkflowEventKind; 6] = [
         WorkflowEventKind::Done,
         WorkflowEventKind::Skip,
         WorkflowEventKind::Judge,
         WorkflowEventKind::Verify,
         WorkflowEventKind::Retire,
+        WorkflowEventKind::Close,
     ];
 
     /// The wire spelling.
@@ -38,6 +40,7 @@ impl WorkflowEventKind {
             WorkflowEventKind::Judge => "judge",
             WorkflowEventKind::Verify => "verify",
             WorkflowEventKind::Retire => "retire",
+            WorkflowEventKind::Close => "close",
         }
     }
 }

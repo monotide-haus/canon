@@ -1,6 +1,7 @@
 //! Rows of the commands that author and approve: briefs, subjects, scenarios, policy, strategies, prompts, context packs.
 
 mod validators;
+mod validators_extra;
 
 use super::{DomainRow, KEBAB, Rule, Scope, Tables};
 use atip::domain::Domain;
@@ -136,6 +137,14 @@ pub(crate) static TABLES: Tables = Tables {
             ],
         ),
         (
+            "workflows close",
+            &[
+                Rule::requires("relayed-via", &["commit"]),
+                Rule::requires("relay-ref", &["relayed-via"]),
+                Rule::forbids("delegated", &["approver", "relayed-via", "relay-ref"]),
+            ],
+        ),
+        (
             "policy approve",
             &[
                 Rule::requires("actor", &["relayed-via"]),
@@ -178,43 +187,150 @@ pub(crate) static TABLES: Tables = Tables {
             &[
                 Rule::requires_in("mark", &["settled"], &["into"]),
                 Rule::requires_in("mark", &["answered"], &["decision"]),
+                Rule::requires_in("mark", &["done"], &["evidence"]),
+                Rule::requires_in("mark", &["standing"], &["enforced-by"]),
                 Rule::requires_in("mark", &["merged"], &["pr", "rev"]),
                 Rule::requires_in("mark", &["released"], &["tag", "rev"]),
                 Rule::requires_in("mark", &["nothing", "open"], &["reason"]),
+                Rule::requires_in("mark", &["exclude-work"], &["work", "reason"]),
+                Rule::requires_in("mark", &["link-work"], &["work"]),
                 Rule::forbids_in(
                     "mark",
-                    &["answered", "merged", "released", "nothing", "open"],
+                    &[
+                        "answered",
+                        "done",
+                        "standing",
+                        "merged",
+                        "released",
+                        "nothing",
+                        "open",
+                        "exclude-work",
+                        "link-work",
+                    ],
                     &["into"],
                 ),
                 Rule::forbids_in(
                     "mark",
-                    &["settled", "merged", "released", "nothing", "open"],
+                    &[
+                        "settled",
+                        "done",
+                        "standing",
+                        "merged",
+                        "released",
+                        "nothing",
+                        "open",
+                        "exclude-work",
+                        "link-work",
+                    ],
                     &["decision"],
                 ),
                 Rule::forbids_in(
                     "mark",
-                    &["settled", "answered", "merged", "released"],
+                    &["settled", "answered", "done", "merged", "released"],
                     &["reason"],
                 ),
                 Rule::forbids_in(
                     "mark",
-                    &["settled", "answered", "released", "nothing", "open"],
+                    &[
+                        "settled",
+                        "answered",
+                        "done",
+                        "standing",
+                        "released",
+                        "nothing",
+                        "open",
+                        "exclude-work",
+                        "link-work",
+                    ],
                     &["pr"],
                 ),
                 Rule::forbids_in(
                     "mark",
-                    &["settled", "answered", "merged", "nothing", "open"],
+                    &[
+                        "settled",
+                        "answered",
+                        "done",
+                        "standing",
+                        "merged",
+                        "nothing",
+                        "open",
+                        "exclude-work",
+                        "link-work",
+                    ],
                     &["tag"],
                 ),
                 Rule::forbids_in(
                     "mark",
-                    &["settled", "answered", "nothing", "open"],
+                    &[
+                        "settled",
+                        "answered",
+                        "done",
+                        "standing",
+                        "nothing",
+                        "open",
+                        "exclude-work",
+                        "link-work",
+                    ],
                     &["rev"],
                 ),
                 Rule::forbids_in(
                     "mark",
-                    &["settled", "answered", "nothing", "open"],
+                    &[
+                        "settled",
+                        "answered",
+                        "done",
+                        "standing",
+                        "nothing",
+                        "open",
+                        "exclude-work",
+                        "link-work",
+                    ],
                     &["release-repo"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &[
+                        "settled",
+                        "answered",
+                        "standing",
+                        "merged",
+                        "released",
+                        "nothing",
+                        "open",
+                        "exclude-work",
+                        "link-work",
+                    ],
+                    &["evidence"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &[
+                        "settled",
+                        "answered",
+                        "done",
+                        "merged",
+                        "released",
+                        "nothing",
+                        "open",
+                        "exclude-work",
+                        "link-work",
+                    ],
+                    &["enforced-by"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &[
+                        "settled", "answered", "standing", "merged", "released", "nothing", "open",
+                    ],
+                    &["work"],
+                ),
+                Rule::forbids_in(
+                    "mark",
+                    &[
+                        "settled", "answered", "done", "standing", "merged", "released", "nothing",
+                        "open",
+                    ],
+                    &["work-repo"],
                 ),
             ],
         ),
@@ -243,6 +359,13 @@ pub(crate) static TABLES: Tables = Tables {
         ),
         (
             "scenarios supersede",
+            &[
+                Rule::requires("actor", &["relayed-via"]),
+                Rule::requires("relay-ref", &["relayed-via"]),
+            ],
+        ),
+        (
+            "scenarios amend",
             &[
                 Rule::requires("actor", &["relayed-via"]),
                 Rule::requires("relay-ref", &["relayed-via"]),
@@ -325,7 +448,7 @@ pub(crate) static TABLES: Tables = Tables {
         .inside(&["wrong:5ad569a6", "after:hof_1"])
         .outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),
         DomainRow::new(
-            Scope::Arguments(&["works open"], "work"),
+            Scope::Arguments(&["works open", "directives mark"], "work"),
             Domain::matching(WORK_ID),
         )
         .inside(&["hof_1", "a:b@c~d.e-f"])
@@ -401,4 +524,10 @@ pub(crate) static TABLES: Tables = Tables {
             "",
         ]),
     ],
+};
+
+pub(crate) static EXTRA_TABLES: Tables = Tables {
+    rules: &[],
+    validators: validators_extra::VALIDATORS,
+    domains: &[],
 };

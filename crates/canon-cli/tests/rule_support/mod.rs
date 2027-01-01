@@ -313,6 +313,7 @@ pub fn declared_role(path: &str, assignment: &Assignment) -> Option<&'static str
         | "changes reopen"
         | "scenarios retire"
         | "scenarios supersede"
+        | "scenarios amend"
             if !assignment.contains_key("relayed-via") =>
         {
             None

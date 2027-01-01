@@ -64,6 +64,10 @@ pub struct StatusReport {
     /// `canon status` itself fills it; absent when none is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub records_missing: Option<crate::missing::RecordsMissing>,
+    /// Number of currently `adopted` subjects whose move to `adopted` waived unfinished workflow steps (0.83).
+    /// Omitted when zero.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub adopted_with_waived_workflows: usize,
     /// The next steps, role-filtered: carried in `meta.next`, not in `data`; `nextOmitted` and `waitingOn` are in `data`.
     #[serde(skip)]
     #[schemars(skip)]

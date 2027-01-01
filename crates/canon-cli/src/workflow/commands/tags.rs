@@ -109,7 +109,9 @@ pub(crate) fn followed_workflows(
 ) -> Vec<String> {
     let tags = change_tags(ctx, change);
     // A retired version is asked for only by a scale level, a trigger or the brief; its events and tags ask for nothing.
+    // A closed version (only permitted on already shipped/adopted changes) is released unconditionally.
     let retirements = super::progress::retirements(events);
+    let closures = super::progress::closures(events);
     // What cannot be read releases nothing.
     let asked = (!retirements.is_empty())
         .then(|| ctx.asked_for(change).ok())
@@ -120,12 +122,14 @@ pub(crate) fn followed_workflows(
         .filter(|old| {
             !forced.contains(*old) && asked.as_ref().is_some_and(|asked| !asked.asks(old))
         })
+        .chain(closures.keys().copied())
         .collect();
     let mut followed: Vec<String> = Vec::new();
     for workflow in level
         .iter()
         .flat_map(|l| l.always.iter().map(|w| w.0.clone()))
         .chain(forced.iter().cloned())
+        .filter(|workflow| !closures.contains_key(workflow.as_str()))
         .chain(
             events
                 .iter()

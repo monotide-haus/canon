@@ -523,6 +523,20 @@ impl<'a> Context<'a> {
     /// asks for a retired version takes records for it again, since the gate then asks for its steps.
     pub fn check_not_retired(&self, change: &ChangeId, workflow: &str) -> Result<(), CliError> {
         let events = self.change_events(change);
+        if progress::closures(&events).contains_key(workflow) {
+            return Err(super::define::refusal(
+                "WORKFLOW_RETIRE_CONFLICT",
+                "WORKFLOW_CLOSED",
+                format!(
+                    "change `{}` closed legacy workflow `{workflow}` and no longer accepts events for it",
+                    change.as_str()
+                ),
+            )
+            .field("/workflow")
+            .hint(atip::Hint::text(
+                "start a new change for follow-up work under an active workflow",
+            )));
+        }
         if let Some(retirement) = progress::retirements(&events).get(workflow).copied()
             && !self.asked_for(change)?.asks(workflow)
         {
@@ -549,7 +563,10 @@ impl<'a> Context<'a> {
                     ApprovedWorkflow::Read(Some(ref tag)) if tag == workflow
                 );
                 let already_started = events.iter().any(|e| {
-                    e.event != WorkflowEventKind::Retire && e.workflow.as_deref() == Some(workflow)
+                    !matches!(
+                        e.event,
+                        WorkflowEventKind::Retire | WorkflowEventKind::Close
+                    ) && e.workflow.as_deref() == Some(workflow)
                 }) || self
                     .tagged()
                     .iter()

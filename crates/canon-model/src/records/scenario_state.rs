@@ -59,6 +59,12 @@ pub struct ScenarioState {
     /// Validated replacement scenario ids: non-empty iff `state == Superseded`, empty iff `state == Retired`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub superseded_by: Vec<ScenarioId>,
+    /// Content digest (`sha256:...`) of the prior `scenario_state` record this append-only amendment corrects (0.83).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corrects_digest: Option<String>,
+    /// Why this append-only amendment was recorded (e.g. correcting misattributed approver metadata) (0.83).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub correction_reason: Option<String>,
 }
 
 impl ScenarioState {
@@ -89,6 +95,8 @@ impl ScenarioState {
             on_behalf_of: None,
             quoted_from: None,
             superseded_by,
+            corrects_digest: None,
+            correction_reason: None,
         }
     }
 }

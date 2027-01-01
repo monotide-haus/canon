@@ -14,7 +14,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 
 /// Writes the draft of the hold `number`; an earlier one of the same hold is replaced.
-fn write(
+pub(crate) fn write(
     place: &Place,
     work: &str,
     caller: &Caller,

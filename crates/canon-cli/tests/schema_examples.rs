@@ -83,8 +83,20 @@ const NEEDS_STATE: &[(&str, &str)] = &[
         "a newer locked version of the workflow: the scratch repo has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)",
     ),
     (
+        "workflows.close",
+        "a change whose governing subjects are `shipped` or `adopted`: the scratch repo's demo subject is proposed (WORKFLOW_CLOSE_CONFLICT)",
+    ),
+    (
         "scenarios.supersede",
         "an existing active replacement scenario: the scratch repo leaves `auth.login.02` free for `scenarios create`, so superseding with `--by auth.login.02` is refused (SCENARIO_NOT_FOUND)",
+    ),
+    (
+        "scenarios.amend",
+        "a retired or superseded scenario: the scratch repo keeps `auth.login.01` active (SCENARIO_NOT_FOUND)",
+    ),
+    (
+        "directives.migrate-links",
+        "a JSON file of directive-to-work links at links.json",
     ),
     (
         "items.replace",

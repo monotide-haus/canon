@@ -56,6 +56,8 @@ const NAMES: usize = 50;
 const SUMMARY: usize = 60_000;
 /// What the subject of a violation begins with when a workflow trigger has no open change to ask; its id follows.
 const TRIGGER: &str = "workflow trigger:";
+/// What the subject of a violation begins with when a workflow step is incomplete; `<change>:<workflow>:<step>` follows.
+const WORKFLOW_STEP: &str = "workflow ";
 
 /// Who judges a pull request.
 pub trait Gate: Send + Sync {
@@ -987,6 +989,10 @@ struct Judged {
     changes: BTreeSet<String>,
     /// The scenarios something is held against.
     scenarios: BTreeSet<String>,
+    /// The incomplete workflow steps (`<change>: <workflow> / <step>`) something is held against.
+    workflows: BTreeSet<String>,
+    /// Other safe rule identifiers (`<change>: <rule>` or `<rule>`) for violations outside scenarios and workflows.
+    other_rules: BTreeSet<String>,
     problems: usize,
     /// The workflow triggers the pull request raises and has no open change for.
     triggers: BTreeSet<String>,
@@ -1005,6 +1011,8 @@ impl Judged {
             verdict: Verdict::Unverifiable,
             changes: BTreeSet::new(),
             scenarios: BTreeSet::new(),
+            workflows: BTreeSet::new(),
+            other_rules: BTreeSet::new(),
             problems: 0,
             triggers: BTreeSet::new(),
             claims: BTreeSet::new(),
@@ -1040,12 +1048,18 @@ impl Judged {
             .filter(|subject| ScenarioId::parse(*subject).is_ok())
             .map(str::to_string)
             .collect();
+        judged.workflows = violations
+            .iter()
+            .filter_map(|violation| violation["subject"].as_str())
+            .filter_map(parse_workflow_step)
+            .collect();
         judged.triggers = violations
             .iter()
             .filter_map(|violation| violation["subject"].as_str()?.strip_prefix(TRIGGER))
             .filter(|id| is_trigger_id(id))
             .map(str::to_string)
             .collect();
+        judged.other_rules = violations.iter().filter_map(other_rule_item).collect();
         judged.claims = data["triggerClaims"]
             .as_array()
             .into_iter()
@@ -1063,8 +1077,59 @@ impl Judged {
 }
 
 fn is_trigger_id(id: &str) -> bool {
-    id.bytes()
-        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Parse a `workflow <change>:<workflow>:<step>` violation subject into a safe identifier-only label.
+fn parse_workflow_step(subject: &str) -> Option<String> {
+    let rest = subject.strip_prefix(WORKFLOW_STEP)?;
+    let mut parts = rest.split(':');
+    let change = parts.next()?;
+    let workflow = parts.next()?;
+    let step = parts.next()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    if ChangeId::parse(change).is_err() {
+        return None;
+    }
+    if workflow.is_empty()
+        || !workflow.bytes().all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_' | b'.' | b'@')
+        })
+    {
+        return None;
+    }
+    if step.is_empty()
+        || !step
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_'))
+    {
+        return None;
+    }
+    Some(format!("{change}: {workflow} / {step}"))
+}
+
+/// Safe rule-identifier label for a violation that is not a scenario, workflow trigger, or workflow step.
+fn other_rule_item(violation: &Value) -> Option<String> {
+    let subject = violation["subject"].as_str();
+    if let Some(sub) = subject
+        && (ScenarioId::parse(sub).is_ok()
+            || sub.strip_prefix(TRIGGER).is_some_and(is_trigger_id)
+            || parse_workflow_step(sub).is_some())
+    {
+        return None;
+    }
+    let rule = violation["rule"].as_str().filter(|id| is_trigger_id(id))?;
+    if let Some(sub) = subject
+        && ChangeId::parse(sub).is_ok()
+    {
+        return Some(format!("{sub}: {rule}"));
+    }
+    Some(rule.to_string())
 }
 
 /// What the summary says of one of the answer's `triggerClaims`, of nothing but names.
@@ -1225,6 +1290,18 @@ fn section(number: u64, judged: &Judged, page: &dyn Fn(&str) -> String) -> Strin
         "Scenarios with a problem",
         &judged.scenarios,
         |scenario| format!("`{scenario}`"),
+    );
+    list(
+        &mut text,
+        "Workflow steps with a problem",
+        &judged.workflows,
+        |step| format!("`{step}`"),
+    );
+    list(
+        &mut text,
+        "Other rules with a problem",
+        &judged.other_rules,
+        |rule| format!("`{rule}`"),
     );
     list(
         &mut text,
@@ -1459,6 +1536,51 @@ mod tests {
         assert_eq!(
             run["details_url"],
             "https://canon.example/web/acme/widget/changes/add-cart"
+        );
+    }
+
+    #[test]
+    fn server_github_02_check_run_lists_workflow_steps_and_rules_without_leaking_text() {
+        let answer = json!({"ok": true, "data": {
+            "verdict": "fail",
+            "commit": HEAD,
+            "pullRequest": {"number": 7, "changes": ["add-cart"]},
+            "violations": [
+                {
+                    "rule": "workflow-trigger",
+                    "subject": "workflow add-cart:cold-review@1.1.0:cold-review",
+                    "message": "private workflow detail"
+                },
+                {
+                    "rule": "brief-approval",
+                    "subject": "add-cart",
+                    "message": "private brief text"
+                },
+                {
+                    "rule": "workflow-trigger",
+                    "subject": "workflow bad change:private words:step",
+                    "message": "private bad subject"
+                }
+            ]
+        }});
+        let judged = Judged::read(Some(&answer), HEAD);
+        let run = check_run(
+            "https://canon.example",
+            &repository(),
+            HEAD,
+            &[(7, &judged)],
+        );
+        let summary = run["output"]["summary"].as_str().unwrap_or("");
+        assert!(!summary.contains("private"), "{summary}");
+        assert!(
+            summary.contains(
+                "Workflow steps with a problem:\n- `add-cart: cold-review@1.1.0 / cold-review`"
+            ),
+            "{summary}"
+        );
+        assert!(
+            summary.contains("Other rules with a problem:\n- `add-cart: brief-approval`"),
+            "{summary}"
         );
     }
 

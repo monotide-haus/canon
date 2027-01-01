@@ -9,6 +9,10 @@ pub const SAMPLES: &[(&str, &str, &str)] = &[
     ("items replace", "decision", "#412"),
     ("items mark", "decision", "#412"),
     ("directives mark", "decision", "#412"),
+    ("directives mark", "evidence", "acme/app#42"),
+    ("directives mark", "enforced-by", "lint:no-unwrap"),
+    ("directives mark", "work", "w1"),
+    ("directives mark", "work-repo", "acme/app"),
     ("directives mark", "into", "design#login"),
     (
         "directives mark",

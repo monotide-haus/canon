@@ -533,14 +533,15 @@
       "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
     },
     "WorkflowEventKind": {
-      "description": "What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, a verification, or the retirement of\na workflow version (0.62).",
+      "description": "What a [`WorkflowEvent`] records (0.58): a step done or skipped, a scale judgement, a verification, the retirement of\na workflow version (0.62), or the closure of a legacy workflow on an already shipped/adopted change (0.83).",
       "type": "string",
       "enum": [
         "done",
         "skip",
         "judge",
         "verify",
-        "retire"
+        "retire",
+        "close"
       ]
     }
   }

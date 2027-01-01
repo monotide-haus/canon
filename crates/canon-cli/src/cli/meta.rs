@@ -47,6 +47,7 @@ pub fn path(cmd: &Command) -> &'static str {
             ScenarioCommand::New(_) => "scenarios create",
             ScenarioCommand::Retire(_) => "scenarios retire",
             ScenarioCommand::Supersede(_) => "scenarios supersede",
+            ScenarioCommand::Amend(_) => "scenarios amend",
         },
         Command::Subject { action } => match action {
             SubjectCommand::New(_) => "subjects create",
@@ -93,6 +94,7 @@ pub fn path(cmd: &Command) -> &'static str {
             DirectiveCommand::List(_) => "directives list",
             DirectiveCommand::Get(_) => "directives get",
             DirectiveCommand::Mark(_) => "directives mark",
+            DirectiveCommand::MigrateLinks(_) => "directives migrate-links",
         },
         Command::Work { action } => match action {
             WorkCommand::Search(_) => "works search",
@@ -167,6 +169,7 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkflowCommand::Waive(_) => "workflows waive",
             WorkflowCommand::Unwaive(_) => "workflows unwaive",
             WorkflowCommand::Retire(_) => "workflows retire",
+            WorkflowCommand::Close(_) => "workflows close",
         },
         Command::Roadmap { action } => match action {
             RoadmapCommand::Check(_) => "roadmap check",

@@ -45,7 +45,7 @@ impl Closing {
                 &args.scenario_id,
                 args.dry_run.dry_run,
             ),
-            ScenarioCommand::New(_) => return None,
+            ScenarioCommand::New(_) | ScenarioCommand::Amend(_) => return None,
         };
         Some(Closing {
             root: canonical_root(&crate::context::resolve_repo_root(repo)),

@@ -848,3 +848,90 @@ fn works_milestone_23_hub_roadmap_guards_open_and_counts_works_milestone() {
         "open linked work should keep works milestone in_progress: {status:#}"
     );
 }
+
+#[test]
+fn works_milestone_25_records_only_hub_with_works_require_enforces_without_local_roadmap_file() {
+    let mut server = Server::of(["acme/hub".to_string(), "acme/shop".to_string()]);
+    server.without_code = Some("acme/hub");
+    let shop = server.shop("acme/shop");
+    roadmap(shop, &[("first", json!({"items": ["design#login"]}))]);
+    // Hub has `roadmap: { works: require }` (default `require_present: false`) and NO local roadmap file.
+    let hub = server.shop("acme/hub");
+    require(hub);
+
+    // 1. Opening a `--for-repository none` work without `--milestone` or `--off-roadmap` is refused.
+    let refused = server.run(
+        "acme/hub",
+        "ada",
+        &[
+            "works",
+            "open",
+            "directive:910",
+            "--for-repository",
+            "none",
+            "--title",
+            "Hub-only work without milestone",
+        ],
+    );
+    assert_eq!(refused["ok"], false, "{refused:#}");
+    assert_eq!(
+        refused["error"]["code"], "WORK_MILESTONE_REQUIRED",
+        "{refused:#}"
+    );
+
+    // 2. Providing `--off-roadmap` succeeds with no `milestonesUnknown`.
+    let off = server.run(
+        "acme/hub",
+        "ada",
+        &[
+            "works",
+            "open",
+            "directive:910",
+            "--for-repository",
+            "none",
+            "--title",
+            "Hub-only work off roadmap",
+            "--off-roadmap",
+            "routine ops",
+        ],
+    );
+    assert_eq!(off["ok"], true, "{off:#}");
+    let off_id = off["data"]["id"].as_str().expect("id");
+    let got_off = server.run("acme/hub", "ada", &["works", "get", off_id]);
+    assert_eq!(got_off["ok"], true, "{got_off:#}");
+    assert_eq!(
+        got_off["data"]["milestonesUnknown"],
+        Value::Null,
+        "{got_off:#}"
+    );
+    assert_eq!(got_off["data"]["offRoadmap"], "routine ops", "{got_off:#}");
+
+    // 3. Opening a work for `acme/shop` on an item counted by `acme/shop`'s milestone succeeds
+    //    without `milestonesUnknown` and links to `acme/shop:first`.
+    let linked = server.run(
+        "acme/hub",
+        "ada",
+        &[
+            "works",
+            "open",
+            "acme/shop:design#login",
+            "--for-repository",
+            "acme/shop",
+            "--title",
+            "Shop login work",
+        ],
+    );
+    assert_eq!(linked["ok"], true, "{linked:#}");
+    let linked_id = linked["data"]["id"].as_str().expect("id");
+    let got_linked = server.run("acme/hub", "ada", &["works", "get", linked_id]);
+    assert_eq!(got_linked["ok"], true, "{got_linked:#}");
+    assert_eq!(
+        got_linked["data"]["milestonesUnknown"],
+        Value::Null,
+        "{got_linked:#}"
+    );
+    assert_eq!(
+        got_linked["data"]["milestones"][0]["id"], "first",
+        "{got_linked:#}"
+    );
+}

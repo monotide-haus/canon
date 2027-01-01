@@ -120,6 +120,7 @@ const REFUSALS: &[Row] = &[
     lit("ci-runs add", &["ci-runs", "add", "--report", "junit:missing.xml"], "EVIDENCE_BINDING_NOT_FOUND"),
     lit("scenarios retire", &["scenarios", "retire", "no.such.01", "--reason", "never", "--approver", "alice"], "SCENARIO_NOT_FOUND"),
     lit("scenarios supersede", &["scenarios", "supersede", "no.such.01", "--by", "auth.login.01", "--reason", "replaced", "--approver", "alice"], "SCENARIO_NOT_FOUND"),
+    lit("scenarios amend", &["scenarios", "amend", "no.such.01", "--reason", "corrected approver", "--approver", "alice"], "SCENARIO_NOT_FOUND"),
     lit("context-packs create", &["context-packs", "create", "--manifest", "missing.json"], "CONTEXT_INPUT_NOT_FOUND"),
     lit("dashboard", &["dashboard", "--repo", "@missing"], "REPO_INVALID"),
     lit("demo-init", &["demo-init", "--repo", "canon.yaml"], "WRITE_INVALID"),
@@ -180,6 +181,7 @@ const REFUSALS: &[Row] = &[
     lit("workflows waive", &["workflows", "waive", "add-login", "--trigger", "no-such-trigger", "--workflow-role", "reviewer", "--rationale", "copy edit", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_NOT_FOUND"),
     lit("workflows unwaive", &["workflows", "unwaive", "add-login", "--trigger", "no-such-trigger", "--rationale", "copy edit", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_NOT_FOUND"),
     lit("workflows retire", &["workflows", "retire", "add-login", "--workflow", "delivery@1.0.0", "--successor", "delivery@9.9.9"], "WORKFLOW_NOT_FOUND"),
+    lit("workflows close", &["workflows", "close", "add-login", "--workflow", "delivery@9.9.9", "--rationale", "historical"], "WORKFLOW_CLOSE_CONFLICT"),
     lit("findings settle", &["findings", "settle", "--missing-change", "no-such-change"], "FINDING_NOT_FOUND"),
     // canon works (0.64): a work that is not there; `open` has no item to be about, and what a server runs beside the calls meets a broken configuration and a folder that is missing.
     lit("works open", &["works", "open", "design#login", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
@@ -189,6 +191,7 @@ const REFUSALS: &[Row] = &[
     lit("items mark", &["items", "mark", "design#login", "note", "--reason", "why", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
     // a line about a directive (0.68): the item it is settled into is not there
     lit("directives mark", &["directives", "mark", "41", "settled", "--into", "design#login", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
+    lit("directives migrate-links", &["directives", "migrate-links", "--file", "missing.json", "--actor", "ada", "--session", "s1"], "WORK_FILE_INVALID"),
     lit("directives register", &["directives", "register", "--id", "41", "--source-ref", "chat:msg-1", "--actor", "ada", "--session", "s1"], "CONFIG_INVALID").setup(BROKEN_CONFIG),
     lit("works describe", &["works", "describe", "5ad569a6", "design#login", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works claim", &["works", "claim", "5ad569a6", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
@@ -225,6 +228,18 @@ const IDEMPOTENCY_NEEDS_STATE: &[(&str, &str)] = &[
     (
         "workflows retire",
         "a newer locked version of the workflow: the fixture has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)",
+    ),
+    (
+        "workflows close",
+        "a shipped or adopted change: the fixture's add-login is still active (WORKFLOW_CLOSE_CONFLICT)",
+    ),
+    (
+        "directives migrate-links",
+        "a JSON file of directive-to-work links at links.json (WORK_FILE_INVALID)",
+    ),
+    (
+        "scenarios amend",
+        "a retired or superseded scenario: the fixture keeps auth.login.01 active (SCENARIO_NOT_FOUND)",
     ),
     (
         "reviews brief",

@@ -186,6 +186,9 @@ pub struct CoveredRepository {
     /// Why the server did not bring it up to date in the database before this run; absent when it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_ready: Option<String>,
+    /// Local filesystem checkout path of this repository on the server (set only when `readable == true`, scrubbed from user output) (0.83).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 #[cfg(test)]

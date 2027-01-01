@@ -67,6 +67,22 @@ pub enum DirectiveContent {
         /// What can be opened to read the answer.
         decision: String,
     },
+    /// Explicit completion recorded with verifiable proof (closed works alone never produce `done`).
+    Done {
+        /// Verifiable completion evidence (PR, commit, file, URL, or decision reference).
+        evidence: String,
+        /// Optional work id that delivered the completion.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        work: Option<String>,
+    },
+    /// Standing principle or ongoing rule enforced by an explicit mechanism (never closed as one-off `done`).
+    Standing {
+        /// Rule, lint, policy, or document that enforces this standing directive.
+        enforced_by: String,
+        /// Optional explanation of how it is enforced.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
     /// A pull request implementing this directive was merged.
     Merged {
         pr: u64,
@@ -85,6 +101,21 @@ pub enum DirectiveContent {
     Nothing { reason: String },
     /// It is open again: no earlier line and no work that finished earlier counts any more.
     Open { reason: String },
+    /// Marks a work as wrongly linked to this directive so it does not count toward directive state.
+    ExcludeWork {
+        work: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repository: Option<String>,
+        reason: String,
+    },
+    /// Links an existing work to this directive without mutating the work's own ledger events.
+    LinkWork {
+        work: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repository: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
 }
 
 impl DirectiveContent {
@@ -94,10 +125,14 @@ impl DirectiveContent {
             DirectiveContent::Registered { .. } => "registered",
             DirectiveContent::Settled { .. } => "settled",
             DirectiveContent::Answered { .. } => "answered",
+            DirectiveContent::Done { .. } => "done",
+            DirectiveContent::Standing { .. } => "standing",
             DirectiveContent::Merged { .. } => "merged",
             DirectiveContent::Released { .. } => "released",
             DirectiveContent::Nothing { .. } => "nothing",
             DirectiveContent::Open { .. } => "open",
+            DirectiveContent::ExcludeWork { .. } => "exclude_work",
+            DirectiveContent::LinkWork { .. } => "link_work",
         }
     }
 }
@@ -140,10 +175,16 @@ mod tests {
             json!({"event": "settled", "into": ["design#login"], "code_commit": "a".repeat(40)}),
             json!({"event": "settled", "into": ["design#login", "design#code"]}),
             json!({"event": "answered", "decision": "#12"}),
+            json!({"event": "done", "evidence": "acme/app#42", "work": "w1"}),
+            json!({"event": "done", "evidence": "https://example.com/proof"}),
+            json!({"event": "standing", "enforced_by": "lint:no-unwrap", "reason": "checked in CI"}),
+            json!({"event": "standing", "enforced_by": "policy:rule-1"}),
             json!({"event": "merged", "pr": 42, "commit": "a".repeat(40), "repository": "acme/app"}),
             json!({"event": "released", "tag": "v1.2.3", "commit": "b".repeat(40), "repository": "acme/app"}),
             json!({"event": "nothing", "reason": "it is so already"}),
             json!({"event": "open", "reason": "it falls short"}),
+            json!({"event": "exclude_work", "work": "w1", "repository": "acme/app", "reason": "unrelated triage work"}),
+            json!({"event": "link_work", "work": "w2", "repository": "acme/app", "reason": "migrated from external ledger"}),
         ] {
             let written = event(&content);
             let read: DirectiveEvent = serde_json::from_value(written.clone())
@@ -162,6 +203,9 @@ mod tests {
             json!({"event": "nothing"}),
             json!({"event": "open", "decision": "#12"}),
             json!({"event": "done"}),
+            json!({"event": "standing"}),
+            json!({"event": "exclude_work", "work": "w1"}),
+            json!({"event": "link_work"}),
         ] {
             assert!(
                 serde_json::from_value::<DirectiveEvent>(event(&content)).is_err(),

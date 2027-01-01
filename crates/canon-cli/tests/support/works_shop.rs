@@ -270,9 +270,12 @@ impl Server {
         let repositories: Vec<Value> = self
             .shops
             .iter()
-            .map(|(name, _)| {
+            .map(|(name, shop)| {
                 let open = self.closed != Some(name);
                 let mut held = json!({"name": name, "readable": open, "writable": open && (who == "ada" || self.read_only != Some(name))});
+                if open {
+                    held["path"] = json!(shop.repo().to_string_lossy().into_owned());
+                }
                 if self.broken == Some(name) {
                     held["notReady"] = json!("its host did not answer");
                 }

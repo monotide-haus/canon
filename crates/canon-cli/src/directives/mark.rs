@@ -152,6 +152,34 @@ fn record(
         DirectiveMarkArg::Answered => DirectiveContent::Answered {
             decision: args.decision.clone().unwrap_or_default(),
         },
+        DirectiveMarkArg::Done => {
+            let evidence = args.evidence.clone().ok_or_else(|| {
+                refused(
+                    "INPUT_INVALID",
+                    "`directives mark done` requires `--evidence <TEXT>`",
+                )
+                .reason("VALIDATOR")
+                .field("/evidence")
+            })?;
+            DirectiveContent::Done {
+                evidence,
+                work: args.work.clone(),
+            }
+        }
+        DirectiveMarkArg::Standing => {
+            let enforced_by = args.enforced_by.clone().ok_or_else(|| {
+                refused(
+                    "INPUT_INVALID",
+                    "`directives mark standing` requires `--enforced-by <REF>`",
+                )
+                .reason("VALIDATOR")
+                .field("/enforced-by")
+            })?;
+            DirectiveContent::Standing {
+                enforced_by,
+                reason: args.reason.clone(),
+            }
+        }
         DirectiveMarkArg::Merged => {
             let commit = args.rev.clone().ok_or_else(|| {
                 refused(
@@ -200,6 +228,36 @@ fn record(
         }
         DirectiveMarkArg::Nothing => DirectiveContent::Nothing { reason: reason() },
         DirectiveMarkArg::Open => DirectiveContent::Open { reason: reason() },
+        DirectiveMarkArg::ExcludeWork => {
+            let work = args.work.clone().ok_or_else(|| {
+                refused(
+                    "INPUT_INVALID",
+                    "`directives mark exclude-work` requires `--work <WORK_ID>`",
+                )
+                .reason("VALIDATOR")
+                .field("/work")
+            })?;
+            DirectiveContent::ExcludeWork {
+                work,
+                repository: args.work_repo.clone(),
+                reason: reason(),
+            }
+        }
+        DirectiveMarkArg::LinkWork => {
+            let work = args.work.clone().ok_or_else(|| {
+                refused(
+                    "INPUT_INVALID",
+                    "`directives mark link-work` requires `--work <WORK_ID>`",
+                )
+                .reason("VALIDATOR")
+                .field("/work")
+            })?;
+            DirectiveContent::LinkWork {
+                work,
+                repository: args.work_repo.clone(),
+                reason: args.reason.clone(),
+            }
+        }
     };
     let kind = RecordKind::DirectiveEvent;
     record::check_line_of(
@@ -214,7 +272,7 @@ fn record(
         record::persist_line(&call.place, &event)?;
         call.place.answered()?;
     }
-    Ok((event, !call.dry_run))
+    Ok((event, true))
 }
 
 /// The items of `event` that were wholly built before the line that counts for them.
@@ -266,6 +324,8 @@ fn mark(args: &DirectiveMarkArgs) -> Result<(DirectiveMarkReport, bool), CliErro
         "call": "directives mark", "directive": args.directive, "mark": format!("{:?}", args.mark),
         "into": args.into, "decision": args.decision, "reason": args.reason,
         "pr": args.pr, "rev": args.rev, "tag": args.tag, "release_repo": args.release_repo,
+        "evidence": args.evidence, "enforced_by": args.enforced_by,
+        "work": args.work, "work_repo": args.work_repo,
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     call.dry_run = args.dry.dry_run;
@@ -308,9 +368,13 @@ fn say(report: &DirectiveMarkReport) {
     let what = match report.event.as_str() {
         "settled" => format!("it is settled into {}", report.into.join(", ")),
         "answered" => "it is answered".to_string(),
+        "done" => "it is done (verified)".to_string(),
+        "standing" => "it is a standing rule".to_string(),
         "merged" => "its change is merged".to_string(),
         "released" => "its change is released".to_string(),
         "nothing" => "there is nothing to do".to_string(),
+        "exclude_work" => "excluded work from counting".to_string(),
+        "link_work" => "linked work to directive".to_string(),
         _ => "it is open again".to_string(),
     };
     let dry = if report.dry_run {

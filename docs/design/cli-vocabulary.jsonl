@@ -33,6 +33,7 @@
 {"id": "blocked-wait-min", "valueName": "N", "concept": "portion of wait minutes caused by external or human blocks"}
 {"id": "body", "concept": "mode: print the brief file as it is, then its digest"}
 {"id": "branch", "valueName": "REF", "concept": "branch a work is done on"}
+{"id": "brief", "valueName": "PATH", "concept": "path to a brief attached to a work"}
 {"id": "by", "valueName": "SCENARIO_ID", "concept": "replacement scenario that supersedes another"}
 {"id": "callers-checked", "concept": "mode: callers or calling sites of the changed interface were also inspected"}
 {"id": "case", "valueName": "NAME", "concept": "case tag of a scenario"}
@@ -83,6 +84,7 @@
 {"id": "dry-run", "concept": "mode: validate fully and write nothing"}
 {"id": "each", "concept": "mode: answer one entry for each id, also for one"}
 {"id": "effective", "concept": "mode: print the workflow steps after composition"}
+{"id": "enforced-by", "valueName": "REF", "concept": "rule, lint, policy, or document enforcing a standing directive"}
 {"id": "environment", "valueName": "TEXT", "concept": "host or device and build a live-proof run was on"}
 {"id": "error", "valueName": "CODE", "concept": "error code to explain"}
 {"id": "errors", "concept": "mode: list every error code"}
@@ -307,6 +309,7 @@
 {"id": "words", "valueName": "TEXT", "concept": "words searched with when nothing was found for a row, as <row>=<words>"}
 {"id": "work", "valueName": "WORK_ID", "concept": "id of a work"}
 {"id": "work-kind", "valueName": "KIND", "concept": "kind of a work"}
+{"id": "work-repo", "valueName": "NAME", "concept": "repository of a work linked to or excluded from a directive, as <owner>/<name>"}
 {"id": "work-state", "valueName": "STATE", "concept": "state of the works listed"}
 {"id": "workflow", "valueName": "NAME@VERSION", "concept": "locked workflow version"}
 {"id": "workflow-role", "valueName": "NAME", "concept": "workflow role the invoker acts as"}

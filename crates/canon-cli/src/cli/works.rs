@@ -181,6 +181,9 @@ pub struct WorkOpenArgs {
     /// Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "PATH")]
     pub prior_art_receipt: Option<PathBuf>,
+    /// Optional initial brief text file saved as the opening draft (works with or without `--no-claim`)
+    #[arg(long, value_name = "PATH")]
+    pub brief: Option<PathBuf>,
     /// Keep in the records only the id, the state and the times; on a canon server alone
     #[arg(long)]
     pub private: bool,
@@ -298,6 +301,7 @@ impl WorkDescribeArgs {
             stage_owner: self.stage_owner.clone(),
             intake: self.intake.clone(),
             prior_art_receipt: self.prior_art_receipt.clone(),
+            brief: None,
             private: false,
             no_claim: false,
             work: None,
@@ -821,9 +825,9 @@ pub struct WorkCloseArgs {
     /// Primary reason actual duration diverged from the raw estimate
     #[arg(long, value_enum, value_name = "NAME")]
     pub variance_reason: Option<VarianceReasonArg>,
-    /// The change whose started workflow covers this work (optional; also resolved from linked pull requests, evidence, or `changes#` targets)
-    #[arg(long, value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
-    pub change: Option<canon_model::ChangeId>,
+    /// The change whose started workflow covers this work (`<slug>`, or `<owner>/<repo>:<slug>` for a change in another covered repository; also resolved from linked pull requests, evidence, or `changes#` targets)
+    #[arg(long, value_name = "CHANGE_ID", value_parser = crate::works::close::parse_change_ref)]
+    pub change: Option<crate::works::close::WorkChangeRef>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]

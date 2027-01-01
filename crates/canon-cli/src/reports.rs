@@ -233,6 +233,10 @@ fn build_rows() -> Vec<ReportRow> {
             "directives mark",
             "DirectiveMarkReport",
         ),
+        entry::<crate::directives::migrate_links::DirectiveMigrateLinksReport>(
+            "directives migrate-links",
+            "DirectiveMigrateLinksReport",
+        ),
         entry::<crate::works::report::WorkSearchReport>("works search", "WorkSearchReport"),
         entry::<crate::works::report::WorkOpenReport>("works open", "WorkOpenReport"),
         entry::<crate::works::report::WorkOpenReport>("works describe", "WorkDescribeReport"),
@@ -286,6 +290,10 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::scenario_state::ScenarioStateReport>(
             "scenarios supersede",
             "ScenarioSupersedeReport",
+        ),
+        entry::<crate::scenario_state::ScenarioStateReport>(
+            "scenarios amend",
+            "ScenarioAmendReport",
         ),
         entry::<demo::DemoReviewReport>("demo-review", "DemoReviewReport"),
         entry::<demo::DemoInitReport>("demo-init", "DemoInitReport"),
@@ -386,6 +394,10 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::workflow::retire::WorkflowRetireReport>(
             "workflows retire",
             "WorkflowRetireReport",
+        ),
+        entry::<crate::workflow::close::WorkflowCloseReport>(
+            "workflows close",
+            "WorkflowCloseReport",
         ),
         entry::<gate::GateCheckReport>("gate check", "GateCheckReport"),
         entry::<gate::GateInstallHooksReport>("gate install-hooks", "GateInstallHooksReport"),
@@ -500,6 +512,10 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<crate::directives::mark::DirectiveMarkReport>(
             "directives mark",
             "BatchDirectiveMarkReport",
+        ),
+        batch_entry::<crate::directives::migrate_links::DirectiveMigrateLinksReport>(
+            "directives migrate-links",
+            "BatchDirectiveMigrateLinksReport",
         ),
         batch_entry::<crate::works::report::WorkOpenReport>("works open", "BatchWorkOpenReport"),
         batch_entry::<crate::works::report::WorkOpenReport>(
@@ -675,6 +691,10 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<crate::scenario_state::ScenarioStateReport>(
             "scenarios supersede",
             "BatchScenarioSupersedeReport",
+        ),
+        batch_entry::<crate::scenario_state::ScenarioStateReport>(
+            "scenarios amend",
+            "BatchScenarioAmendReport",
         ),
         batch_entry::<evidence::ArtifactsStoreReport<'static>>(
             "artifacts store",

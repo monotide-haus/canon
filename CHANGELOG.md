@@ -2,6 +2,43 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.83.0 (2027-01-01)
+
+Add explicit directive completion verification (`needs_verification`, `done`, `standing`, `exclude-work`, `link-work`, `directives migrate-links`, non-implementing work exclusion, `~` sub-part ID canonicalization, and resilient batch directive text assembly), `canon workflows close` with pre-cutoff adoption waiver (`workflows.works_since`), append-only scenario state amendment (`canon scenarios amend`), cross-role supersede verification, cross-repo `canon works close --change <owner>/<repo>:<slug>` and `works get` config resolution, unclaimed `--brief <PATH>` work opening, and `without_code` hub roadmap enforcement.
+
+### Added
+
+- `canon directives mark`: add `done --evidence <TEXT> [--work <WORK_ID>]`, `standing --enforced-by <REF>`, `exclude-work --work <WORK_ID> --reason <TEXT> [--work-repo <REPO>]`, and `link-work --work <WORK_ID> [--work-repo <REPO>]`; closed implementing works move directives to `needs_verification` rather than auto-promoting to `done`.
+- `canon directives migrate-links --file <PATH>`: bulk-import directive-to-work links without mutating closed works (idempotent, `--dry-run` supported).
+- `canon.yaml` `directives.non_implementing`: exclude configured triage/review work kinds, performers, or deliverables from advancing directive state (shown under `beside`).
+- `canon workflows close <CHANGE>... --workflow <NAME@VERSION>`: two-step preview/commit closure of unfinished workflows on already `shipped` or `adopted` changes without fabricating step `done` records or deleting ledger history.
+- `canon scenarios amend <ID> --reason <TEXT> --approver <NAME>`: append-only approver correction (`corrects_digest`, `correction_reason`) for retired or superseded scenario states.
+- `canon works open --no-claim --brief <PATH>`: allow opening unclaimed works with an attached brief path.
+- `canon works close --change <owner>/<repo>:<slug>`: resolve linked changes across covered repositories and auto-resolve `without_code` hub repositories.
+
+### Changed
+
+- `canon directives register --id`: canonicalize ATIP-safe tilde part separators (`<id>~<n>`) to `<id>/<n>` so registered sub-parts roll up into their parent directive's `parts` and guard bare-parent opens (`DIRECTIVE_PART_REQUIRED`).
+- `canon-server` live directive text assembly: isolate HTTP `400`/`422` batch rejections via bounded binary splitting and match both `/` and `~` part keys so one unrecognized directive id never hides verbatim text for valid siblings in the same batch.
+- `canon-server` GitHub check runs: surface parsed incomplete workflow steps (`<change>: <workflow> / <step>`) and rule-level identifiers in the check-run summary without exposing private record text.
+- `canon subjects move` (`→ adopted`) and `canon status`: honor `workflows.works_since` pre-cutoff waiver for historical subjects and expose `adoptedWithWaivedWorkflows` in `canon status`.
+- `canon works get`: resolve stage/workflow config from the work's own repository and emit a non-fatal `CONFIG_INVALID` warning instead of aborting when another repository's workflow config cannot be validated.
+- `without_code` hub repositories with `roadmap: { works: require }` and `require_present: false`: enforce `WORK_MILESTONE_REQUIRED` without requiring a local `.canon/roadmap.json` file.
+- Cross-role staleness and supersede checks: verify test-target and supersede transitions across roles.
+
+### Fixed
+
+- `canon directives mark --dry-run`: do not emit `unchanged: true` on a dry run of a new mark.
+- `canon` role skills: clarify `CANON_SESSION` environment handling.
+
+### Rollback
+
+- Ledger records remain append-only and backward-compatible for reads. To roll back `canon-server`, pin `0.82.1` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.82.1`.
+
+## 0.82.1 (2026-12-31)
+
+Add the append-only `canon directives register` registry, live read-time verbatim directive text assembly in `canon-server` (`settings.directives.textSourceUrl`), GitHub webhook `merged`/`released` directive marks, `canon docs check --changed-since`, hub roadmap work guards, and `Retry-After` handling on server reads.
+
 ## 0.82.0 (2026-12-31)
 
 Add stage-entry and close JSON Schema receipt gates (`require_receipt_schema`, `require_close_receipt_schema`, `--receipt <PATH>`), stage-order enforcement on `canon works check-dispatch`, per-stage internal round caps (`max_rounds`) with human-answer reset, single-assignee (`workflows.single_assignee`) and unique-directive-work (`workflows.unique_directive_work`) enforcement with `canon works check-directive`, and `surface`/`activeStage` exposure on `canon works list`.

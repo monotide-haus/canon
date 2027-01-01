@@ -1280,3 +1280,149 @@ fn evidence_test_target_02_fails_gate_on_deleted_file_or_symbol_and_refuses_bad_
         "{gf}"
     );
 }
+
+#[test]
+fn scenario_amend_01_appends_approver_correction_keeps_original_and_rejects_fork() {
+    let dir = init_repo(
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n",
+    );
+    let repo = dir.path();
+
+    create_scenario(repo, "demo.one.01", "happy");
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "scenario"]);
+
+    // Retire with wrong approver name.
+    let retire = run(
+        repo,
+        &[
+            "scenarios",
+            "retire",
+            "demo.one.01",
+            "--reason",
+            "behavior removed",
+            "--ref",
+            "https://example.com/pr/10",
+            "--approver",
+            "WrongName",
+            "--json",
+        ],
+    );
+    assert!(retire.status.success(), "{}", text(&retire));
+    let state_files = ledger_files(repo, "scenario_state");
+    assert_eq!(state_files.len(), 1);
+    let orig_record: canon_model::ScenarioState = serde_json::from_str(
+        &std::fs::read_to_string(&state_files[0]).expect("read scenario_state file"),
+    )
+    .expect("parse scenario_state");
+    let orig_digest = canon_gate::scenario_lifecycle::scenario_state_digest(&orig_record);
+
+    // Amend approver provenance without deleting or rewriting the original record.
+    let amend = run(
+        repo,
+        &[
+            "scenarios",
+            "amend",
+            "demo.one.01",
+            "--approver",
+            "Alice",
+            "--reason",
+            "corrected human approver from relay log",
+            "--ref",
+            "https://example.com/pr/11",
+            "--json",
+        ],
+    );
+    assert!(amend.status.success(), "{}", text(&amend));
+    let amend_json = json(&amend);
+    assert_eq!(amend_json["data"]["state"], "retired", "{amend_json:#}");
+    assert_eq!(amend_json["data"]["approver"], "Alice", "{amend_json:#}");
+    assert_eq!(
+        amend_json["data"]["correctsDigest"], orig_digest,
+        "{amend_json:#}"
+    );
+    assert_eq!(ledger_files(repo, "scenario_state").len(), 2);
+
+    // Identical repeat is an idempotent no-op (`unchanged: true`).
+    let repeat = run(
+        repo,
+        &[
+            "scenarios",
+            "amend",
+            "demo.one.01",
+            "--approver",
+            "Alice",
+            "--reason",
+            "corrected human approver from relay log",
+            "--ref",
+            "https://example.com/pr/11",
+            "--json",
+        ],
+    );
+    assert!(repeat.status.success(), "{}", text(&repeat));
+    assert_eq!(json(&repeat)["data"]["unchanged"], true);
+    assert_eq!(ledger_files(repo, "scenario_state").len(), 2);
+
+    // Chained second amendment (Alice -> Bob) forms a linear chain and passes `gate check`.
+    let amend2 = run(
+        repo,
+        &[
+            "scenarios",
+            "amend",
+            "demo.one.01",
+            "--approver",
+            "Bob",
+            "--reason",
+            "final approver sign-off",
+            "--json",
+        ],
+    );
+    assert!(amend2.status.success(), "{}", text(&amend2));
+    assert_eq!(ledger_files(repo, "scenario_state").len(), 3);
+
+    git(repo, &["add", "-A"]);
+    git(
+        repo,
+        &["commit", "-q", "-m", "amended scenario_state chain"],
+    );
+
+    let gate_ok = run(repo, &["gate", "check", "--json"]);
+    assert!(
+        gate_ok.status.success(),
+        "valid linear amendment chain must pass gate check: {}",
+        text(&gate_ok)
+    );
+
+    // Manually writing a forked amendment pointing to `orig_digest` MUST fail `gate check`.
+    let mut env = Envelope::current(
+        RecordKind::ScenarioState,
+        Utc::now(),
+        Actor::new_unattributed("Carol"),
+    )
+    .with_authority("decision:direct");
+    env.digest = None;
+    let mut fork = ScenarioState::new(
+        env,
+        ProjectId::parse("root").unwrap(),
+        ScenarioId::parse("demo.one.01").unwrap(),
+        ScenarioDecision::Retired,
+        "behavior removed",
+        vec!["https://example.com/pr/10".to_string()],
+        "Carol",
+        vec![],
+    );
+    fork.corrects_digest = Some(orig_digest);
+    fork.correction_reason = Some("conflicting fork".to_string());
+    let mut val = serde_json::to_value(&fork).unwrap();
+    canon_store::seal_record(RecordKind::ScenarioState, &mut val).unwrap();
+    let sealed: ScenarioState = serde_json::from_value(val).unwrap();
+    let tier = GitTier::new(repo.join(".canon/ledger"));
+    tier.write(&sealed).unwrap();
+
+    let gate_fork = run(repo, &["gate", "check", "--json"]);
+    assert!(
+        !gate_fork.status.success(),
+        "forked amendment chain must fail gate check: {}",
+        text(&gate_fork)
+    );
+}

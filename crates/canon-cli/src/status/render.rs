@@ -90,6 +90,13 @@ pub fn render(report: &StatusReport) -> String {
             retired.0, retired.1
         );
     }
+    if report.adopted_with_waived_workflows > 0 {
+        let _ = writeln!(
+            out,
+            "adopted with waived workflows: {}",
+            report.adopted_with_waived_workflows
+        );
+    }
     let _ = writeln!(out, "subjects ({}):", report.subjects.len());
     for status in DISPLAY_ORDER {
         let name = subject_status_name(status);

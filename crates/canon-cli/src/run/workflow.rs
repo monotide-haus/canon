@@ -1,10 +1,11 @@
 //! `canon workflows` — the handlers of the group (0.58).
 
 use crate::cli::workflow::{
-    WorkflowCheckArgs, WorkflowCommand, WorkflowDoneArgs, WorkflowGetArgs, WorkflowJudgeArgs,
-    WorkflowLockArgs, WorkflowRetireArgs, WorkflowSkipArgs, WorkflowStatusArgs,
+    WorkflowCheckArgs, WorkflowCloseArgs, WorkflowCommand, WorkflowDoneArgs, WorkflowGetArgs,
+    WorkflowJudgeArgs, WorkflowLockArgs, WorkflowRetireArgs, WorkflowSkipArgs, WorkflowStatusArgs,
     WorkflowUnwaiveArgs, WorkflowVerifyArgs, WorkflowWaiveArgs,
 };
+use crate::workflow::close::CloseCall;
 use crate::workflow::commands::{run_check, run_get, run_status};
 use crate::workflow::retire::RetireCall;
 use crate::workflow::write::{
@@ -183,6 +184,25 @@ pub fn run(cmd: WorkflowCommand) -> ExitCode {
                 changes: &change_ids,
                 workflow: &workflow,
                 successor: &successor,
+                rationale: rationale.as_deref(),
+                decider: decision.request(),
+                mode: safety.mode(),
+            },
+            json,
+        ),
+        WorkflowCommand::Close(WorkflowCloseArgs {
+            change_ids,
+            workflow,
+            rationale,
+            decision,
+            safety,
+            repo,
+            json,
+        }) => crate::workflow::close::run(
+            &repo,
+            &CloseCall {
+                changes: &change_ids,
+                workflow: &workflow,
                 rationale: rationale.as_deref(),
                 decider: decision.request(),
                 mode: safety.mode(),

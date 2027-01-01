@@ -12,8 +12,9 @@ canon works close --delivered code=3f2a91bc --actor ada
 ```
 
 A work on one item is a fix unless `--work-kind` says otherwise. Whoever opens it holds it. `close` takes the one work your
-session holds; its result is a commit, by 7 or more digits. The session is `--session`, or `CANON_SESSION`, or the variable your harness
-sets; keep it the same from opening to closing.
+session holds; its result is a commit, by 7 or more digits. The session defaults to the variable your harness
+sets (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`); leave `--session` and `CANON_SESSION` unset when
+your harness sets one (a different value is refused as `INPUT_INVALID`), and keep it the same from opening to closing.
 
 ## Find what exists
 

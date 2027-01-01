@@ -95,12 +95,13 @@ pub(crate) fn parse_at(raw: Option<&str>) -> Result<Option<DateTime<Utc>>, CliEr
 }
 
 fn register(args: &DirectiveRegisterArgs) -> Result<DirectiveRegisterReport, CliError> {
-    super::check_number("/id", &args.id)?;
+    let directive = super::number_from_id(&args.id);
+    super::check_number("/id", &directive)?;
     let requested_at = parse_at(args.at.as_deref())?;
     let kind: DirectiveKind = args.directive_kind.into();
     let asked = serde_json::json!({
         "call": "directives register",
-        "id": args.id,
+        "id": directive,
         "source_ref": args.source_ref,
         "directive_kind": kind.as_str(),
         "at": args.at,
@@ -108,7 +109,7 @@ fn register(args: &DirectiveRegisterArgs) -> Result<DirectiveRegisterReport, Cli
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;
     call.dry_run = args.dry.dry_run;
 
-    if let Some(earlier) = existing_registration(&call.place, &args.id)? {
+    if let Some(earlier) = existing_registration(&call.place, &directive)? {
         let (source_ref, directive_kind) = match earlier.content {
             DirectiveContent::Registered {
                 source_ref,
@@ -122,7 +123,7 @@ fn register(args: &DirectiveRegisterArgs) -> Result<DirectiveRegisterReport, Cli
         }
         return Ok(DirectiveRegisterReport {
             id: Some(earlier.event_id.to_string()),
-            directive: args.id.clone(),
+            directive,
             source_ref,
             directive_kind,
             registered_at: earlier.envelope.at,
@@ -141,7 +142,7 @@ fn register(args: &DirectiveRegisterArgs) -> Result<DirectiveRegisterReport, Cli
     let recorder = call.recorder();
     let mut event = recorder.directive_event(
         id,
-        args.id.clone(),
+        directive.clone(),
         call.commit(),
         DirectiveContent::Registered {
             source_ref: args.source_ref.clone(),
@@ -158,7 +159,7 @@ fn register(args: &DirectiveRegisterArgs) -> Result<DirectiveRegisterReport, Cli
 
     Ok(DirectiveRegisterReport {
         id: (!call.dry_run).then(|| event.event_id.to_string()),
-        directive: args.id.clone(),
+        directive,
         source_ref: args.source_ref.clone(),
         directive_kind: kind,
         registered_at: event.envelope.at,

@@ -331,6 +331,7 @@ fn skills_install_21_only_the_seven_human_acts_name_no_agent_role() {
             "changes.reopen",
             "divergences.accept",
             "policy.approve",
+            "scenarios.amend",
             "scenarios.retire",
             "scenarios.supersede"
         ]

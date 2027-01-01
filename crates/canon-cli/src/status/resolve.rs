@@ -176,6 +176,16 @@ fn resolve_with(
         blockers: open_blockers(&ctx),
     };
     let subjects = latest_subjects(&ctx);
+    let adopted_with_waived_workflows = subjects
+        .iter()
+        .filter(|s| {
+            s.status == canon_model::SubjectStatus::Adopted
+                && s.status_override.as_ref().is_some_and(|o| {
+                    o.to == canon_model::SubjectStatus::Adopted
+                        && o.waived.iter().any(|w| w.subject.starts_with("workflow "))
+                })
+        })
+        .count();
     let spec_roots = load_spec_roots(&repo.join("canon.yaml")).unwrap_or_default();
     let roots: Vec<ProjectId> = spec_roots.iter().map(|r| r.id.clone()).collect();
     let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
@@ -362,6 +372,7 @@ fn resolve_with(
         );
         report.advisory_mode = advisory_mode;
         report.lint = lint;
+        report.adopted_with_waived_workflows = adopted_with_waived_workflows;
         return report;
     }
 
@@ -509,6 +520,7 @@ fn resolve_with(
     );
     report.advisory_mode = advisory_mode;
     report.lint = lint;
+    report.adopted_with_waived_workflows = adopted_with_waived_workflows;
     report.dangling_references = dangling_references;
     if next_of.is_none() {
         report.roadmap = crate::roadmap::status_summary(repo, &ctx);

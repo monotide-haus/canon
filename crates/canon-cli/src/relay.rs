@@ -373,8 +373,10 @@ mod tests {
                 "findings settle",
                 "migrate",
                 "policy approve",
+                "scenarios amend",
                 "scenarios retire",
                 "scenarios supersede",
+                "workflows close",
                 "workflows retire",
             ]
             .map(|command| (command.to_string(), "GT-1263".to_string()))

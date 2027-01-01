@@ -9,6 +9,7 @@
 pub(crate) mod lines;
 pub(crate) mod list;
 pub(crate) mod mark;
+pub(crate) mod migrate_links;
 pub(crate) mod note;
 pub(crate) mod read;
 pub(crate) mod register;
@@ -83,6 +84,21 @@ pub(crate) fn is_id(text: &str) -> bool {
 pub(crate) fn id_of(number: &str) -> Option<String> {
     let id = number.replace('/', "~");
     (!number.contains('~') && is_id(&id)).then_some(id)
+}
+
+/// Canonical directive number for an ATIP `id` argument (`~` stands in for `/` in part numbers,
+/// mirroring [`id_of`] and `directives get`).
+///
+/// Converts `41~2` -> `41/2` and `dir_2fcc~1` -> `dir_2fcc/1` whenever replacing `~` with `/`
+/// yields a valid part number ([`whole_of`]); leaves non-part ids untouched.
+pub(crate) fn number_from_id(id: &str) -> String {
+    if id.contains('~') {
+        let part = id.replace('~', "/");
+        if whole_of(&part).is_some() {
+            return part;
+        }
+    }
+    id.to_string()
 }
 
 /// The directive that `number` is a part of: `41` of `41/2`. None for a number of any other form, which is one directive

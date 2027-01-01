@@ -43,6 +43,20 @@
         "null"
       ]
     },
+    "correction_reason": {
+      "description": "Why this append-only amendment was recorded (e.g. correcting misattributed approver metadata) (0.83).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "corrects_digest": {
+      "description": "Content digest (`sha256:...`) of the prior `scenario_state` record this append-only amendment corrects (0.83).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "digest": {
       "description": "Self-describing RFC 8785 (JCS) SHA-256 content digest (`sha256:<64-lower-hex>`),\ncomputed over the record without this field (0.58a F1). Required on the newest\ngeneration; absent on older generations.",
       "type": [

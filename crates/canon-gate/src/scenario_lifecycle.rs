@@ -54,6 +54,129 @@ impl GateCheck for ScenarioStateCheck {
     }
 }
 
+/// Compute the canonical content digest of a `ScenarioState` record.
+pub fn scenario_state_digest(record: &ScenarioState) -> String {
+    record
+        .envelope
+        .digest
+        .clone()
+        .or_else(|| {
+            serde_json::to_value(record)
+                .ok()
+                .and_then(|v| canon_model::record_jcs_digest(&v).ok())
+        })
+        .unwrap_or_default()
+}
+
+/// Resolve the tip of a linear `corrects_digest` amendment chain for one `(project_id, scenario_id)`.
+///
+/// Returns `Ok(tip)` when `group` contains either a single unique record (with no `corrects_digest`)
+/// or a single linear chain of append-only amendments where each amending record references the digest
+/// of its unique predecessor and preserves `state` and `superseded_by`. Returns `Err(reason)` on a
+/// fork, dangling `corrects_digest`, mutated decision, or cycle.
+pub fn resolve_scenario_state_tip<'a>(
+    group: &[&'a ScenarioState],
+) -> Result<&'a ScenarioState, String> {
+    let mut by_digest: BTreeMap<String, &'a ScenarioState> = BTreeMap::new();
+    for &record in group {
+        let dig = scenario_state_digest(record);
+        by_digest.entry(dig).or_insert(record);
+    }
+    if by_digest.is_empty() {
+        return Err("empty scenario_state group".to_string());
+    }
+    if by_digest.len() == 1 {
+        let (dig, &only) = by_digest.iter().next().expect("len == 1");
+        if let Some(target) = only.corrects_digest.as_deref() {
+            return Err(format!(
+                "scenario_state record `{}` declares `corrects_digest: {target}` with no matching predecessor",
+                dig.get(..19).unwrap_or(dig.as_str())
+            ));
+        }
+        return Ok(only);
+    }
+
+    let mut roots: Vec<(&String, &'a ScenarioState)> = Vec::new();
+    let mut child_of: BTreeMap<&str, (&String, &'a ScenarioState)> = BTreeMap::new();
+    for (dig, &record) in &by_digest {
+        match record.corrects_digest.as_deref() {
+            None => roots.push((dig, record)),
+            Some(parent) => {
+                if !by_digest.contains_key(parent) {
+                    return Err(format!(
+                        "dangling `corrects_digest: {}` (predecessor record not found)",
+                        parent.get(..19).unwrap_or(parent)
+                    ));
+                }
+                if child_of.insert(parent, (dig, record)).is_some() {
+                    return Err(format!(
+                        "multiple amendments point to the same predecessor `{}`",
+                        parent.get(..19).unwrap_or(parent)
+                    ));
+                }
+            }
+        }
+    }
+
+    if roots.len() != 1 {
+        let states_seen: BTreeSet<&str> = by_digest.values().map(|r| r.state.as_str()).collect();
+        let state_list: Vec<&str> = states_seen.into_iter().collect();
+        let dig_list: Vec<&str> = by_digest
+            .keys()
+            .map(|d| d.get(..19).unwrap_or(d.as_str()))
+            .collect();
+        return Err(format!(
+            "{} distinct decisions ({}) [{}]",
+            by_digest.len(),
+            state_list.join(", "),
+            dig_list.join(", ")
+        ));
+    }
+
+    let (root_dig, root) = roots[0];
+    let mut cur_dig = root_dig;
+    let mut cur = root;
+    let mut visited = 1usize;
+    while let Some(&(next_dig, next_rec)) = child_of.get(cur_dig.as_str()) {
+        if next_rec.state != root.state || next_rec.superseded_by != root.superseded_by {
+            return Err(format!(
+                "amendment `{}` changed decision state or superseded_by from the original record",
+                next_dig.get(..19).unwrap_or(next_dig.as_str())
+            ));
+        }
+        cur_dig = next_dig;
+        cur = next_rec;
+        visited += 1;
+        if visited > by_digest.len() {
+            return Err("cycle in `corrects_digest` amendment chain".to_string());
+        }
+    }
+
+    if visited != by_digest.len() {
+        return Err("disconnected or cyclic `corrects_digest` amendment chain".to_string());
+    }
+    Ok(cur)
+}
+
+/// Return the effective (latest tip) `ScenarioState` record for each `(project_id, scenario_id)`.
+pub fn latest_scenario_states(states: &[ScenarioState]) -> Vec<&ScenarioState> {
+    let mut by_key: BTreeMap<(&ProjectId, &ScenarioId), Vec<&ScenarioState>> = BTreeMap::new();
+    for state in states {
+        by_key
+            .entry((&state.project_id, &state.scenario_id))
+            .or_default()
+            .push(state);
+    }
+    by_key
+        .into_values()
+        .filter_map(|group| {
+            resolve_scenario_state_tip(&group)
+                .ok()
+                .or_else(|| group.last().copied())
+        })
+        .collect()
+}
+
 /// Validate `states` for conflicting duplicates per `(project_id, scenario_id)` and for
 /// supersession cycles across `superseded_by` edges.
 pub fn validate_scenario_states(states: &[ScenarioState]) -> Vec<Violation> {
@@ -62,7 +185,7 @@ pub fn validate_scenario_states(states: &[ScenarioState]) -> Vec<Violation> {
     }
     let mut violations = Vec::new();
 
-    // 1. Detect forks: two or more distinct records for the same `(project_id, scenario_id)`.
+    // 1. Detect forks or invalid amendment chains per `(project_id, scenario_id)`.
     let mut by_key: BTreeMap<(&ProjectId, &ScenarioId), Vec<&ScenarioState>> = BTreeMap::new();
     for state in states {
         by_key
@@ -72,38 +195,14 @@ pub fn validate_scenario_states(states: &[ScenarioState]) -> Vec<Violation> {
     }
 
     for ((project_id, scenario_id), group) in &by_key {
-        let mut distinct_digests: BTreeSet<String> = BTreeSet::new();
-        let mut states_seen: BTreeSet<&str> = BTreeSet::new();
-        for record in group {
-            let dig = record
-                .envelope
-                .digest
-                .clone()
-                .or_else(|| {
-                    serde_json::to_value(record)
-                        .ok()
-                        .and_then(|v| canon_model::record_jcs_digest(&v).ok())
-                })
-                .unwrap_or_default();
-            distinct_digests.insert(dig);
-            states_seen.insert(record.state.as_str());
-        }
-        if distinct_digests.len() > 1 {
-            let state_list: Vec<&str> = states_seen.into_iter().collect();
-            let dig_list: Vec<&str> = distinct_digests
-                .iter()
-                .map(|d| d.get(..19).unwrap_or(d.as_str()))
-                .collect();
+        if let Err(reason) = resolve_scenario_state_tip(group) {
             violations.push(Violation::new(
                 FailureClass::MalformedEvidence,
                 scenario_id.as_str(),
                 format!(
-                    "conflicting scenario_state records for `{}` (project `{}`): {} distinct decisions ({}) [{}] — resolve the fork in `.canon/ledger/kind=scenario_state/`",
+                    "conflicting scenario_state records for `{}` (project `{}`): {reason} — resolve the fork in `.canon/ledger/kind=scenario_state/`",
                     scenario_id.as_str(),
                     project_id.as_str(),
-                    distinct_digests.len(),
-                    state_list.join(", "),
-                    dig_list.join(", "),
                 ),
             ));
         }
@@ -343,7 +442,7 @@ fn latest_active_green_records(ctx: &GateContext) -> Vec<(String, &EvidenceRecor
         })
     });
 
-    fold_latest_by_key(
+    let faithful_by_role = fold_latest_by_key(
         candidates,
         |c| (c.subject.clone(), c.role.clone()),
         |c| c.at,
@@ -352,7 +451,16 @@ fn latest_active_green_records(ctx: &GateContext) -> Vec<(String, &EvidenceRecor
     )
     .into_values()
     .filter(|c| c.record.verification_verdict() == Some(EvidenceVerdict::Faithful))
-    .filter(|c| !c.is_skipped_scenario(ctx))
+    .filter(|c| !c.is_skipped_scenario(ctx));
+
+    fold_latest_by_key(
+        faithful_by_role,
+        |c| c.subject.clone(),
+        |c| c.at,
+        |c| c.schema,
+        |c| c.digest.as_str(),
+    )
+    .into_values()
     .map(|c| (c.subject, c.record))
     .collect()
 }

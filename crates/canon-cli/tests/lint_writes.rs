@@ -845,9 +845,10 @@ const JUDGED: [&str; 9] = [
 
 /// The writes whose contract has one of [`JUDGED`] that no rule answers for: the contract gives a command the codes of the
 /// whole file its refusals are made in, and two of the codes have other reasons too.
-const NOT_BY_A_RULE: [(&str, &[&str]); 13] = [
-    // Another reason of the same code: the scenario exists, or is closed.
+const NOT_BY_A_RULE: [(&str, &[&str]); 15] = [
+    // Another reason of the same code: the scenario exists, or is closed or forked.
     ("evidence.add", &["SCENARIO_CONFLICT"]),
+    ("scenarios.amend", &["SCENARIO_CONFLICT"]),
     ("scenarios.create", &["SCENARIO_CONFLICT"]),
     // It names its workflow and step always.
     ("workflows.done", &["WORKFLOW_REQUIRED"]),
@@ -869,6 +870,7 @@ const NOT_BY_A_RULE: [(&str, &[&str]); 13] = [
         ],
     ),
     // They record no step.
+    ("workflows.close", &JUDGED),
     ("workflows.judge", &JUDGED),
     ("workflows.lock", &JUDGED),
     ("workflows.retire", &JUDGED),

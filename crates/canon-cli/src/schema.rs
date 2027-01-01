@@ -119,6 +119,7 @@ pub const META: &[CommandMeta] = &[
     row("directives list", Read, EVERYONE),
     row("directives get", Read, EVERYONE),
     row("directives mark", Write, EVERYONE),
+    row("directives migrate-links", Write, EVERYONE),
     row("works search", Read, EVERYONE)
         .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works open", Write, EVERYONE),
@@ -192,6 +193,7 @@ pub const META: &[CommandMeta] = &[
     row("workflows waive", Write, &[R, O]),
     row("workflows unwaive", Write, &[R, O]),
     row("workflows retire", Destructive, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
+    row("workflows close", Destructive, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
     row("records missing", Read, EVERYONE),
     row("roadmap check", Read, EVERYONE),
     row("milestones list", Read, EVERYONE),
@@ -239,6 +241,7 @@ pub const META: &[CommandMeta] = &[
     row("scenarios create", Write, &[P, I]),
     row("scenarios retire", Write, HUMAN),
     row("scenarios supersede", Write, HUMAN),
+    row("scenarios amend", Write, HUMAN),
     row("completion", Read, EVERYONE),
     row("selftest", Read, &[O]).note("scratch directories in the system temp dir, removed on exit"),
     row("skills-check", Read, &[O]),
