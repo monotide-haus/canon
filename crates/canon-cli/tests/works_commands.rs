@@ -3097,12 +3097,12 @@ fn the_pages_of_a_list_are_the_whole_list_whatever_it_asks_for() {
         (&["--item", "design#login"], 2),
     ] {
         let list = [&["works", "list"], asked].concat();
-        let whole = shop.ok("ada", &[&list[..], &["--all"]].concat());
+        let whole = shop.ok("ada", &[&*list, &["--all"]].concat());
         let whole = whole["works"].as_array().unwrap();
         assert_eq!(whole.len(), count, "{asked:?}");
         let (mut paged, mut cursor) = (Vec::new(), None::<String>);
         loop {
-            let mut call = [&list[..], &["--limit", "1"]].concat();
+            let mut call = [&*list, &["--limit", "1"]].concat();
             if let Some(cursor) = &cursor {
                 call.extend(["--cursor", cursor]);
             }

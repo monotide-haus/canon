@@ -2,6 +2,24 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.7 (2027-01-02)
+
+Make a list of works cost what it shows, and let two kinds of finished or approved work go on that a server refused.
+
+### Changed
+
+- `canon works list` reads the events of the works it may show, and no longer those of every work of the repository. Without a question that only the events answer (such as `--ready` or `--for-repository`), it reads one page; `--mine`, `--item` and `--directive` leave out the other works before reading. The answers stay the same.
+- The `version` of a work in `canon works list` no longer changes with every release of canon. It changes when `canon works get` shows something else of the work, so a board that compares it does not read every work again after an upgrade. It changes once more for every work with this release.
+
+### Fixed
+
+- `canon works claim` and `canon works check-dispatch` accept a receipt of the stage's own `require_receipt_schema` from every allowed actor, also from one with an entry in `require_receipt_schema_by_actor` (#565). A receipt of another actor's schema is refused as before, also when a later pattern fits the actor too.
+- `canon works close` in a repository of records alone (`without_code`) asks for a started workflow only when a repository the work is delivered in sets `workflows.required: true` (#566). When none that the caller may read on the server does, the work closes with `workflowUnstarted: true` and a warning that names them. Code whose repository canon cannot tell still asks for one, and the address of a commit on github.com now names its repository.
+
+### Rollback
+
+- Records and the database keep their form. To roll back `canon-server`, pin the `0.85.6` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.6`.
+
 ## 0.85.6 (2027-01-02)
 
 Stop every read about works on a server from looking at every work file again. This release also carries everything of 0.85.5, which was never published.

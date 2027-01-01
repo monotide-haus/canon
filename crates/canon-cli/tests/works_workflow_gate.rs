@@ -12,6 +12,7 @@ use canon_model::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::Utc;
+use serde_json::Value;
 use works_shop::*;
 
 const WORKFLOW_YAML: &str = r"schema: workflow/1
@@ -1350,5 +1351,123 @@ fn works_close_cross_repo_change_and_without_code_auto_resolution() {
     assert_eq!(
         closed2["ok"], true,
         "without_code repo must auto-resolve started workflow in delivered target repo: {closed2:#}"
+    );
+}
+
+/// Opens a build work in the hub `acme/work` for `repository` and answers what closing it with `code` says.
+fn close_in_hub(server: &Server, item: &str, repository: &str, code: &str) -> Value {
+    let mut call = vec!["works", "open", item, "--work-kind", "build"];
+    call.extend(["--for-repository", repository, "--title", item]);
+    for row in [
+        "code=ada",
+        "text=none",
+        "tests=none",
+        "measurement=none",
+        "review=none",
+    ] {
+        call.extend(["--deliver", row]);
+    }
+    call.extend([
+        "--deliver",
+        "release=none",
+        "--closest",
+        "code=src/login.rs",
+    ]);
+    let opened = server.run("acme/work", "ada", &call);
+    assert_eq!(opened["ok"], true, "{opened:#}");
+    let work = opened["data"]["id"].as_str().unwrap();
+    let delivered = format!("code={code}");
+    let close = [
+        "works",
+        "close",
+        work,
+        "--delivered",
+        &delivered,
+        "--what-changed",
+        "Built it",
+    ];
+    server.run("acme/work", "ada", &close)
+}
+
+#[test]
+fn a_hub_asks_for_a_workflow_only_where_a_repository_it_delivers_in_asks_for_one() {
+    let mut server = Server::of(["acme/work".to_string(), "acme/app".to_string()]);
+    server.without_code = Some("acme/work");
+    let required = format!(
+        "{SETTINGS}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n"
+    );
+    let configure = |name: &str| {
+        let repo = server.shop(name).repo();
+        write(repo, "canon.yaml", &required);
+        write(
+            repo,
+            ".canon/workflows/feature-flow/1.0.0.yaml",
+            WORKFLOW_YAML,
+        );
+        write(repo, ".canon/scale.yaml", SCALE_YAML);
+        server.shop(name).ok("ada", &["workflows", "lock"]);
+        git(repo, &["add", "-A"]);
+        git(repo, &["commit", "-qm", "configure workflows"]);
+    };
+    let more = "# One {#one}\n\n# Two {#two}\n\n# Three {#three}\n";
+    write(server.shop("acme/work").repo(), "docs/more.md", more);
+    configure("acme/work");
+    let code = format!("acme/app@{}", head_commit(server.shop("acme/app")));
+
+    let closed = close_in_hub(&server, "design#login", "acme/app", &code);
+    assert_eq!(closed["ok"], true, "{closed:#}");
+    assert_eq!(closed["data"]["workflowUnstarted"], true, "{closed:#}");
+    let said = closed["meta"]["warnings"].to_string();
+    assert!(
+        said.contains("no workflow applied") && said.contains("acme/app"),
+        "{said}"
+    );
+
+    // a repository of another server
+    let elsewhere = format!("acme/elsewhere@{}", "a".repeat(40));
+    let closed = close_in_hub(&server, "design#payment", "acme/elsewhere", &elsewhere);
+    assert_eq!(closed["ok"], true, "{closed:#}");
+    assert_eq!(closed["data"]["workflowUnstarted"], true, "{closed:#}");
+
+    configure("acme/app");
+    let commit = code.replace("acme/app@", "https://github.com/acme/app/commit/");
+    for (item, repository, code) in [
+        ("design#lockout", "acme/app", code.as_str()),
+        // the code is of a repository that asks, however it is spelled and whatever else the work names
+        ("design#one", "acme/elsewhere", &commit),
+        ("design#two", "acme/elsewhere", &code.replace('@', ".git@")),
+        (
+            "design#three",
+            "acme/elsewhere",
+            "https://git.example.com/acme/app/commit/1",
+        ),
+    ] {
+        let refused = close_in_hub(&server, item, repository, code);
+        let error = &refused["error"]["code"];
+        assert_eq!(error, "WORKFLOW_REQUIRED", "{code}: {refused:#}");
+    }
+}
+
+#[test]
+fn a_hub_says_the_same_of_a_repository_that_may_not_be_read_and_of_one_that_is_not_there() {
+    let mut server = Server::of(["acme/work".to_string(), "acme/app".to_string()]);
+    server.without_code = Some("acme/work");
+    let hub = server.shop("acme/work").repo();
+    let config = format!("{SETTINGS}\nworkflows:\n  required: true\n");
+    write(hub, "canon.yaml", &config);
+    git(hub, &["add", "-A"]);
+    git(hub, &["commit", "-qm", "ask for workflows"]);
+    server.closed = Some("acme/app");
+    let said = |item: &str, name: &str| {
+        let code = format!("{name}@{}", "a".repeat(40));
+        let closed = close_in_hub(&server, item, name, &code);
+        assert_eq!(closed["data"]["workflowUnstarted"], true, "{closed:#}");
+        let work = closed["data"]["id"].as_str().unwrap();
+        let warnings = closed["meta"]["warnings"].to_string();
+        warnings.replace(work, "<work>").replace(name, "<name>")
+    };
+    assert_eq!(
+        said("design#login", "acme/app"),
+        said("design#payment", "acme/elsewhere")
     );
 }

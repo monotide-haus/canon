@@ -440,12 +440,12 @@ pub(crate) fn sealed_stage_receipt<'a>(
 pub(crate) fn sealed_stage_receipt_matches(
     found: &Found,
     stage_id: &str,
-    required_schemas: &[String],
+    accepted_schemas: &[&str],
 ) -> bool {
-    required_schemas.is_empty()
+    accepted_schemas.is_empty()
         || sealed_stage_receipt(found, stage_id)
-            .and_then(|receipt| receipt.schema.as_ref())
-            .is_some_and(|sealed| required_schemas.contains(sealed))
+            .and_then(|receipt| receipt.schema.as_deref())
+            .is_some_and(|sealed| accepted_schemas.contains(&sealed))
 }
 
 /// Number of internal entries/rounds into `stage_id` since the last human answer (`Ask` settled via `Settle`)

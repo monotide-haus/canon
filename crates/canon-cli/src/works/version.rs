@@ -34,7 +34,7 @@ const DIGITS: usize = 16;
 /// Everything `works get` computes its answer from. What follows from the events alone is not named beside them.
 #[derive(Serialize)]
 struct Shown<'a> {
-    shown_as: u32,
+    form: u32,
     /// An event is never changed: its id says all of it, once it was read. The draft a work came with is in one.
     events: Vec<(String, &'static str)>,
     /// Who holds it, by which hold, since when and whether he is silent.
@@ -185,7 +185,7 @@ impl<'p> Versions<'p> {
             None => view::hold_ended(place, found)?,
         };
         let shown = Shown {
-            shown_as: SHOWN_AS,
+            form: SHOWN_AS,
             events: events
                 .map(|event| (event.event_id.to_string(), event.content.name()))
                 .collect(),

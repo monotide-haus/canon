@@ -965,10 +965,25 @@ fn check_repo_changes_started(
     Ok(any_started)
 }
 
+/// The repository a reference is of: of `<owner>/<name>#<number>`, of `<owner>/<name>@<commit>`, and of an address on github.com.
+fn repository_of(reference: &str) -> Option<String> {
+    if let Some(item) = ItemRef::issue(reference) {
+        return Some(item.repository);
+    }
+    if is_qualified_commit(reference) {
+        return reference.split_once('@').map(|(name, _)| name.to_string());
+    }
+    let path = reference.strip_prefix("https://github.com/")?;
+    let mut parts = path.split(['/', '?', '#']);
+    let name = format!("{}/{}", parts.next()?, parts.next()?);
+    is_repository(&name).then_some(name)
+}
+
 /// Other covered repositories referenced by a work's `for_repositories`, targets, or delivered PRs/commits.
 fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]) -> Vec<String> {
     let mut repos = Vec::new();
     let mut push = |name: &str| {
+        let name = name.strip_suffix(".git").unwrap_or(name);
         if !name.is_empty()
             && !name.eq_ignore_ascii_case("none")
             && !name.eq_ignore_ascii_case(&place.here)
@@ -983,12 +998,8 @@ fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]
     for result in results {
         match &result.is {
             ResultPlace::Reference(value) | ResultPlace::Decision(value) => {
-                if let Some(item) = ItemRef::issue(value) {
-                    push(&item.repository);
-                } else if is_qualified_commit(value)
-                    && let Some((repo, _)) = value.split_once('@')
-                {
-                    push(repo);
+                if let Some(repository) = repository_of(value) {
+                    push(&repository);
                 }
             }
             _ => {}
@@ -1009,22 +1020,33 @@ fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]
 }
 
 /// The repositories a work of a hub without code is delivered in, when none of them asks for a workflow: each either does not
-/// set `workflows.required: true` or is not on the server. Empty when one asks, when one is there that the caller may not
-/// read, and when the work names none.
+/// set `workflows.required: true` or is none that the caller may read on this server. Of the two last nothing tells them
+/// apart. Empty when one asks, and when the work names none or has code of which nobody can say where it is.
 fn repositories_without_workflows(
     place: &Place,
     opening: &WorkOpening,
     results: &[WorkResult],
 ) -> Result<Vec<String>, CliError> {
+    let is_code_of_nowhere = |result: &WorkResult| {
+        result.row == Deliverable::Code
+            && match &result.is {
+                ResultPlace::PassedTo(_) => false,
+                ResultPlace::Reference(value) => repository_of(value).is_none(),
+                _ => true,
+            }
+    };
+    if results.iter().any(is_code_of_nowhere) {
+        return Ok(Vec::new());
+    }
     let repositories = referenced_repos(place, opening, results);
     for name in &repositories {
-        let on_server = |held: &&Covered| held.name.eq_ignore_ascii_case(name);
-        if !place.covered.iter().any(|held| on_server(&held)) {
-            continue;
-        }
-        let asks = match place.repo_path(name) {
-            Some(path) => crate::workflow::define::config(path)?.required,
-            None => true,
+        let mut readable = place.covered.iter().filter(|held| held.readable);
+        let asks = match readable.find(|held| held.name.eq_ignore_ascii_case(name)) {
+            Some(held) => match held.path.as_deref() {
+                Some(path) => crate::workflow::define::config(path)?.required,
+                None => true,
+            },
+            None => false,
         };
         if asks {
             return Ok(Vec::new());
@@ -1129,7 +1151,7 @@ fn check_workflow_started(
         };
         if !without.is_empty() {
             return Ok(Some(format!(
-                "no workflow applied to work {}: `{}` sets no `workflows.required: true` or is not on this server, so closing proceeds and records `workflow_unstarted: true`",
+                "no workflow applied to work {}: `{}` sets no `workflows.required: true`, or is none you may read on this server, so closing proceeds and records `workflow_unstarted: true`",
                 found.id,
                 without.join("`, `")
             )));
