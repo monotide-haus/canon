@@ -1,12 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>monotide-haus/ci//renovate/default#v1.14.0"
+    "github>monotide-haus/ci//renovate/default"
   ],
   "ignorePaths": [
     "scripts/test-fixtures/**"
   ],
-  "platformAutomerge": false,
   "packageRules": [
     {
       "description": "Rust crates move together",
@@ -46,6 +45,13 @@
         "rust",
         "alpine",
         "rust-lang/rust"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "duckdb in mise.toml must move together with .github/actions/setup-duckdb/action.yml and deploy/image/Dockerfile sha256 pins",
+      "matchDepNames": [
+        "duckdb"
       ],
       "automerge": false
     }
