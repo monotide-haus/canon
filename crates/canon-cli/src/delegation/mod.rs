@@ -9,7 +9,7 @@
 //!     acts: [brief-approve]        # the one act of this release
 //!     requires: clean-plan-review  # or `approver-reading` (0.61.3): the approver's own reading, with no plan review
 //!     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
-//!     kinds: [feature, chore]      # optional (0.53): the brief's kind
+//!     kinds: [feature, chore, fix] # optional (0.53/0.84): the brief's kind
 //!     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
 //!     review_holds: later-edits    # optional (0.68): a plan review counts for later edits too; `this-text` without it
 //! ```

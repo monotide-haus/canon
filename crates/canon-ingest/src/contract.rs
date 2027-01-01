@@ -22,8 +22,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use canon_model::files::brief::{
-    BriefContract, BriefRead, CHORE_SECTIONS, FEATURE_SECTIONS, Kind, MATERIALS, SectionDef, Touch,
-    TouchEntry,
+    BriefContract, BriefRead, CHORE_SECTIONS, FEATURE_SECTIONS, FIX_SECTIONS, Kind, MATERIALS,
+    SectionDef, Touch, TouchEntry,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -41,12 +41,15 @@ pub const WHOLE: &str = "the whole brief";
 const HEADER: &str = "canon brief contract 1\n";
 
 /// The order changed sections are named in; a section the repository requires follows these, by name.
-const ORDER: [&str; 11] = [
+const ORDER: [&str; 14] = [
     PREAMBLE,
     "Intent",
     "Category",
     "Invariants",
     "Checks",
+    "Problem",
+    "Fix",
+    "Verification",
     "Desired outcome",
     "User flow",
     "Step detail",
@@ -145,13 +148,14 @@ fn section_of<'a>(kind: Kind, heading: &str, required: &'a [String]) -> Option<(
     if heading == MATERIALS.heading {
         return Some((MATERIALS.heading, false));
     }
-    let chore: &[SectionDef] = match kind {
+    let extra: &[SectionDef] = match kind {
         Kind::Chore => &CHORE_SECTIONS,
+        Kind::Fix => &FIX_SECTIONS,
         Kind::Feature => &[],
     };
     if let Some(def) = FEATURE_SECTIONS
         .iter()
-        .chain(chore)
+        .chain(extra)
         .find(|def| def.heading == heading)
     {
         return Some((def.heading, true));

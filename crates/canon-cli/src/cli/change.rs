@@ -181,7 +181,8 @@ pub struct ChangeNewArgs {
     #[arg(long = "subject", value_parser = crate::subject::parse_subject_id, value_name = "SUBJECT_ID")]
     pub subject_id: SubjectId,
     /// `feature` (default): the PRD brief. `chore`: a short brief for work that
-    /// changes how the subject is built or kept, never what it does
+    /// changes how the subject is built or kept, never what it does. `fix`: a
+    /// short brief for bug fixes (Problem, Fix, Verification) with no user-flow boilerplate
     #[arg(long, default_value = "feature", value_parser = crate::brief_template::kind_parser(), value_name = "CHANGE_KIND")]
     pub change_kind: crate::brief_template::ChangeKind,
     /// The change's title (also its brief's summary)

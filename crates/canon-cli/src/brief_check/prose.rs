@@ -24,7 +24,7 @@ pub(crate) const PAREN_LABEL_CHARS: usize = 6;
 /// little above the longest good fixture section and well below what the
 /// private briefs measure (intent 600-1100, detail 2300-7600, total
 /// 2100-13300 characters).
-const LENGTH_BUDGETS: [(&str, usize, usize); 8] = [
+const LENGTH_BUDGETS: [(&str, usize, usize); 11] = [
     ("intent", 400, 700),
     ("outcome", 500, 900),
     ("flow", 800, 1500),
@@ -33,6 +33,9 @@ const LENGTH_BUDGETS: [(&str, usize, usize); 8] = [
     ("questions", 800, 1200),
     ("invariants", 800, 1500),
     ("checks", 800, 1500),
+    ("problem", 500, 900),
+    ("fix", 800, 1500),
+    ("verification", 800, 1500),
 ];
 /// `prose.length`'s budget for the sum of every section, `(ko, en)`; `ja` reads the `ko` number.
 const TOTAL_BUDGET: (usize, usize) = (4000, 6000);
@@ -244,7 +247,7 @@ pub(crate) fn scope_of(section: &Section) -> Option<Scope> {
             structure: true,
             history: true,
         }),
-        (_, "intent") => Some(Scope {
+        (_, "intent" | "problem") => Some(Scope {
             structure: false,
             history: true,
         }),

@@ -781,7 +781,7 @@ pub(crate) const DELEGATION_REQUIRED_REASONS: &[ReasonInfo] = &[
     },
     ReasonInfo {
         reason: "SCOPE_KINDS",
-        meaning: "the brief's kind (`feature`, or `chore` from `kind: chore` in its frontmatter) is not in the `kinds` of the role's entry",
+        meaning: "the brief's kind (`feature`, `chore` from `kind: chore`, or `fix` from `kind: fix` in its frontmatter) is not in the `kinds` of the role's entry",
         fix: "A human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry and approves the policy again (`canon policy approve`).",
     },
     ReasonInfo {

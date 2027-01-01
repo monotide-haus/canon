@@ -218,6 +218,7 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
         "brief.chore-section",
         "brief.chore-category",
         "brief.chore-empty",
+        "brief.fix-empty",
     ]);
     let cited = ev.findings.iter().any(|f| {
         f.level.blocks()

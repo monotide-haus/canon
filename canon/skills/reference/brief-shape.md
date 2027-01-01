@@ -3,8 +3,8 @@
 Make the brief's structure what `canon briefs check` expects. Run it when the
 check reports `brief.section-missing`, `brief.section-duplicate`,
 `brief.section-order`, `brief.placeholder`, `brief.flow-no-steps`,
-`brief.waiver-invalid`, `brief.stray-heading`, or (chore) `brief.chore-section`,
-`brief.chore-category`, `brief.chore-empty`; or, when `canon.yaml` sets
+`brief.waiver-invalid`, `brief.stray-heading`, (chore) `brief.chore-section`,
+`brief.chore-category`, `brief.chore-empty`, or (fix) `brief.fix-empty`; or, when `canon.yaml` sets
 `briefs.require_refs`, `brief.design-ref`, `brief.module-place` or
 `brief.imports` (`canon skills get brief-polish`, "Citations the repo requires").
 
@@ -13,7 +13,8 @@ check reports `brief.section-missing`, `brief.section-duplicate`,
 `.canon/changes/<slug>/brief.md`: section headings, order, and leftover
 template text. A feature brief runs intent → outcome → flow → detail →
 acceptance → questions → out-of-scope; a chore brief runs intent → category →
-invariants → checks → out-of-scope (`kind: chore` in the frontmatter). Sections
+invariants → checks → out-of-scope (`kind: chore` in the frontmatter); a fix
+brief runs problem → fix → verification (`kind: fix` in the frontmatter). Sections
 are found by their English `##` heading, whatever the brief's language; a
 `##` line that is not one of the headings below, nor one the repository
 requires, is body text of the section before it; above the first section or
@@ -33,6 +34,9 @@ guidance.
 | category (chore) | `## Category` | context | Exactly one of `refactor`, `dependency`, `build`, `ci`, `infra`. |
 | invariants (chore) | `## Invariants` | normative | What must not change: behavior, public interfaces, data, outputs. A change that alters any of them is a feature, not a chore. |
 | checks (chore) | `## Checks` | normative | How you show the invariants held: the suite that is run again at the chore commit, and anything else you compare. |
+| problem (fix) | `## Problem` | context | What is broken, how to reproduce it, and what currently happens versus what should happen. |
+| fix (fix) | `## Fix` | normative | Root cause and what this fix changes. |
+| verification (fix) | `## Verification` | normative | How the fix is verified: the regression test or check that fails before and passes after. |
 | materials (optional) | `## Materials` | context | The sources this change rests on, as links: the design file and anchor (`[text](docs/design/x.md#anchor)`), the code it reads. Last; a brief without it is complete. |
 
 `canon changes create` writes the brief with these headings and nothing under

@@ -60,6 +60,7 @@ use canon_gate::review_gate::{
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{FailureClass, GateContext, Violation};
 use canon_ingest::contract::Standing;
+use canon_model::files::brief::Kind;
 use canon_model::{ChangeId, Review, Scenario, Subject, SubjectStatus};
 use chrono::{DateTime, SecondsFormat, Utc};
 
@@ -246,9 +247,10 @@ impl Gap {
     }
 }
 
-/// An approved chore change of a subject.
+/// An approved chore or fix change of a subject.
 struct ChoreApproval {
     change: ChangeId,
+    kind: Kind,
     /// When it was approved.
     at: DateTime<Utc>,
     /// Its brief as it reads now.
@@ -259,8 +261,8 @@ struct ChoreApproval {
 }
 
 impl ChoreApproval {
-    /// Whether the approval saw the code as it is now (0.37): then the chore
-    /// changed no code since, so it asks for no evidence. An approval that
+    /// Whether the approval saw the code as it is now (0.37): then the change
+    /// touched no code since, so it asks for no evidence. An approval that
     /// recorded no tree, or a work tree whose tree cannot be computed, is
     /// never that: the time rule stands.
     fn saw(&self, current: Option<&str>) -> bool {
@@ -268,16 +270,17 @@ impl ChoreApproval {
     }
 }
 
-/// The approved chore changes among `subject`'s adopted changes, each with
+/// The approved chore and fix changes among `subject`'s adopted changes, each with
 /// its approval time, the code tree the approval recorded and its brief as
-/// it reads now. A chore whose brief is not approved (or whose
+/// it reads now. A change whose brief is not approved (or whose
 /// approval line carries no readable time) triggers nothing.
 fn chore_approvals(repo: &Path, ctx: &GateContext, subject: &Subject) -> Vec<ChoreApproval> {
     subject_change_ids(ctx, subject)
         .into_iter()
         .filter_map(|change| {
             let text = std::fs::read_to_string(crate::brief::canon_brief(repo, &change)?).ok()?;
-            if !crate::brief_check::is_chore(&text)
+            let kind = canon_ingest::brief::parse(&text).kind;
+            if !matches!(kind, Kind::Chore | Kind::Fix)
                 || !crate::brief::approval_in(repo, &ctx.change_states, &change, &text).approved()
             {
                 return None;
@@ -285,6 +288,7 @@ fn chore_approvals(repo: &Path, ctx: &GateContext, subject: &Subject) -> Vec<Cho
             let head = crate::change_state::approved_head(&ctx.change_states, &change)?;
             Some(ChoreApproval {
                 change,
+                kind,
                 at: head.envelope.at,
                 text,
                 tree: head.code_tree,
@@ -433,7 +437,7 @@ pub fn tree_unchanged(
     else {
         return false;
     };
-    if !crate::brief_check::is_chore(&text)
+    if !(crate::brief_check::is_chore(&text) || crate::brief_check::is_fix(&text))
         || !crate::brief::approval_in(repo, &ctx.change_states, change, &text).approved()
     {
         return false;
@@ -572,7 +576,10 @@ fn judged(
         .filter(|approval| !approval.saw(current))
         .map(
             |ChoreApproval {
-                 change, at: since, ..
+                 change,
+                 kind,
+                 at: since,
+                 ..
              }| {
                 let mut needed: Vec<(String, String)> = Vec::new();
                 let mut hits = Vec::new();
@@ -602,7 +609,7 @@ fn judged(
                     let mut gap = Gap::new(
                         repo,
                         ctx,
-                        format!("chore change `{}` approved", change.as_str()),
+                        format!("{} change `{}` approved", kind.as_str(), change.as_str()),
                         since,
                         needed,
                         false,
@@ -681,22 +688,21 @@ pub fn chore_review_gaps(
     unreviewed_chores(repo, ctx, code_tree, subject, subject.status)
         .into_iter()
         .filter(|(.., level)| level.blocks())
-        .map(|(change, why, _)| (change, why))
+        .map(|(change, _, why, _)| (change, why))
         .collect()
 }
 
-/// The approved chore changes that lack a change-level review, each with why and the level of `review-missing`; `target` as in
-/// [`chore_gaps`]. Only where the scope of the rule holds `shipped`: a repo with no review
-/// policy asks no one to review. A chore that asks for no evidence because its
-/// approval saw the current code tree (0.37) needs a review of that code
-/// ([`change_review_gap`]'s `on_tree`).
+/// The approved chore and fix changes that lack a change-level review, each with its kind, why and the level of
+/// `review-missing`; `target` as in [`chore_gaps`]. Only where the scope of the rule holds `shipped`: a repo with no
+/// review policy asks no one to review. A change that asks for no evidence because its approval saw the current code
+/// tree (0.37) needs a review of that code ([`change_review_gap`]'s `on_tree`).
 fn unreviewed_chores(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &CodeTreeMemo,
     subject: &Subject,
     target: SubjectStatus,
-) -> Vec<(ChangeId, String, Level)> {
+) -> Vec<(ChangeId, Kind, String, Level)> {
     let rule = RuleId::REVIEW_MISSING;
     let asked = |settings: &Settings| covers(settings, rule, Some(SubjectStatus::Shipped));
     let now = ctx.policy.lint.settings_at(At::Now);
@@ -745,7 +751,7 @@ fn unreviewed_chores(
                     asked(settings) && (wanted == distinct || gap(wanted).is_some())
                 },
             )?;
-            Some((approval.change.clone(), why, level))
+            Some((approval.change.clone(), approval.kind, why, level))
         })
         .collect()
 }
@@ -934,14 +940,15 @@ pub fn violations_by_chore(
 ) -> (Vec<(Option<ChangeId>, Violation)>, Vec<Gap>) {
     let reviews = unreviewed_chores(repo, ctx, code_tree, subject, target)
         .into_iter()
-        .map(|(change, why, level)| {
+        .map(|(change, kind, why, level)| {
             let violation = Violation::new(
                 FailureClass::UnreviewedPromotion,
                 subject.subject_id.as_str(),
                 format!(
-                    "chore change `{}` approved: {why}; {}",
+                    "{} change `{}` approved: {why}; {}",
+                    kind.as_str(),
                     change.as_str(),
-                    chore_review_remedy(&change)
+                    change_review_remedy(kind, &change)
                 ),
             )
             .lint(RuleId::REVIEW_MISSING, level);
@@ -974,8 +981,13 @@ pub fn violations_by_chore(
 
 /// The `canon reviews change` step a chore's review gap names.
 pub fn chore_review_remedy(change: &ChangeId) -> String {
+    change_review_remedy(Kind::Chore, change)
+}
+
+fn change_review_remedy(kind: Kind, change: &ChangeId) -> String {
     format!(
-        "have a reviewer record one review of the chore: `canon reviews change {} --project <root> --actor <reviewer> --session <review-session> --role reviewer --original-spec-ref \"<brief>\"`",
+        "have a reviewer record one review of the {}: `canon reviews change {} --project <root> --actor <reviewer> --session <review-session> --role reviewer --original-spec-ref \"<brief>\"`",
+        kind.as_str(),
         change.as_str()
     )
 }

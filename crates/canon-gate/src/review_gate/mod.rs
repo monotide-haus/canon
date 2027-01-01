@@ -949,7 +949,7 @@ pub fn change_review_gap(
         .collect();
     if reviews.is_empty() {
         return Some(format!(
-            "no review of change `{}` (a chore needs one change-level review)",
+            "no review of change `{}` (needs one change-level review)",
             change.as_str()
         ));
     }
@@ -970,7 +970,7 @@ pub fn change_review_gap(
     if standing.is_empty() {
         if !stale.is_empty() {
             return Some(format!(
-                "stale review of change `{}` by {}; review the chore again",
+                "stale review of change `{}` by {}; review the change again",
                 change.as_str(),
                 stale.join(", ")
             ));
@@ -998,7 +998,7 @@ pub fn change_review_gap(
                     .collect::<Vec<_>>()
                     .join(", ");
                 return Some(format!(
-                    "the review of change `{}` by {who} saw other code than the approval it stands on (code tree {tree}): the chore was approved again over code that came after the review; review the chore again",
+                    "the review of change `{}` by {who} saw other code than the approval it stands on (code tree {tree}): the change was approved again over code that came after the review; review the change again",
                     change.as_str()
                 ));
             }

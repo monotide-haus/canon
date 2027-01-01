@@ -261,6 +261,25 @@ pub(crate) fn chore_rules(out: &mut Out, secs: &[Section]) {
     }
 }
 
+/// The fix rule set's own rules: problem, fix, and verification must state something substantive.
+pub(crate) fn fix_rules(out: &mut Out, secs: &[Section]) {
+    for key in ["problem", "fix", "verification"] {
+        let Some(section) = secs.iter().find(|s| s.key == key) else {
+            continue;
+        };
+        let body = section.body();
+        if !body.is_empty() && body.iter().all(|l| is_none_answer(&l.text)) {
+            out.push(
+                "brief.fix-empty",
+                Some(key),
+                body[0].no,
+                excerpt(&body[0].text),
+                format!("a fix states what broke, how it is fixed, and how it is verified; `{key}` cannot be \"none\""),
+            );
+        }
+    }
+}
+
 /// Empty sections and `TODO`/`TBD`. An empty section is one not yet
 /// written; its hint is that section's guidance, in the brief's language.
 pub(crate) fn placeholders(out: &mut Out, secs: &[Section], language: &Language) {
@@ -463,7 +482,7 @@ pub(crate) fn apply_waivers(
             line: *line,
             excerpt: excerpt(message),
             matched: None,
-            hint: "the frontmatter is YAML with the keys `kind` (`chore`), `waive` (a list of `rule`, `section`, `reason`, optionally `match`), `touches` (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none), `modules` (a list of module names) and `imports` (a list of `<repo>@<sha>:<path>`, or `{ none: \"<reason>\" }`); fix it, and no waiver is read until it parses"
+            hint: "the frontmatter is YAML with the keys `kind` (`chore` or `fix`), `waive` (a list of `rule`, `section`, `reason`, optionally `match`), `touches` (a list of `deletion`, `contact`, `hands`, `money`; `[]` for none), `modules` (a list of module names) and `imports` (a list of `<repo>@<sha>:<path>`, or `{ none: \"<reason>\" }`); fix it, and no waiver is read until it parses"
                 .to_string(),
         });
     }

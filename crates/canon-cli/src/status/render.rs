@@ -493,6 +493,7 @@ fn reason_word(reason: crate::brief::Reason) -> &'static str {
         crate::brief::Reason::Tagged => "tagged",
         crate::brief::Reason::Approved => "approved",
         crate::brief::Reason::Chore => "chore",
+        crate::brief::Reason::Fix => "fix",
     }
 }
 

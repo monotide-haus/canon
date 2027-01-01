@@ -18,7 +18,7 @@ use crate::brief_check::prose::strip_list_marker;
 use crate::brief_check::structure::{excerpt, leading_flow_id, sections};
 use crate::brief_check::{
     Counts, Evaluation, Finding, References, RepoRules, UNATTRIBUTED_RULE, evaluate_with_approval,
-    is_chore,
+    is_chore, is_fix,
 };
 use crate::brief_refs::Refs;
 use crate::brief_words::Words;
@@ -360,17 +360,19 @@ fn judge_text(
     let phase = phase_of(loaded, &change, text);
     let walked_flows;
     let flows = match (phase, loaded) {
-        (Phase::Building, Some(ctx)) if !is_chore(text) => Some(if let Some(scanned) = scanned {
-            scanned.of(&change).map_err(flow_refusal)?
-        } else {
-            walked_flows = match &scope.features {
-                Some(features) => record_scope::flows(repo, &ctx.scenario_states, features)
-                    .map(|mut by_change| by_change.remove(change.as_str()).unwrap_or_default()),
-                None => flow_scenarios_among(repo, &ctx.scenario_states, &change),
-            }
-            .map_err(|e| flow_refusal(&e))?;
-            &walked_flows
-        }),
+        (Phase::Building, Some(ctx)) if !is_chore(text) && !is_fix(text) => {
+            Some(if let Some(scanned) = scanned {
+                scanned.of(&change).map_err(flow_refusal)?
+            } else {
+                walked_flows = match &scope.features {
+                    Some(features) => record_scope::flows(repo, &ctx.scenario_states, features)
+                        .map(|mut by_change| by_change.remove(change.as_str()).unwrap_or_default()),
+                    None => flow_scenarios_among(repo, &ctx.scenario_states, &change),
+                }
+                .map_err(|e| flow_refusal(&e))?;
+                &walked_flows
+            })
+        }
         _ => None,
     };
     // 0.58b F4: authoritative approval comes solely from `change_state` `approved` records

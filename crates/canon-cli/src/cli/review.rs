@@ -8,7 +8,7 @@ use std::path::PathBuf;
 pub enum ReviewCommand {
     /// Write one attributed Review record per scenario directly to the ledger, nothing to promote (exactly one provenance ref required). A review pins the scenario's digest and what its latest evidence says (verdict and checks); it counts only while both are unchanged. Each scenario must be indexed, or nothing is written (exit 2)
     Scenario(ReviewScenarioArgs),
-    /// Write one attributed Review record for a chore change directly to the ledger (exactly one provenance ref required). The review signs the chore's invariants and checks against the diff and pins the change's brief; an edit to the brief stales it. A chore needs exactly this one review before `subjects move --to shipped`
+    /// Write one attributed Review record for a chore or fix change directly to the ledger (exactly one provenance ref required). The review signs the change against the diff and pins its brief; an edit to the brief stales it. A chore or fix change needs this review (or fresh per-scenario reviews) before `subjects move --to shipped`
     Change(ReviewChangeArgs),
     /// Record an independent reviewer's verdict on a change's brief (a plan review), bound to the brief's digest as the reviewer read it (`canon briefs get --body`): `approve` or `revise`, in a round. Findings of the review are `canon findings create --review <review id>`. The plan review is what `canon briefs approve --delegated` reads under a policy `delegation:` entry; it is never a chore's sign-off. A digest that is not the brief's now is refused (exit 2) and nothing is written
     Brief(ReviewBriefArgs),
@@ -29,7 +29,7 @@ pub struct ReviewScenarioArgs {
 /// The flags of `reviews change`.
 #[derive(Debug, Args)]
 pub struct ReviewChangeArgs {
-    /// The chore change to review
+    /// The chore or fix change to review
     #[arg(id = "change", value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
     pub change_id: ChangeId,
     #[command(flatten)]
