@@ -197,16 +197,7 @@ fn directive_should_skip_merge(row: &Value) -> bool {
     }
     matches!(
         row["state"].as_str(),
-        Some(
-            "released"
-                | "deployed"
-                | "needs_verification"
-                | "done"
-                | "answered"
-                | "dropped"
-                | "superseded"
-                | "nothing"
-        )
+        Some("released" | "deployed" | "done" | "answered" | "dropped" | "superseded" | "nothing")
     )
 }
 

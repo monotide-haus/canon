@@ -4,16 +4,16 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.85.8 (2027-01-02)
 
-Let a merged pull request move the directives of its work, as 0.83 meant to.
+Let a merged pull request move the directives of its work, as 0.83 meant to. This release also carries everything of 0.85.7, which was never published.
 
 ### Fixed
 
-- `canon-server`: when a pull request is merged, the directives of the work that names its branch as `<owner>/<name>:<branch>` advance to `merged`. Works declare branches in that form, and the server compared the bare branch name only, so no directive ever advanced by its branch. Only an open work with one branch counts, the branch of a fork is not taken for one of the repository, a directive that waits for its verification stays there, and nothing advances when the directives cannot be read.
+- `canon-server`: when a pull request is merged, the directives of the work that names its branch as `<owner>/<name>:<branch>` advance to `merged`. Works declare branches in that form, and the server compared the bare branch name only, so no directive ever advanced by its branch. Only an open work with one branch counts, the branch of a fork is not taken for one of the repository, and nothing advances when the directives cannot be read.
 - `canon docs check`: a `supersedes` cell that narrows a ground to a part (`ADR-002: the limit check only`) no longer marks every other row that cites the ground as superseded (#568).
 
 ### Rollback
 
-- Records and the database keep their form. To roll back `canon-server`, pin the `0.85.7` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.7`.
+- Records and the database keep their form. To roll back `canon-server`, pin the `0.85.6` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.6`.
 
 ## 0.85.7 (2027-01-02)
 

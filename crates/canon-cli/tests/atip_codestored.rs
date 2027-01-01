@@ -62,6 +62,7 @@ fn ok(dir: &Path, args: &[&str]) -> Output {
 fn git(dir: &Path, args: &[&str]) {
     assert!(
         Command::new("git")
+            .args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"])
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args(args)
             .current_dir(dir)

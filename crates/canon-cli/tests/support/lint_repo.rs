@@ -63,6 +63,7 @@ pub fn ok(repo: &Path, args: &[&str]) -> Output {
 
 pub fn git(repo: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
+        .args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"])
         .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
         .args(["-c", "commit.gpgsign=false"])
         .args(args)
