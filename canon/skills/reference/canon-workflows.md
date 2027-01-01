@@ -485,6 +485,8 @@ The document:
 | `key` | string or null | no | A dot-separated or JSON Pointer key the named step's `requiredKeys` holds. Given with `equals`. |
 | `step` | string | yes | Another step of the workflow, one without a `notNeededWhen` of its own. |
 
+`RetroactivePolicy`: `follow-up` or `require-approval` or `disallow` — Policy for recording a workflow step retroactively (out-of-order after downstream steps or change evidence).
+
 `RoleGroup`: list of `RoleName` — Two or more workflow roles kept apart in a change.
 
 `RoleName`: string — One workflow role name in a list.
@@ -508,6 +510,7 @@ The document:
 | `override` | boolean or null | no | In a workflow with `extends`: replace the fields this entry names on the parent's step of this id. |
 | `remove` | boolean or null | no | In a workflow with `extends`: drop the parent's step of this id (only a skippable one) with its edges. |
 | `requires` | list of string or null | no | Steps that must be done, skipped or not selected first. Default: the previous step in the array (none for the first); a workflow with `extends` states it on every step it adds. |
+| `retroactive` | `RetroactivePolicy` or null | no | Policy when this step is recorded retroactively (after a downstream step or change evidence already exists). Default: `follow-up` (0.85). |
 | `role` | `RoleNames` or null | no | The workflow role (one name or a list) that does the step: the `--workflow-role` of `canon workflows done` must name it. |
 | `skippable` | boolean or null | no | Whether `canon workflows skip` may skip the step (default false). |
 | `title` | string or null | no | Required on a step; optional on an override. |

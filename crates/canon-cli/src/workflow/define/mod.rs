@@ -32,7 +32,8 @@ use super::{evidence_schema, roles};
 use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::files::workflow::{
-    EvidenceSpec, HandsTo, NotNeededWhen, ScaleFile, VerifyMode, VerifySpec, WorkflowFile,
+    EvidenceSpec, HandsTo, NotNeededWhen, RetroactivePolicy, ScaleFile, VerifyMode, VerifySpec,
+    WorkflowFile,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -99,12 +100,23 @@ pub struct Step {
     pub role: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verify: Option<VerifySpec>,
+    /// Policy when this step is recorded retroactively (0.85).
+    #[serde(default, skip_serializing_if = "is_follow_up_policy")]
+    pub retroactive: RetroactivePolicy,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hands_to: Vec<HandsTo>,
     /// The workflow version whose file defined the step last (itself, or an ancestor it inherits the step from).
     pub defined_in: String,
     #[serde(skip)]
     origin: Origin,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes the field by reference"
+)]
+fn is_follow_up_policy(policy: &RetroactivePolicy) -> bool {
+    *policy == RetroactivePolicy::FollowUp
 }
 
 impl Step {

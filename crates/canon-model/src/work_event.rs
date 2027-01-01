@@ -215,6 +215,12 @@ pub struct WorkOpening {
     /// Sealed prior-art receipt verified at opening when required by the matched profile (0.81).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior_art_receipt: Option<WorkReceipt>,
+    /// Actor who commissioned this work (`--commissioned-by`), enforced when `require_work_order` applies (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commissioned_by: Option<String>,
+    /// Work-order reference (`--order-ref`), enforced when `require_work_order.require_ref` applies (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_ref: Option<String>,
 }
 
 /// One stage-to-owner assignment recorded on `WorkOpening` (0.81).
@@ -511,6 +517,12 @@ pub struct WorkHandOver {
     /// Sealed JSON receipt verified against the target stage's `require_receipt_schema` (0.82).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub receipt: Option<WorkReceipt>,
+    /// Actor who commissioned this stage hand-over (`--commissioned-by`), enforced when the stage sets `require_work_order` (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commissioned_by: Option<String>,
+    /// Work-order reference (`--order-ref`) for this stage hand-over (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_ref: Option<String>,
     #[serde(flatten)]
     pub how: HandOver,
 }

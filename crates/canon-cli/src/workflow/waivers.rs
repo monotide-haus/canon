@@ -78,7 +78,13 @@ pub fn valid_waivers<'a>(
             .as_deref()
             .map(str::trim)
             .is_some_and(|r| !r.is_empty());
-        (role_ok && rationale_ok).then_some((trigger.id.as_str(), event))
+        let approval_ok = !trigger.require_approval_ref
+            || event
+                .approval_ref
+                .as_deref()
+                .map(str::trim)
+                .is_some_and(|r| !r.is_empty());
+        (role_ok && rationale_ok && approval_ok).then_some((trigger.id.as_str(), event))
     })
 }
 
@@ -136,6 +142,9 @@ pub struct WaiverView {
     /// The `waive_reasons` entry it stands on; absent when it names none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// External approval reference recorded on the waiver, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval_ref: Option<String>,
     pub rationale: String,
     /// Recorded with `--one-pr`.
     pub one_pr: bool,
@@ -175,6 +184,7 @@ pub fn waiver_views(events: &[WorkflowEvent]) -> Vec<WaiverView> {
                 trigger: trigger.to_string(),
                 role: event.workflow_role.clone().unwrap_or_default(),
                 reason: event.waive_reason.clone(),
+                approval_ref: event.approval_ref.clone(),
                 rationale: event.rationale.clone().unwrap_or_default(),
                 one_pr: event.waived_once.is_some(),
                 actor: event.envelope.actor.agent_id.clone(),

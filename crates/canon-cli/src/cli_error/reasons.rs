@@ -611,6 +611,16 @@ pub(crate) const WORKFLOW_STEP_CONFLICT_REASONS: &[ReasonInfo] = &[
         meaning: "a `done` or `skip` event, or a tag, names a step while a step it `requires` is still pending in the same change, or a `verify` names a step with no `done` to verify",
         fix: "Settle the step the message names first (`canon workflows done` or `canon workflows skip`), then run the command again.",
     },
+    ReasonInfo {
+        reason: "WORKFLOW_STEP_RETROACTIVE_APPROVAL_REQUIRED",
+        meaning: "`workflows done` detected a retroactive step whose definition sets `retroactive: require-approval`, and the caller did not pass `--retroactive --rationale <why>`",
+        fix: "Re-run with `--retroactive --rationale <why>`, then have another session run `canon workflows verify <change> --workflow <wf> --step <step> --result pass`.",
+    },
+    ReasonInfo {
+        reason: "WORKFLOW_STEP_RETROACTIVE_DISALLOWED",
+        meaning: "`workflows done` attempted a retroactive recording on a step whose definition sets `retroactive: disallow`",
+        fix: "Record steps with `retroactive: disallow` in order before settling downstream steps or recording change evidence.",
+    },
 ];
 pub(crate) const WORKFLOW_EVIDENCE_INVALID_REASONS: &[ReasonInfo] = &[
     ReasonInfo {

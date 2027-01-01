@@ -40,16 +40,6 @@ const JA_CONNECTIVES: [(&str, bool); 6] = [
 const JA_CONTRAST: [&str; 4] = ["のではなく", "ではなくて", "ではなく", "というより"];
 /// Degree words, not read after a kanji (`確実に` is not `実に`).
 const JA_DEGREE: [&str; 6] = ["非常に", "とても", "極めて", "かなり", "わずか", "実に"];
-const JA_AI_VOCABULARY: [&str; 8] = [
-    "シームレス",
-    "堅牢",
-    "包括的",
-    "画期的",
-    "革新的",
-    "パラダイム",
-    "シナジー",
-    "最先端",
-];
 const JA_DECISION_NOTES: [&str; 11] = [
     "決定した",
     "決定しました",
@@ -141,48 +131,6 @@ const JA_POLITE: [&str; 8] = [
 // briefs are 43-66% Hangul of their raw letters, code and all, and more
 // once code is removed; the 30% line is covered by the language unit
 // tests and the mixed-script scenarios.
-
-/// Stock AI words and metaphors, lowercase. `(term, prefix)`: a `prefix`
-/// term also matches the words it starts (`leverag` → leverages); any
-/// term needs a word boundary before it.
-const EN_AI_VOCABULARY: [(&str, bool); 19] = [
-    ("seamless", true),
-    ("robust", true),
-    ("leverag", true),
-    ("delve", true),
-    ("delving", false),
-    ("tapestry", false),
-    ("north star", false),
-    ("holistic", true),
-    ("pivotal", false),
-    ("cornerstone", false),
-    ("bedrock", false),
-    ("streamlin", true),
-    ("empower", true),
-    ("game-changer", true),
-    ("cutting-edge", false),
-    ("ever-evolving", false),
-    ("in the realm of", false),
-    ("plays a crucial role", false),
-    ("testament to", false),
-];
-const KO_AI_VOCABULARY: [&str; 15] = [
-    "원활",
-    "매끄러",
-    "매끄럽",
-    "견고",
-    "탄탄",
-    "유기적",
-    "시너지",
-    "혁신적",
-    "패러다임",
-    "북극성",
-    "나침반",
-    "초석",
-    "토대",
-    "청사진",
-    "한 단계 도약",
-];
 
 /// Undated decision-history phrases, matched as whole phrases
 /// (`prose.decision-history` (b)), kept to past-tense decision acts a
@@ -326,19 +274,6 @@ pub(crate) fn phrase_hits(shipped: Shipped, sentence: &str) -> Vec<(&'static str
                 hits.push(("prose.ja-wording", (*phrase).to_string()));
             }
         }
-    }
-    if let Some(term) = match shipped {
-        Shipped::En => en_ai_vocabulary(&s.to_lowercase()),
-        Shipped::Ko => KO_AI_VOCABULARY
-            .iter()
-            .find(|w| s.contains(**w))
-            .map(|w| (*w).to_string()),
-        Shipped::Ja => JA_AI_VOCABULARY
-            .iter()
-            .find(|w| s.contains(**w))
-            .map(|w| (*w).to_string()),
-    } {
-        hits.push(("prose.ai-vocabulary", term));
     }
     hits
 }
@@ -514,25 +449,6 @@ fn decision_history(shipped: Shipped, sentence: &str) -> Option<String> {
             .find(|p| s.contains(**p))
             .map(|p| (*p).to_string()),
     }
-}
-
-/// The first of [`EN_AI_VOCABULARY`] in lowercase `s`, with a word
-/// boundary before it (and after it for a whole-word term).
-fn en_ai_vocabulary(s: &str) -> Option<String> {
-    EN_AI_VOCABULARY.iter().find_map(|(term, prefix)| {
-        s.match_indices(term).find_map(|(at, _)| {
-            let before = s[..at]
-                .chars()
-                .next_back()
-                .is_none_or(|c| !c.is_alphanumeric());
-            let after = *prefix
-                || s[at + term.len()..]
-                    .chars()
-                    .next()
-                    .is_none_or(|c| !c.is_alphanumeric());
-            (before && after).then(|| (*term).to_string())
-        })
-    })
 }
 
 /// How a Korean sentence ends when it is not the plain declarative `~다`
@@ -834,38 +750,6 @@ mod tests {
     }
 
     #[test]
-    fn the_closed_ai_vocabulary_matches_words_not_substrings() {
-        for hit in [
-            "a seamless flow",
-            "it leverages the cache",
-            "a robust design",
-            "let us delve into it",
-            "the north star metric",
-            "streamlining checkout",
-        ] {
-            assert!(en_ai_vocabulary(hit).is_some(), "{hit}");
-        }
-        for miss in [
-            "a smooth flow",
-            "the lever moves",
-            "unrobust is not a word",
-            "a pivotally placed cornerstones",
-        ] {
-            assert!(en_ai_vocabulary(miss).is_none(), "{miss}");
-        }
-        assert!(
-            phrase_hits(Shipped::Ko, "원활한 경험이다.")
-                .iter()
-                .any(|(rule, _)| *rule == "prose.ai-vocabulary")
-        );
-        assert!(
-            !phrase_hits(Shipped::Ko, "서버가 응답한다.")
-                .iter()
-                .any(|(rule, _)| *rule == "prose.ai-vocabulary")
-        );
-    }
-
-    #[test]
     fn a_japanese_sentence_ending_is_polite_plain_or_not_judged() {
         let style = |s: &str| ja_ending(s).map(|(style, _)| style == JaStyle::Polite);
         for polite in [
@@ -925,7 +809,6 @@ mod tests {
         assert!(has("名前の変更ではなく削除である。", "prose.contrast"));
         assert!(has("画面は非常に速い。", "prose.degree"));
         assert!(!has("確実に保存する。", "prose.degree"));
-        assert!(has("堅牢な設計である。", "prose.ai-vocabulary"));
         assert!(has("保存する必要がある。", "prose.evaluative"));
         assert_eq!(
             decision_history(Shipped::Ja, "会議で決定した。").as_deref(),

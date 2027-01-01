@@ -98,7 +98,7 @@ pub(crate) fn require_directive_parts(
             to_check.push(("/items", number));
         }
     }
-    for (field, number) in to_check {
+    for &(field, number) in &to_check {
         let parts = known_directive_parts(place, number)?;
         if let Some(first) = parts.first() {
             return Err(refused(
@@ -116,5 +116,6 @@ pub(crate) fn require_directive_parts(
             ))));
         }
     }
+    super::directive_verifier::verify_directives(place, &to_check)?;
     Ok(())
 }

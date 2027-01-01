@@ -305,7 +305,6 @@ fn breaking(rule: &str) -> Draft {
             detail,
             "The server has issued it since 2026-09-14.",
         ),
-        "prose.ai-vocabulary" => swapped(FEATURE, detail, "The server issues a robust session."),
         "prose.ko-ending" => swapped(
             FEATURE,
             "None.\n",
@@ -489,7 +488,7 @@ fn gate_lint_03_each_brief_rule_answers_by_its_level() {
         .map(|spec| spec.id.as_str())
         .filter(|name| name.starts_with("brief.") || name.starts_with("prose."))
         .collect();
-    assert_eq!(rules.len(), 34);
+    assert_eq!(rules.len(), 33);
     let cases: Vec<(&str, &str)> = rules
         .iter()
         .flat_map(|rule| LEVELS.map(|level| (*rule, level)))

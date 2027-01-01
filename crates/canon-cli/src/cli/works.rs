@@ -181,6 +181,12 @@ pub struct WorkOpenArgs {
     /// Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "PATH")]
     pub prior_art_receipt: Option<PathBuf>,
+    /// Actor who commissioned this work; required when a matched `workflows.work_stages` profile sets `require_work_order`
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub commissioned_by: Option<String>,
+    /// Commissioning work-order reference (ticket, message id, URL, or JSON document path when `require_work_order.require_schema` is set)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub order_ref: Option<String>,
     /// Optional initial brief text file saved as the opening draft (works with or without `--no-claim`)
     #[arg(long, value_name = "PATH")]
     pub brief: Option<PathBuf>,
@@ -263,6 +269,12 @@ pub struct WorkDescribeArgs {
     /// Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "PATH")]
     pub prior_art_receipt: Option<PathBuf>,
+    /// Actor who commissioned this work; required when a matched `workflows.work_stages` profile sets `require_work_order`
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub commissioned_by: Option<String>,
+    /// Commissioning work-order reference (ticket, message id, URL, or JSON document path when `require_work_order.require_schema` is set)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub order_ref: Option<String>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]
@@ -301,6 +313,8 @@ impl WorkDescribeArgs {
             stage_owner: self.stage_owner.clone(),
             intake: self.intake.clone(),
             prior_art_receipt: self.prior_art_receipt.clone(),
+            commissioned_by: self.commissioned_by.clone(),
+            order_ref: self.order_ref.clone(),
             brief: None,
             private: false,
             no_claim: false,
@@ -529,6 +543,12 @@ pub struct WorkHandArgs {
     /// Path to a JSON receipt verified against the target stage's `require_receipt_schema` and sealed with SHA-256
     #[arg(long, value_name = "PATH")]
     pub receipt: Option<PathBuf>,
+    /// Actor who commissioned this stage hand-over; required when the target stage sets `require_work_order`
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub commissioned_by: Option<String>,
+    /// Commissioning work-order reference for this stage hand-over
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub order_ref: Option<String>,
     /// The brief for them: a text file
     #[arg(long, value_name = "PATH")]
     pub file: Option<PathBuf>,

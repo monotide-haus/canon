@@ -212,6 +212,11 @@ pub(crate) static TABLES: Tables = Tables {
             "receiver",
         ),
         name(&["works open", "works describe"], "surface"),
+        name(
+            &["works open", "works describe", "works hand"],
+            "commissioned-by",
+        ),
+        sentence(&["works open", "works describe", "works hand"], "order-ref"),
         sentence(&["works open", "works describe"], "stage-owner"),
         sentence(&["works hand", "works check-dispatch"], "stage"),
         name(&["works block", "works wait"], "on"),
@@ -230,7 +235,7 @@ pub(crate) static TABLES: Tables = Tables {
         name(&["directives mark"], "enforced-by"),
         name(&["directives mark"], "work-repo"),
         name(&["docs check"], "changed-since"),
-        name(&["docs check"], "approval-ref"),
+        name(&["docs check", "workflows waive"], "approval-ref"),
         DomainRow::new(
             Scope::Arguments(&["works settle-released"], "release-version"),
             Domain::matching(LINE_TEXT),

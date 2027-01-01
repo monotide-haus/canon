@@ -96,11 +96,19 @@ pub(crate) fn ask(shelf: &Shelf, call: Sending<'_>) -> Result<ExitCode, CliError
                 .iter()
                 .all(|cut| !away.call.document.contains_key(*cut));
             let kept = if is_whole { kept } else { Vec::new() };
-            show(run, away.call.output, &said, &kept)
+            let exit = show(run, away.call.output, &said, &kept)?;
+            if let Some(key) = away.key.take() {
+                super::pending::finish(key);
+            }
+            Ok(exit)
         }
         Ok(Answer::Ran(run)) => {
             said.extend(kept.iter().map(waiting));
-            show(run, away.call.output, &said, &[])
+            let exit = show(run, away.call.output, &said, &[])?;
+            if let Some(key) = away.key.take() {
+                super::pending::finish(key);
+            }
+            Ok(exit)
         }
         Ok(Answer::GivenUp(report)) => {
             say(said);

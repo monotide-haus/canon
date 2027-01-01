@@ -1657,3 +1657,122 @@ fn workflows_close_closes_adopted_change_and_refuses_active_change() {
         "closed workflow must no longer fail gate check: {gate:#}"
     );
 }
+
+#[test]
+fn adopting_subject_ignores_unreferenced_pending_draft_change() {
+    let dir = init_repo();
+    let root = dir.path();
+
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects", "create", "--id", "svc", "--domain", "core", "--title", "Service",
+        ],
+    );
+    assert_eq!(code, 0);
+
+    // Create an already-governed change (`live-chg`, chore) AND a newer unreferenced pending draft
+    // (`draft-chg`, feature with no brief approval and no tagged scenarios) carrying an open blocker.
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "live-chg",
+            "--subject",
+            "svc",
+            "--change-kind",
+            "chore",
+            "--title",
+            "Existing live change",
+            "--actor",
+            "author-a",
+            "--session",
+            "sess-a",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "draft-chg",
+            "--subject",
+            "svc",
+            "--title",
+            "Pending draft",
+            "--actor",
+            "author-a",
+            "--session",
+            "sess-a",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "findings",
+            "create",
+            "--change",
+            "draft-chg",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "blocker",
+            "--introduced-unknown",
+            "--summary",
+            "Draft-only blocker",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+
+    // Record a passing surface review for `svc`.
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "svc-surface",
+            "--subjects",
+            "svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-2",
+            "--session",
+            "rev-s2",
+        ],
+    );
+    assert_eq!(code, 0);
+
+    // Adopting `svc` must succeed because `draft-chg` is an unreferenced pending draft
+    // (excluded by `brief::governing`, consistent with `ships` and `reopens`).
+    let (code, moved) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "live service adopted before draft lands",
+        ],
+    );
+    assert_eq!(
+        code, 0,
+        "pending draft change must not block --to adopted: {moved:#}"
+    );
+    assert_eq!(moved["data"]["status"], "adopted");
+}

@@ -429,6 +429,13 @@
           "description": "Works that never count as implementing a directive (shown in `beside` only).",
           "$ref": "#/$defs/NonImplementingWorks",
           "default": {}
+        },
+        "verifier": {
+          "description": "Optional external directive/part verifier (HTTP URL template with `{ref}` or local command) used by `canon works open` and `canon works describe` to verify referenced directives and numbered parts exist (0.85).",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false
@@ -1051,6 +1058,35 @@
         "fix"
       ]
     },
+    "WorkOrderRule": {
+      "description": "Work-order authorization rule under `workflows.work_stages.<profile>.require_work_order` or `stages[].require_work_order` (0.85).",
+      "type": "object",
+      "properties": {
+        "allowed_commissioners": {
+          "description": "Optional regular expression patterns matching allowed `--commissioned-by <actor>` values (anchored full-string match). Empty accepts any non-empty commissioner subject to `forbid_self_commission`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "forbid_self_commission": {
+          "description": "When `true`, `--commissioned-by` must not match the opener, any stage owner / non-review performer on open/describe, or the target receiver on hand-over.",
+          "type": "boolean"
+        },
+        "require_ref": {
+          "description": "When `true`, `--order-ref <text>` is required alongside `--commissioned-by`.",
+          "type": "boolean"
+        },
+        "require_schema": {
+          "description": "Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `--order-ref <path>` when the reference points to a JSON document.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "WorkStageProfile": {
       "description": "One profile under `workflows.work_stages.<profile>` (0.81).",
       "type": "object",
@@ -1082,6 +1118,17 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "require_work_order": {
+          "description": "Optional work-order authorization gate requiring `--commissioned-by` (and optionally `--order-ref`) on `canon works open` and `canon works describe` (0.85).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkOrderRule"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "required_fields": {
@@ -1119,6 +1166,13 @@
             "type": "string"
           }
         },
+        "approval_verifier": {
+          "description": "Optional external approval verifier (HTTP URL template with `{ref}` or local command) that verifies an approval reference (`approval_ref`, `approvalRef`, or `ticket`) inside the stage hand-over receipt JSON (0.85).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "disallow_requester": {
           "description": "When `true`, `--intake requester=<actor>` must not match this stage's assigned owner or actor/role rule (prevents self-ordering).",
           "type": "boolean"
@@ -1152,6 +1206,17 @@
           "items": {
             "$ref": "#/$defs/ActorReceiptSchemaRule"
           }
+        },
+        "require_work_order": {
+          "description": "Optional work-order authorization gate requiring `--commissioned-by` (and optionally `--order-ref`) when handing over into this stage (0.85).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkOrderRule"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "role": {
           "description": "Optional workflow role name required for this stage's owner/handler.",
@@ -1204,6 +1269,10 @@
           },
           "minItems": 1
         },
+        "require_approval_ref": {
+          "description": "When `true`, waiving this trigger via `canon workflows waive` requires `--approval-ref <ref>`, verified against `workflows.approval_verifier` (or `CANON_APPROVAL_VERIFIER`) when configured (0.85).",
+          "type": "boolean"
+        },
         "require_workflows": {
           "description": "Non-empty list of locked workflow refs (`<id>@<version>`) required when triggered.",
           "type": "array",
@@ -1241,6 +1310,13 @@
       "description": "`workflows:` (0.58): where the workflow definitions live, whether every record must name its workflow and step,\nthe evidence patterns of the kinds the repository declares, the scale file, and path-triggered mandatory workflows.",
       "type": "object",
       "properties": {
+        "approval_verifier": {
+          "description": "Optional external approval verifier (HTTP URL template with `{ref}` or local command) used by `canon workflows waive`, `canon gate check`, and `canon works hand` when verifying external approval references (0.85).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "min_versions": {
           "description": "Optional per-workflow minimum semver floor for newly started workflows (0.77.1).\nMaps `<workflow-id>` to `<semver>` (e.g. `owner-pelago: \"2.2.3\"`). A change that already has at\nleast one non-retire `workflow_event` under an older version finishes on that version; a change\nwith no prior event under that version is refused when starting below the floor.",
           "type": "object",

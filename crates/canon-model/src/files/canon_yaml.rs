@@ -62,6 +62,9 @@ pub struct DirectivesSection {
     /// Works that never count as implementing a directive (shown in `beside` only).
     #[serde(default)]
     pub non_implementing: NonImplementingWorks,
+    /// Optional external directive/part verifier (HTTP URL template with `{ref}` or local command) used by `canon works open` and `canon works describe` to verify referenced directives and numbered parts exist (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verifier: Option<String>,
 }
 
 /// Criteria identifying non-implementing / triage works that never advance a directive to `in_work` or `needs_verification`.
@@ -299,6 +302,27 @@ pub struct WorkflowsSection {
     /// When `true`, `canon works open` and `canon works describe` refuse assigning more than one distinct non-review performer across `--deliver` rows or multi-actor values (single-assignee enforcement) (0.82).
     #[serde(default, skip_serializing_if = "is_false")]
     pub single_assignee: bool,
+    /// Optional external approval verifier (HTTP URL template with `{ref}` or local command) used by `canon workflows waive`, `canon gate check`, and `canon works hand` when verifying external approval references (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_verifier: Option<String>,
+}
+
+/// Work-order authorization rule under `workflows.work_stages.<profile>.require_work_order` or `stages[].require_work_order` (0.85).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorkOrderRule {
+    /// Optional regular expression patterns matching allowed `--commissioned-by <actor>` values (anchored full-string match). Empty accepts any non-empty commissioner subject to `forbid_self_commission`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_commissioners: Vec<String>,
+    /// When `true`, `--commissioned-by` must not match the opener, any stage owner / non-review performer on open/describe, or the target receiver on hand-over.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub forbid_self_commission: bool,
+    /// When `true`, `--order-ref <text>` is required alongside `--commissioned-by`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub require_ref: bool,
+    /// Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `--order-ref <path>` when the reference points to a JSON document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_schema: Option<String>,
 }
 
 /// One profile under `workflows.work_stages.<profile>` (0.81).
@@ -329,6 +353,9 @@ pub struct WorkStageProfile {
     /// Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `canon works close --receipt <path>` for works matching this profile (0.82).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub require_close_receipt_schema: Option<String>,
+    /// Optional work-order authorization gate requiring `--commissioned-by` (and optionally `--order-ref`) on `canon works open` and `canon works describe` (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_work_order: Option<WorkOrderRule>,
 }
 
 #[expect(
@@ -379,6 +406,12 @@ pub struct WorkStageRule {
     /// Optional maximum number of internal hand-over rounds into this stage since the last human answer (`works ask` + `works settle`) or advance to a later stage (0.82).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_rounds: Option<u32>,
+    /// Optional work-order authorization gate requiring `--commissioned-by` (and optionally `--order-ref`) when handing over into this stage (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_work_order: Option<WorkOrderRule>,
+    /// Optional external approval verifier (HTTP URL template with `{ref}` or local command) that verifies an approval reference (`approval_ref`, `approvalRef`, or `ticket`) inside the stage hand-over receipt JSON (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_verifier: Option<String>,
 }
 
 /// One path-triggered mandatory workflow rule under `workflows.triggers` (0.59).
@@ -405,6 +438,9 @@ pub struct WorkflowTrigger {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(inner(pattern(super::workflow::ID_PATTERN), length(min = 1, max = 60)))]
     pub waive_reasons: Vec<String>,
+    /// When `true`, waiving this trigger via `canon workflows waive` requires `--approval-ref <ref>`, verified against `workflows.approval_verifier` (or `CANON_APPROVAL_VERIFIER`) when configured (0.85).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub require_approval_ref: bool,
 }
 
 /// `storage:`. Parsed by hand (`canon_store::storage::StorageConfig::from_yaml`); this is its shape.

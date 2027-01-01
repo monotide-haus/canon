@@ -279,8 +279,22 @@ fn record_violations(
         .is_none_or(str::is_empty)
     {
         report(
-            subject,
+            subject.clone(),
             format!("waives trigger `{trigger_id}` with a blank rationale"),
+        );
+    }
+    if trigger.require_approval_ref
+        && event
+            .approval_ref
+            .as_deref()
+            .map(str::trim)
+            .is_none_or(str::is_empty)
+    {
+        report(
+            subject,
+            format!(
+                "waives trigger `{trigger_id}` without required `approval_ref` (APPROVAL_INVALID)"
+            ),
         );
     }
 }

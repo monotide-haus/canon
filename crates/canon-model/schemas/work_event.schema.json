@@ -1533,6 +1533,20 @@
       "description": "`hand_over`: who holds the work from here on.",
       "type": "object",
       "properties": {
+        "commissioned_by": {
+          "description": "Actor who commissioned this stage hand-over (`--commissioned-by`), enforced when the stage sets `require_work_order` (0.85).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order_ref": {
+          "description": "Work-order reference (`--order-ref`) for this stage hand-over (0.85).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "receipt": {
           "description": "Sealed JSON receipt verified against the target stage's `require_receipt_schema` (0.82).",
           "anyOf": [
@@ -1776,6 +1790,13 @@
             "type": "string"
           }
         },
+        "commissioned_by": {
+          "description": "Actor who commissioned this work (`--commissioned-by`), enforced when `require_work_order` applies (0.85).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "deliverables": {
           "type": "array",
           "items": {
@@ -1837,6 +1858,13 @@
         },
         "off_roadmap": {
           "description": "Why it was opened although no milestone applied (0.68).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order_ref": {
+          "description": "Work-order reference (`--order-ref`), enforced when `require_work_order.require_ref` applies (0.85).",
           "type": [
             "string",
             "null"

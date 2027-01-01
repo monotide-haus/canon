@@ -158,6 +158,12 @@ pub struct WorkflowDoneArgs {
     /// The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`); its id, or 8 or more digits of its short number
     #[arg(long, value_name = "EVENT_ID")]
     pub from: Option<String>,
+    /// Record this step retroactively after a downstream step or change evidence already exists (requires --rationale)
+    #[arg(long)]
+    pub retroactive: bool,
+    /// Why this step is recorded retroactively (one non-empty line; required with --retroactive)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub rationale: Option<String>,
     #[command(flatten)]
     pub writer: EventWriterArgs,
     #[command(flatten)]
@@ -264,6 +270,9 @@ pub struct WorkflowWaiveArgs {
     /// Why the trigger is waived for this change (one non-empty line)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub rationale: String,
+    /// External approval reference authorizing the waiver; required when the trigger sets `require_approval_ref: true`
+    #[arg(long = "approval-ref", value_name = "REF", value_parser = crate::cli::trimmed)]
+    pub approval_ref: Option<String>,
     /// Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it
     #[arg(long = "one-pr")]
     pub one_pr: bool,

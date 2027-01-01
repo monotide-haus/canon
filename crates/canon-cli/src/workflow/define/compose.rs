@@ -219,6 +219,7 @@ impl Definitions {
                 r.names().into_iter().map(str::to_string).collect()
             }),
             verify: entry.verify.clone(),
+            retroactive: entry.retroactive.unwrap_or_default(),
             hands_to: entry.hands_to.clone().unwrap_or_default(),
             defined_in: key.to_string(),
             origin: Origin {
@@ -301,6 +302,9 @@ impl Definitions {
                 }
                 if let Some(v) = &entry.verify {
                     step.verify = Some(v.clone());
+                }
+                if let Some(v) = entry.retroactive {
+                    step.retroactive = v;
                 }
                 if let Some(v) = &entry.hands_to {
                     step.hands_to.clone_from(v);

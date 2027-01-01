@@ -149,6 +149,20 @@ pub struct WorkflowEvent {
     /// `retire`: set when a role decided under a delegation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delegation: Option<ActDelegation>,
+    /// `done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub retroactive: bool,
+    /// `skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_ref: Option<String>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes the field by reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl WorkflowEvent {
@@ -188,6 +202,8 @@ impl WorkflowEvent {
             relay: None,
             quoted_from: None,
             delegation: None,
+            retroactive: false,
+            approval_ref: None,
         }
     }
 }

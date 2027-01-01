@@ -2,6 +2,32 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.0 (2027-01-01)
+
+Add retroactive workflow step detection and per-step policies (`follow-up`, `require-approval`, `disallow`), mechanical work-order authorization (`require_work_order`), fail-closed external directive and sub-part verification (`directives.verifier` / `CANON_DIRECTIVE_VERIFIER`), external approval verification for trigger waivers and stage receipts (`workflows.approval_verifier` / `require_approval_ref` / `CANON_APPROVAL_VERIFIER`), stricter policy approval state tracking and stdout-committed remote idempotency handling, removal of the `prose.ai-vocabulary` rule, consistent governing-change filtering on `--to adopted`, and honoring `status_override.waived` prerequisites during workflow-tagged evidence writes on settled subjects.
+
+### Added
+
+- Workflow step `retroactive` policy (`follow-up`, `require-approval`, `disallow`) and `canon workflows done --retroactive [--rationale <TEXT>]`: automatically detect retroactive step recordings (explicit `--retroactive`, downstream steps already settled, or non-terminal steps recorded after change evidence exists), emit `WORKFLOW_STEP_RETROACTIVE` warnings or refuse under `disallow`/`require-approval`, track unverified retroactive steps in `canon workflows status` (`retroactiveFollowUps`), and clear them upon independent `canon workflows verify --result pass`.
+- `canon.yaml` `workflows.work_stages.<profile>.require_work_order` and `stages[].require_work_order` with `--commissioned-by <ACTOR>` and `--order-ref <REF>` on `canon works open`, `works describe`, and `works hand`: enforce `allowed_commissioners`, `forbid_self_commission`, `require_ref`, and optional Draft 2020-12 JSON Schema validation (`require_schema`), returning `WORK_ORDER_REQUIRED` or `WORK_ORDER_INVALID` on refusal.
+- `canon.yaml` `directives.verifier` and `CANON_DIRECTIVE_VERIFIER`: verify directive and numbered sub-part (`<id>/<part>`) existence on `canon works open` and `works describe` against `registry`, repository-relative `file:<path>`, `http(s)://`, or operator-configured local verifier commands; fail closed with `UPSTREAM_UNAVAILABLE` when unreachable and distinguish `DIRECTIVE_NOT_FOUND` from `DIRECTIVE_PART_NOT_FOUND`.
+- `canon.yaml` `workflows.approval_verifier`, `workflows.triggers[].require_approval_ref`, `workflows.work_stages.<profile>.stages[].approval_verifier`, `CANON_APPROVAL_VERIFIER`, and `canon workflows waive --approval-ref <REF>`: require and externally verify approval references on trigger waivers and stage hand-over receipts (`APPROVAL_INVALID`, `WORK_STAGE_RECEIPT_INVALID`, `UPSTREAM_UNAVAILABLE`) and surface `approvalRef` in `canon workflows status`.
+
+### Changed
+
+- Policy approval loading: when the ledger already contains a `PolicyAssignment` preservation event for the repository but `.canon/policy.approval.json` is missing, report the approval file as unreadable (`POLICY_APPROVAL_CORRUPT`) rather than treating the policy as never approved.
+- Remote idempotency key lifecycle: defer clearing local pending idempotency keys until after stdout output commits, and hold batch write keys until the entire batch finishes printing.
+- `canon briefs check` and `canon gate check`: remove the `prose.ai-vocabulary` brief prose rule.
+
+### Fixed
+
+- `canon subjects move <id> --to adopted`: filter governed changes through `brief::governing` consistently with `shipped` and reopen transitions so unreferenced pending draft changes do not block adoption.
+- `canon evidence add` / `evidence add-all --workflow <wf> --step <step>`: honor workflow prerequisite steps already recorded in an active `adopted` or `shipped` subject's `status_override.waived` list so stale evidence can be refreshed without `WORKFLOW_STEP_OUT_OF_ORDER`.
+
+### Rollback
+
+- Ledger records remain append-only and backward-compatible for reads. To roll back `canon-server`, pin `0.84.0` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.84.0`.
+
 ## 0.84.0 (2027-01-01)
 
 Add the `fix` change kind (`--change-kind fix` and `.canon/policy.yaml` `delegation.kinds: [fix]`), automatic pull-request diff resolution with fail-closed `workflows.triggers` evaluation on `canon gate check --pull-request`, resilient batch `canon directives list <id>...` reporting unregistered IDs in `notFound`, non-empty plus optional Draft 2020-12 JSON Schema validation for prior-art receipts (`require_prior_art_receipt_schema`), actor-scoped stage receipt schemas (`require_receipt_schema_by_actor`), and human-approved `--allow-unshipped` workflow closure (`canon workflows close --allow-unshipped`).

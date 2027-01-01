@@ -15,11 +15,10 @@ use std::process::Output;
 use serde_json::Value;
 use tempfile::TempDir;
 
-const NEW_RULES: [&str; 6] = [
+const NEW_RULES: [&str; 5] = [
     "prose.code-citation",
     "prose.parenthetical",
     "prose.decision-history",
-    "prose.ai-vocabulary",
     "prose.ko-ending",
     "prose.length",
 ];
@@ -743,10 +742,9 @@ fn authoring_brief_check_08_dates_and_decision_notes_are_history_not_behavior() 
     assert!(hits(&judged(None, &waived), "prose.decision-history").is_empty());
 }
 
-/// authoring.brief-check.09: `prose.ai-vocabulary` names the stock word
-/// or metaphor from the closed list of the section's language.
+/// authoring.brief-check.09: stock AI words are no longer flagged (`prose.ai-vocabulary` removed in 0.85).
 #[test]
-fn authoring_brief_check_09_stock_ai_vocabulary_is_named_in_each_language() {
+fn authoring_brief_check_09_stock_ai_vocabulary_rule_is_removed() {
     let en = fixture("good-en-cobalt.md");
     let text = swap(
         &en,
@@ -754,37 +752,14 @@ fn authoring_brief_check_09_stock_ai_vocabulary_is_named_in_each_language() {
         "Leverage a seamless, robust picker as the north star.",
     );
     let report = judged(None, &text);
-    let found = hits(&report, "prose.ai-vocabulary");
-    assert_eq!(found.len(), 1, "one finding per sentence: {report}");
-    assert_eq!(found[0]["section"], "intent");
-    assert!(
-        ["leverag", "seamless", "robust", "north star"]
-            .iter()
-            .any(|w| found[0]["matched"].as_str().unwrap().contains(w)),
-        "{found:?}"
-    );
-    // The plain words next to them are not on the list.
-    let plain = swap(
-        &en,
-        "Show each invitee's busy blocks while the organizer chooses a slot.",
-        "Use a smooth picker that shows every invitee's busy blocks.",
-    );
-    assert!(hits(&judged(None, &plain), "prose.ai-vocabulary").is_empty());
+    assert!(hits(&report, "prose.ai-vocabulary").is_empty());
 
     let ko = swap(
         &fixture("good-ko-lantern.md"),
         "반납 직후 화면과 문자로 영수증을 보여 준다.",
         "원활하고 견고한 반납 경험이 이번 변경의 북극성이다.",
     );
-    let found = hits(&judged(None, &ko), "prose.ai-vocabulary").len();
-    assert_eq!(found, 1);
-    // The ㅂ-irregular adnominal form is caught too.
-    let smooth = swap(
-        &fixture("good-ko-lantern.md"),
-        "반납 직후 화면과 문자로 영수증을 보여 준다.",
-        "매끄러운 화면으로 영수증을 보여 준다.",
-    );
-    assert_eq!(hits(&judged(None, &smooth), "prose.ai-vocabulary").len(), 1);
+    assert!(hits(&judged(None, &ko), "prose.ai-vocabulary").is_empty());
 }
 
 /// authoring.brief-check.10: `prose.ko-ending` flags polite, `~십시오` and
@@ -1107,7 +1082,6 @@ fn authoring_brief_check_13_good_briefs_are_clean_and_bad_briefs_show_every_mech
             "prose.code-citation",
             "prose.parenthetical",
             "prose.decision-history",
-            "prose.ai-vocabulary",
         ] {
             assert!(
                 found.contains(&rule.to_string()),
@@ -1189,11 +1163,7 @@ fn authoring_brief_check_15_a_markdown_table_is_not_measured_as_a_sentence() {
     );
     let report = judged(None, &text);
     let found = rules_in(&report, "detail");
-    for rule in [
-        "prose.decision-history",
-        "prose.code-citation",
-        "prose.ai-vocabulary",
-    ] {
+    for rule in ["prose.decision-history", "prose.code-citation"] {
         assert!(
             found.contains(&rule.to_string()),
             "{rule} missing from {found:?}"

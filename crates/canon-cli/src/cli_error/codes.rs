@@ -100,6 +100,7 @@ pub(crate) const CODES: &[CodeInfo] = &[
     CodeInfo::of("DEPENDENCY_CYCLE_CONFLICT", Condition::Conflict, "recording this dependency edge would introduce a dependency cycle across works; nothing was recorded", "Inspect the cycle named in the error and settle or remove one of the blocking or waiting edges before retrying.", &[]),
     CodeInfo::of("DIRECTIVE_CONFLICT", Condition::Conflict, "the line cannot be written in this repository; the reason says why; nothing was recorded", "Read the hint: it has the call to make, and the repository to make it in.", DIRECTIVE_CONFLICT_REASONS),
     CodeInfo::of("DIRECTIVE_NOT_FOUND", Condition::NotFound, "the directive id is not registered in this repository's directive registry", "Register the directive with `canon directives register`, or run `canon directives list` with no ids.", &[]),
+    CodeInfo::of("DIRECTIVE_PART_NOT_FOUND", Condition::NotFound, "the directive exists, but the requested numbered sub-part (`<id>/<part>`) does not exist in the configured directive verifier or registry; nothing was recorded", "Check the directive's valid part numbers and pass an existing `<id>/<part>` in `--directive`.", &[]),
     CodeInfo::of("DIRECTIVE_PART_REQUIRED", Condition::Required, "the parent directive already has numbered sub-parts on record, so opening a work against the bare parent id is refused; nothing was recorded", "Name the specific numbered sub-part (`<id>/<part>`) in `--directive` instead of the bare parent directive.", &[]),
     CodeInfo::of("DISPATCH_ARGUMENT_INVALID", Condition::Invalid, "a dispatch flag combination is invalid", "Remove the conflicting dispatch flags; see `canon schema` for the command's options.", &[]),
     CodeInfo::of("DISPATCH_CONFLICT", Condition::Conflict, "the dispatch run is in a state that cannot take this command: it was already ended, or it is not running", "Start a new run with `canon runs create` if more work is needed.", DISPATCH_CONFLICT_REASONS),
@@ -345,6 +346,8 @@ pub(crate) const CODES: &[CodeInfo] = &[
     CodeInfo::of("WORK_MILESTONE_REQUIRED", Condition::Required, "a repository whose items the work is about has `roadmap.works: require`, and no milestone of a roadmap names the work or counts one of its items; nothing was recorded", "Name an item that a milestone counts, or add `--off-roadmap <why>`.", &[]),
     CodeInfo::of("WORK_NOT_FOUND", Condition::NotFound, "no work has the id that was given", "`canon works list` shows the works; pass one of those ids.", &[]),
     CodeInfo::of("WORK_OPEN_CONFLICT", Condition::Conflict, "another work on the same thing is being opened at this moment; nothing was recorded", "Run the same command again after the time the error gives: by then the other work is there to be answered.", &[]),
+    CodeInfo::of("WORK_ORDER_INVALID", Condition::Invalid, "a `--commissioned-by` actor or `--order-ref` reference breaks the matched `require_work_order` rule; nothing was recorded", "Check the configured `allowed_commissioners`, `forbid_self_commission`, and `require_schema` rules in `canon.yaml`, then run the command again.", &[]),
+    CodeInfo::of("WORK_ORDER_REQUIRED", Condition::Required, "the matched `workflows.work_stages` profile or stage sets `require_work_order` and `--commissioned-by` or `--order-ref` was omitted; nothing was recorded", "Pass `--commissioned-by <actor>` and `--order-ref <ref>` as required by `canon.yaml`, then run the command again.", &[]),
     CodeInfo::of("WORK_PERFORMER_CONFLICT", Condition::Conflict, "a deliverable names two performers, uses a multi-actor value, or assigns multiple distinct non-review performers under `workflows.single_assignee: true`; nothing was recorded", "Assign one performer per work (or row), or open separate works for each owner.", &[]),
     CodeInfo::of("WORK_PERFORMER_REQUIRED", Condition::Required, "a deliverable names nobody; the message names the row; nothing was recorded", "Pass `--deliver <row>=<actor>`, or `--deliver <row>=none` when the work does not need the row.", &[]),
     CodeInfo::of("WORK_PRIVATE_DENIED", Condition::Denied, "a private work needs a canon server that keeps a backup folder, and there is none here; nothing was recorded", "Open the work without `--private`, or on a server whose settings name a backup folder.", &[]),
@@ -827,6 +830,11 @@ pub(crate) const WARNINGS: &[WarningInfo] = &[
         code: "WORKFLOW_STEP_CONFLICT",
         meaning: "the change's progress does not allow the event or tag: a step it `requires` is still pending (reason `WORKFLOW_STEP_OUT_OF_ORDER`, also a `verify` of a step with no `done`), or `workflows skip` named a selected step that is not skippable (reason `WORKFLOW_STEP_NOT_SKIPPABLE`); the message names the step; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
         fix: "Settle the step the message names; a step skipped against its definition fails `canon gate check` after the mode ends until it is done.",
+    },
+    WarningInfo {
+        code: "WORKFLOW_STEP_RETROACTIVE",
+        meaning: "`workflows done` recorded a step retroactively (explicit `--retroactive`, after a downstream step was already settled, or on a non-terminal step after change evidence already exists); the step is queued in `retroactiveFollowUps` on `canon workflows status` until independently verified",
+        fix: "Have another session run `canon workflows verify <change> --workflow <wf> --step <step> --result pass` to clear the retroactive follow-up.",
     },
     WarningInfo {
         code: "WORKFLOW_SUBJECT_SHIPPED",

@@ -47,6 +47,13 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
     if let Some(receipt) = &args.receipt {
         asked["receipt"] = receipt.to_string_lossy().as_ref().into();
     }
+    if let Some(commissioned_by) = &args.commissioned_by {
+        asked["commissionedBy"] = commissioned_by.as_str().into();
+    }
+    if let Some(order_ref) = &args.order_ref {
+        asked["orderRef"] = order_ref.as_str().into();
+    }
+    super::work_order::check_args(args.commissioned_by.as_deref(), args.order_ref.as_deref())?;
     let mut call = Call::begin(
         &args.repo,
         &args.author,
@@ -68,13 +75,73 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
             args.stage.as_deref(),
             "/receiver",
         )?;
-        let receipt = super::stage_receipt::validate_hand_stage_receipt(
+        super::work_order::validate_hand(
+            place,
+            found,
+            handed_stage.as_deref().or(args.stage.as_deref()),
+            &args.receiver,
+            args.commissioned_by.as_deref(),
+            args.order_ref.as_deref(),
+        )?;
+        let (receipt, pending_approval) = super::stage_receipt::validate_hand_stage_receipt(
             place,
             found,
             handed_stage.as_deref().or(args.stage.as_deref()),
             &args.receiver,
             args.receipt.as_deref(),
         )?;
+        if let Some(pending) = pending_approval {
+            use crate::workflow::approval_verifier::{
+                ReceiptApprovalError, verify_stage_receipt_approval,
+            };
+            if let Err(err) = verify_stage_receipt_approval(
+                &pending.repo,
+                &pending.verifier_spec,
+                &pending.parsed,
+            ) {
+                return Err(match err {
+                    ReceiptApprovalError::MissingRef => at(
+                        refused(
+                            "WORK_STAGE_RECEIPT_INVALID",
+                            format!(
+                                "stage `{}` configures `approval_verifier`, so the receipt must include a non-empty `approval_ref` (or `approvalRef` / `ticket`) field",
+                                pending.stage_id
+                            ),
+                        ),
+                        "/receipt",
+                    )
+                    .hint(atip::Hint::text(
+                        "include `approval_ref` (or `ticket`) in the receipt JSON and run `canon works hand` again",
+                    )),
+                    ReceiptApprovalError::Rejected { reference, why } => at(
+                        refused(
+                            "WORK_STAGE_RECEIPT_INVALID",
+                            format!(
+                                "receipt approval reference `{reference}` for stage `{}` was rejected: {why}",
+                                pending.stage_id
+                            ),
+                        ),
+                        "/receipt",
+                    )
+                    .hint(atip::Hint::text(
+                        "record an approved external reference in the receipt JSON and retry",
+                    )),
+                    ReceiptApprovalError::Unavailable { reference, why } => at(
+                        refused(
+                            "UPSTREAM_UNAVAILABLE",
+                            format!(
+                                "could not verify receipt approval reference `{reference}` for stage `{}`: {why}",
+                                pending.stage_id
+                            ),
+                        ),
+                        "/receipt",
+                    )
+                    .hint(atip::Hint::text(
+                        "check `approval_verifier` / `CANON_APPROVAL_VERIFIER` availability and retry",
+                    )),
+                });
+            }
+        }
         let list = view::list(found);
         if let Some((file, states)) = &states {
             lines::of_list(list, states, file)?;
@@ -99,6 +166,8 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
             to: args.receiver.clone(),
             stage: handed_stage,
             receipt,
+            commissioned_by: args.commissioned_by.clone(),
+            order_ref: args.order_ref.clone(),
             how: HandOver::Given {
                 brief,
                 rows: view::left(list, &states),

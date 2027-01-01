@@ -874,6 +874,12 @@ fn asked_for(
     if let Some(receipt) = &args.prior_art_receipt {
         asked["priorArtReceipt"] = receipt.to_string_lossy().as_ref().into();
     }
+    if let Some(c) = &args.commissioned_by {
+        asked["commissionedBy"] = c.as_str().into();
+    }
+    if let Some(r) = &args.order_ref {
+        asked["orderRef"] = r.as_str().into();
+    }
     asked
 }
 
@@ -1048,6 +1054,17 @@ pub(crate) fn open(
             &wf_config,
             &deliverables,
             &args.stage_owner,
+        )?;
+        super::work_order::validate_open(
+            &place.repo,
+            &wf_config,
+            args.surface.as_deref(),
+            kind,
+            &caller.actor,
+            &validated_stages.stages,
+            &deliverables,
+            args.commissioned_by.as_deref(),
+            args.order_ref.as_deref(),
         )?;
     }
     let search = if there.is_some() {
@@ -1276,6 +1293,8 @@ pub(crate) fn open(
         stages: validated_stages.stages,
         intake: validated_stages.intake,
         prior_art_receipt: validated_stages.prior_art_receipt,
+        commissioned_by: args.commissioned_by.clone(),
+        order_ref: args.order_ref.clone(),
     });
     let content = if there.is_some() {
         WorkContent::Describe(opening)
@@ -1380,101 +1399,7 @@ fn note(place: &mut Place, id: &str, asked: &Asked, before: &Comparison) -> Resu
     tx.commit().map_err(|error| db_error(&error.into()))
 }
 
-pub(crate) fn say(report: &WorkOpenReport, done: &str) {
-    crate::say!(
-        false,
-        "{done} {}  {} ({}){}",
-        report.id,
-        report.title,
-        report.kind.as_str(),
-        match report.hold {
-            Some(hold) if report.this_folder_alone => format!(
-                ". You hold it (number {hold}); no server keeps it, so it is known in this folder alone"
-            ),
-            Some(hold) => format!(". You hold it (number {hold})"),
-            None if done == "opened" => ". Nobody holds it".to_string(),
-            None => ". You do not hold it".to_string(),
-        }
-    );
-    if let Some(rows) = &report.rows {
-        crate::say!(
-            false,
-            "rows after {}: {} open, {} changed{}",
-            rows.names(),
-            rows.open,
-            rows.changed,
-            match rows.cannot_be_told {
-                0 => String::new(),
-                rows => format!(
-                    "; {rows} finished ones have no version, so canon cannot tell whether they changed and left them out"
-                ),
-            }
-        );
-    }
-    if !report.not_verified.is_empty() {
-        crate::say!(
-            false,
-            "nobody could look whether these are there, since this server does not have their repository: {}",
-            report.not_verified.join(", ")
-        );
-    }
-    for held in &report.shown {
-        crate::say!(
-            false,
-            "see also {}. Shared: {}",
-            view::text(&held.work),
-            held.shared.join("; ")
-        );
-    }
-    if let Some(same) = &report.same_words {
-        for work in &same.works {
-            crate::say!(
-                false,
-                "see also {}. The same words: {}",
-                view::text(work),
-                same.words.join(" ")
-            );
-        }
-        if let Some(more) = same.more {
-            crate::say!(
-                false,
-                "{more} more with these words: `canon works search` shows them"
-            );
-        }
-    }
-    for out in &report.not_compared {
-        crate::say!(
-            false,
-            "not compared: {}{}: {}",
-            out.repository,
-            out.source
-                .as_ref()
-                .or(out.work.as_ref())
-                .map_or_default(|part| format!(", {part}")),
-            out.reason
-        );
-    }
-    for repository in &report.private_overlap_in {
-        crate::say!(
-            false,
-            "{repository} has a private work about the same thing; whoever may write there can say more"
-        );
-    }
-    if let Some(closed) = report.closed_repositories {
-        crate::say!(
-            false,
-            "{closed} repositories you may not read{}{}",
-            if report.overlap_there {
-                "; one of them has a work about the same thing"
-            } else {
-                ""
-            },
-            report
-                .not_compared_there
-                .map_or_default(|count| format!("; {count} part(s) of them were not compared"))
-        );
-    }
-}
+pub(crate) use super::view::say_open as say;
 
 pub(crate) fn run(args: &WorkOpenArgs) -> u8 {
     match open(args, None) {

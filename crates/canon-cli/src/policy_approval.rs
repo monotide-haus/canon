@@ -204,6 +204,42 @@ fn require_sound_lint(policy: &str) -> Result<(), crate::cli_error::CliError> {
     }))
 }
 
+/// Whether `.canon/ledger/kind=preservation_event` already holds a successful `policy assignment`
+/// record, meaning `.canon/policy.approval.json` existed before and is now missing. Fails closed
+/// (`Err`) when the preservation-event ledger exists but cannot be read cleanly.
+fn has_prior_policy_approval(repo: &Path) -> Result<bool, String> {
+    let ledger = repo.join(canon_store::storage::LEDGER_ROOT);
+    let pe_dir = ledger.join("kind=preservation_event");
+    if !pe_dir.exists() {
+        return Ok(false);
+    }
+    let tier = canon_store::git_tier::GitTier::new(&ledger);
+    let mut found = false;
+    let mut read_error: Option<String> = None;
+    tier.preservation_events(|res| match res {
+        Ok(event) => {
+            if event.event_type == PreservationEventType::PolicyAssignment
+                && event.outcome == PreservationOutcome::Success
+            {
+                found = true;
+            }
+        }
+        Err(err) => {
+            if read_error.is_none() {
+                read_error = Some(err.to_string());
+            }
+        }
+    })
+    .map_err(|err| err.to_string())?;
+    if found {
+        return Ok(true);
+    }
+    if let Some(err) = read_error {
+        return Err(format!("could not read preservation_event ledger: {err}"));
+    }
+    Ok(false)
+}
+
 /// Read the policy and its approval under an already-resolved repo root.
 pub fn approval_state(repo: &Path) -> ApprovalState {
     let policy = canon_store::git_tier::read_counted(&repo.join(paths::POLICY_FILE)).ok();
@@ -211,7 +247,21 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return if policy.is_some() {
-                ApprovalState::Unapproved
+                match has_prior_policy_approval(repo) {
+                    Ok(true) => ApprovalState::Unreadable {
+                        detail: format!(
+                            "{} is missing after an earlier policy approval recorded in the ledger",
+                            paths::POLICY_APPROVAL_FILE
+                        ),
+                    },
+                    Ok(false) => ApprovalState::Unapproved,
+                    Err(err) => ApprovalState::Unreadable {
+                        detail: format!(
+                            "{} is missing and prior policy approval history could not be verified: {err}",
+                            paths::POLICY_APPROVAL_FILE
+                        ),
+                    },
+                }
             } else {
                 ApprovalState::NoPolicy
             };
