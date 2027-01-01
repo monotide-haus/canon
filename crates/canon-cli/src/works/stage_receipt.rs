@@ -379,7 +379,7 @@ pub(crate) fn validate_close_receipt(
     }
 }
 
-/// Latest sealed receipt recorded via `works hand --stage <stage_id> --receipt <path>`.
+/// Sealed receipt of the latest `works hand --stage <stage_id>` hand-over.
 pub(crate) fn sealed_stage_receipt<'a>(
     found: &'a Found,
     stage_id: &str,
@@ -387,9 +387,8 @@ pub(crate) fn sealed_stage_receipt<'a>(
     for event in found.work.events.iter().rev() {
         if let WorkContent::HandOver(hand) = &event.content
             && hand.stage.as_deref() == Some(stage_id)
-            && let Some(receipt) = &hand.receipt
         {
-            return Some(receipt);
+            return hand.receipt.as_ref();
         }
     }
     None

@@ -1134,7 +1134,7 @@ fn evaluate_dispatch_inner(
         );
         let hint = format!(
             "hand the work into stage `{}` with `canon works hand {} --receiver {} --stage {} --receipt <path> --file <brief>` before dispatching",
-            assigned.stage, found.id, assigned.owner, assigned.stage
+            assigned.stage, found.id, actor, assigned.stage
         );
         (
             Some(DispatchDenyKind::ReceiptMissing),

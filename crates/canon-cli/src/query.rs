@@ -456,22 +456,12 @@ pub(crate) fn current_of<R: Borrow<RawRecord>>(kind: RecordKind, records: Vec<R>
 ///   re-import appends another, so a change adopted by two subjects
 ///   would otherwise read as one row per version. Folded, it reads as
 ///   its one current version listing every subject, as the gate reads it.
-/// - `change_state` (0.42): each `canon changes defer|drop|reopen` appends a
-///   version for the change (natural key: the change id); the latest is the
-///   change's current state and the earlier ones are `--history`.
-/// - `scenario_state` (0.84): `canon scenarios amend` appends a correction
-///   version for the scenario (natural key: `{project_id}_{scenario_id}`);
-///   the latest is the scenario's current state and earlier versions are `--history`.
+/// - `change_state` (0.42): latest `defer|drop|reopen` version per change id.
+/// - `scenario_state` (0.84): latest `amend|retire|supersede` version per `{project_id}_{scenario_id}`.
 ///
-/// KIND-gated for [`fold_progress_kind`]'s stated reason, and by the
-/// same trade-off: a kind that gains a re-writing verb must be added
-/// here or its `canon query` result regresses to N-independent-versions.
-///
-/// `review` is deliberately ABSENT and is not an oversight: the pin is not
-/// in its name (0.30 R2), so two attestations of one scenario at two
-/// commits are two records under one key prefix, told apart by digest —
-/// both are history to read, not versions of one. Folding by key would
-/// silently drop every attestation but the newest.
+/// KIND-gated like [`fold_progress_kind`]: a kind with a rewriting verb must be added here.
+/// `review` is deliberately absent (0.30 R2): two attestations at different commits share a key prefix
+/// and must both remain visible rather than folding to only the newest.
 fn fold_rewritten_kind<R: Borrow<RawRecord>>(kind: RecordKind, records: Vec<R>) -> Vec<R> {
     if !matches!(
         kind,

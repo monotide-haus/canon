@@ -108,7 +108,7 @@ fn rationale_of<'a>(call: &CloseCall<'a>) -> Result<&'a str, CliError> {
             .reason("VALIDATOR")
             .field("/rationale")
             .hint(atip::Hint::text(
-                "pass --rationale \"<why the workflow is closed on this already-shipped change>\"",
+                "pass --rationale \"<why the workflow is closed on these changes>\"",
             ))
         })
 }
