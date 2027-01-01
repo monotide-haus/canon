@@ -218,6 +218,7 @@
 {"id": "release", "concept": "mode: release-scoped trust check"}
 {"id": "release-repo", "valueName": "NAME", "concept": "repository whose release shipped, as <owner>/<name>"}
 {"id": "release-version", "valueName": "NAME", "concept": "released semantic version satisfying standing release waits"}
+{"id": "remove-directive", "valueName": "ID", "concept": "directive id to detach from a work via append-only alignment"}
 {"id": "replaced-by", "valueName": "CHANGE_ID", "concept": "the change that replaced this one"}
 {"id": "repo", "valueName": "DIR", "concept": "repository to act on"}
 {"id": "repo-name", "valueName": "NAME", "concept": "repository segment of a regime key"}
