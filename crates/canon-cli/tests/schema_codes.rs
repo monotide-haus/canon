@@ -603,6 +603,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
+    ("works/decision_verifier.rs", &["works close"]),
     ("works/closing_report.rs", &["works close", "works verify"]),
     ("works/closing_query.rs", &["works report"]),
     ("works/describe.rs", &["works describe"]),

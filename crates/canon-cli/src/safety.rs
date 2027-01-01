@@ -118,7 +118,7 @@ impl SafetyArgs {
 pub(crate) fn words_of(operation: &str) -> &'static [&'static str] {
     match operation {
         "migrate" => &RELAY_ARGUMENTS,
-        "workflows.retire" | "findings.settle" => &DECISION_ARGUMENTS,
+        "workflows.retire" | "workflows.close" | "findings.settle" => &DECISION_ARGUMENTS,
         _ => &[],
     }
 }
@@ -458,7 +458,10 @@ fn step_arguments(operation: &str, mut arguments: Map<String, Value>) -> Map<Str
         arguments.retain(|name, _| !RELAY_ARGUMENTS.contains(&name.as_str()));
     }
     // A decision's step is a person's to run: it repeats the request, and not who the environment says is reading it.
-    if matches!(operation, "workflows.retire" | "findings.settle") {
+    if matches!(
+        operation,
+        "workflows.retire" | "workflows.close" | "findings.settle"
+    ) {
         arguments.retain(|name, _| {
             !matches!(name.as_str(), "actor" | "session") || crate::call::gave(name)
         });

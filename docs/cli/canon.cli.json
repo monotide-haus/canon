@@ -20176,7 +20176,7 @@
               "dryRun": {
                 "type": "boolean"
               },
-              "items": {
+              "links": {
                 "items": {
                   "$ref": "#/schemas/MigratedLinkItem"
                 },
@@ -20214,7 +20214,7 @@
               "skippedAlreadyLinked",
               "skippedMissingWork",
               "skippedInvalid",
-              "items"
+              "links"
             ],
             "type": "object"
           },
@@ -20258,7 +20258,7 @@
               "dryRun": {
                 "type": "boolean"
               },
-              "items": {
+              "links": {
                 "items": {
                   "$ref": "#/schemas/MigratedLinkItem"
                 },
@@ -20313,7 +20313,7 @@
               "skippedAlreadyLinked",
               "skippedMissingWork",
               "skippedInvalid",
-              "items"
+              "links"
             ],
             "title": "DirectiveMigrateLinksReport",
             "type": "object"

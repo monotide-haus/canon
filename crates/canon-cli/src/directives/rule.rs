@@ -752,6 +752,7 @@ impl Known {
                     .insert(index);
             }
         }
+        let any_unknown = parts.iter().any(|(_, s)| *s == DirectiveState::Unknown);
         let mut gap_states = Vec::new();
         for (parent, indices) in child_indices_by_parent {
             let Some(&max_index) = indices.iter().next_back() else {
@@ -763,17 +764,18 @@ impl Known {
                 let gap = format!("{parent}/{missing}");
                 if !self.named.contains_key(&gap) {
                     let of_gap = self.own(&gap);
-                    gap_states.push(self.if_all_was_read(of_gap.state, self.closed(&gap)));
+                    let raw = self.if_all_was_read(of_gap.state, self.closed(&gap));
+                    gap_states.push(if any_unknown && raw == DirectiveState::Open {
+                        DirectiveState::Unknown
+                    } else {
+                        raw
+                    });
                 }
             }
         }
-        let least_known = OF_PARTS
-            .into_iter()
-            .find(|state| parts.iter().any(|(_, of_part)| of_part == state));
-        let least = least_known.or_else(|| {
-            OF_PARTS
-                .into_iter()
-                .find(|state| gap_states.iter().any(|of_gap| of_gap == state))
+        let least = OF_PARTS.into_iter().find(|state| {
+            parts.iter().any(|(_, of_part)| of_part == state)
+                || gap_states.iter().any(|of_gap| of_gap == state)
         });
         let closed = self.closed(number);
         let state = self.if_all_was_read(least.unwrap_or(own.state), closed);

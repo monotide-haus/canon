@@ -90,7 +90,7 @@
       "sh",
       "-eu",
       "-c",
-      "# Two repositories for a batch of closings that passes judgement and stops at a write: the second cannot hold the record, a file stands where the folder of the records goes.\nfor s in closing-seed unwritable-seed; do d=\"$s/.canon/specs/kind=feature/area=auth\"; mkdir -p \"$d\"; git init -q -b main \"$s\"; printf 'storage: { mode: local, attachments: git }\\n' > \"$s/canon.yaml\"; { printf 'Feature: login\\n'; for n in 1 2 3; do printf '\\n  @auth.login.0%s\\n  Scenario: Closing %s\\n    Given a login page\\n' $n $n; done; } > \"$d/login.feature\"; done; mkdir -p unwritable-seed/.canon/ledger; : > unwritable-seed/.canon/ledger/kind=scenario_state; for s in closing-seed unwritable-seed; do git -C \"$s\" add . && git -C \"$s\" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture; done"
+      "# Two repositories for a batch of closings that passes judgement and stops at a write: the second cannot hold the record, a file stands where the folder of the records goes.\nfor s in closing-seed unwritable-seed; do d=\"$s/.canon/specs/kind=feature/area=auth\"; mkdir -p \"$d\"; git init -q -b main \"$s\"; printf 'storage: { mode: local, attachments: git }\\n' > \"$s/canon.yaml\"; { printf 'Feature: login\\n'; for n in 1 2 3 4; do printf '\\n  @auth.login.0%s\\n  Scenario: Closing %s\\n    Given a login page\\n' $n $n; done; } > \"$d/login.feature\"; done; mkdir -p unwritable-seed/.canon/ledger; : > unwritable-seed/.canon/ledger/kind=scenario_state; for s in closing-seed unwritable-seed; do git -C \"$s\" add . && git -C \"$s\" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture; done"
     ],
     [
       "sh",
@@ -248,7 +248,7 @@
     {"operation": "subjects.move", "arguments": {"repo": "close-seed", "id": "alpha", "to": "adopted", "reason": "Fixture adopted for workflow close"}},
     {"operation": "changes.create", "arguments": {"repo": "close-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "workflows.done", "arguments": {"repo": "close-seed", "change": "add-login", "workflow": "closed@1.0.0", "step": "build", "actor": "fixture-implementer", "session": "fixture-implementer-session"}},
-    {"operation": "scenarios.retire", "arguments": {"repo": "closing-seed", "id": "auth.login.03", "reason": "Fixture retirement for amend", "ref": ["fixture decision"], "approver": "Fixture owner"}}
+    {"operation": "scenarios.retire", "arguments": {"repo": "closing-seed", "id": "auth.login.04", "reason": "Fixture retirement for amend", "ref": ["fixture decision"], "approver": "Fixture owner"}}
   ],
   "timeoutSeconds": 120,
   "probe": {
@@ -1381,7 +1381,7 @@
         {
           "input": [
             {
-              "id": "auth.login.03",
+              "id": "auth.login.04",
               "reason": "Fixture approver correction",
               "ref": [
                 "fixture decision"
@@ -1390,13 +1390,13 @@
               "repo": "closing-seed"
             },
             {
-              "id": "auth.login.03",
+              "id": "auth.login.04",
               "reason": "Fixture approver correction",
               "ref": [
                 "fixture decision"
               ],
               "approver": "Fixture owner",
-              "repo": "unwritable-seed"
+              "repo": "fixture-doc.md"
             }
           ],
           "index": 1
@@ -1406,7 +1406,7 @@
         {
           "operation": "scenarios.amend",
           "arguments": {
-            "id": "auth.login.03",
+            "id": "auth.login.04",
             "reason": "Fixture approver correction",
             "ref": [
               "fixture decision"

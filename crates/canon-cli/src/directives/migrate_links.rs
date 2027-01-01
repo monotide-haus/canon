@@ -67,7 +67,7 @@ pub struct DirectiveMigrateLinksReport {
     pub skipped_invalid: usize,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub dry_run: bool,
-    pub items: Vec<MigratedLinkItem>,
+    pub links: Vec<MigratedLinkItem>,
 }
 
 impl Report for DirectiveMigrateLinksReport {}
@@ -178,7 +178,7 @@ fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksRepo
         skipped_missing_work: 0,
         skipped_invalid: 0,
         dry_run: call.dry_run,
-        items: Vec::with_capacity(entries.len()),
+        links: Vec::with_capacity(entries.len()),
     };
 
     for entry in entries {
@@ -199,7 +199,7 @@ fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksRepo
 
         if let Err(err) = super::check_number("/directive", &directive) {
             report.skipped_invalid += 1;
-            report.items.push(MigratedLinkItem {
+            report.links.push(MigratedLinkItem {
                 directive,
                 work,
                 repository,
@@ -211,7 +211,7 @@ fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksRepo
         }
         if work.is_empty() || work.chars().any(|c| c.is_whitespace() || c.is_control()) {
             report.skipped_invalid += 1;
-            report.items.push(MigratedLinkItem {
+            report.links.push(MigratedLinkItem {
                 directive,
                 work,
                 repository,
@@ -224,7 +224,7 @@ fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksRepo
 
         let Some(repos) = works_map.get(&work) else {
             report.skipped_missing_work += 1;
-            report.items.push(MigratedLinkItem {
+            report.links.push(MigratedLinkItem {
                 directive,
                 work,
                 repository,
@@ -239,7 +239,7 @@ fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksRepo
         {
             let detail = format!("work id not found in repository `{want_repo}`");
             report.skipped_missing_work += 1;
-            report.items.push(MigratedLinkItem {
+            report.links.push(MigratedLinkItem {
                 directive,
                 work,
                 repository,
@@ -261,7 +261,7 @@ fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksRepo
                 || line_links.contains(&(directive.clone(), work.clone(), None));
         if already_direct || already_line {
             report.skipped_already_linked += 1;
-            report.items.push(MigratedLinkItem {
+            report.links.push(MigratedLinkItem {
                 directive,
                 work,
                 repository,
@@ -288,7 +288,7 @@ fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksRepo
         }
         line_links.insert((directive.clone(), work.clone(), repository.clone()));
         report.migrated += 1;
-        report.items.push(MigratedLinkItem {
+        report.links.push(MigratedLinkItem {
             directive,
             work,
             repository,
