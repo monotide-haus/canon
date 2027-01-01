@@ -18,7 +18,7 @@ name: Test
 #   files are affected.
 # - A `release/` pull request of this repository, `push` (`main`) and `workflow_dispatch`
 #   run the complete verification suite without skipping any test: `rust`
-#   (`monotide-haus/ci rust.yml`), `offline` (the offline tests in two partitions
+#   (`monotide-haus/ci rust.yml`), `offline` (the offline tests in four partitions
 #   inside a network namespace + callgrind dev start cost + fresh-HOME DuckDB +
 #   three callers + released 0.50.0), `corpus` (canon gate + the
 #   tests that read the records and the changelog), `witness` (T9 output coverage
@@ -456,7 +456,7 @@ jobs:
         run: |
           set -euo pipefail
           read -r -a test_args <<< "$CHANGED_TESTS"
-          args=(--locked --offline --workspace --partition "count:${PARTITION}/4" --no-tests=pass)
+          args=(--locked --offline --workspace --partition "hash:${PARTITION}/4" --no-tests=pass)
           if [ -z "$CACHE" ]; then args+=(--config 'profile.dev.package."*".opt-level=0'); fi
           cargo nextest run "${args[@]}" "${test_args[@]}"
   # Fast PR ATIP check: L2 `--static` against `docs/cli/canon.cli.json` and the
@@ -510,18 +510,18 @@ jobs:
       nextest-partitions: 4
 
   # Full offline suite under canon-only conditions: every test but the ones of
-  # `corpus` across two partitions in a network namespace, fresh HOME DuckDB
+  # `corpus` across four partitions in a network namespace, fresh HOME DuckDB
   # tests, three callers, released 0.50.0, output witness (T9)
   # and dev start cost.
   offline:
-    name: canon-only conditions, partition ${{ matrix.partition }}/2 (no network, fresh HOME, callers, start cost)
+    name: canon-only conditions, partition ${{ matrix.partition }}/4 (no network, fresh HOME, callers, start cost)
     needs: plan
     if: needs.plan.outputs.suite == 'run'
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
-        partition: [1, 2]
+        partition: [1, 2, 3, 4]
     timeout-minutes: 95
     concurrency:
       group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-offline-${{ matrix.partition }}
@@ -606,7 +606,7 @@ jobs:
           : "${CANON_TEST_DUCKLAKE:?setup-duckdb names the folder of the DuckDB of the server image}"
           mkdir -p "$CANON_WITNESS_DIR"
           corpus=$(python3 scripts/ci_reuse.py corpus-tests filter)
-          scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast --partition "hash:$PARTITION/2" -E "$SKIPS and not ($corpus)"
+          scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast --partition "hash:$PARTITION/4" -E "$SKIPS and not ($corpus)"
           if [ "$PARTITION" = 1 ]; then
             scripts/ci-no-network.sh cargo test --workspace --doc --locked --offline
             scripts/ci-no-network.sh cargo test -p canon-cli --locked --offline --test no_network -- --ignored
@@ -645,7 +645,7 @@ jobs:
           overwrite: true
 
       - name: unit tests under three callers
-        if: matrix.partition == 2
+        if: matrix.partition == 3
         run: |
           env -u CANON_ROLE -u CANON_ACTOR cargo test -p canon-cli --lib --locked --offline
           env CANON_ROLE=implementer CANON_ACTOR=impl-someone cargo test -p canon-cli --lib --locked --offline
@@ -858,7 +858,7 @@ jobs:
       - name: Every leg handed over a record
         run: |
           set -euo pipefail
-          for leg in 1 2 corpus; do
+          for leg in 1 2 3 4 corpus; do
             test -s "$RUNNER_TEMP/canon-witness/leg-$leg.ndjson" || { echo "::error::the record of leg $leg is missing or empty"; exit 1; }
           done
 
@@ -1208,27 +1208,51 @@ jobs:
         if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true'
         uses: ./.github/actions/setup-duckdb
 
-      - name: Build dashboard app (when dashboard changed)
-        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true'
-        run: bun run --cwd packages/dashboard build
-
-      - name: bun test (dashboard)
-        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true'
-        working-directory: packages/dashboard
-        run: bun test
-
-      - name: rhei lint, the colour rules (when website changed)
-        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.website_changed == 'true'
-        run: bun run --cwd packages/website check
-
-      - name: Build website (when website changed)
-        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.website_changed == 'true'
-        run: bun run --cwd packages/website build
-
-      - name: bun test (website)
-        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.website_changed == 'true'
-        working-directory: packages/website
-        run: bun test
+      - name: Build and test dashboard and website in parallel (when changed)
+        if: needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true' || needs.scope.outputs.website_changed == 'true'
+        env:
+          RUN_DASHBOARD: ${{ needs.plan.outputs.suite == 'run' || needs.scope.outputs.dashboard_changed == 'true' }}
+          RUN_WEBSITE: ${{ needs.plan.outputs.suite == 'run' || needs.scope.outputs.website_changed == 'true' }}
+        run: |
+          set -euo pipefail
+          dash_pid=""
+          web_pid=""
+          dash_log="$RUNNER_TEMP/dashboard-test.log"
+          web_log="$RUNNER_TEMP/website-test.log"
+          if [ "$RUN_DASHBOARD" = "true" ]; then
+            (
+              set -euo pipefail
+              bun run --cwd packages/dashboard build
+              cd packages/dashboard && bun test
+            ) > "$dash_log" 2>&1 &
+            dash_pid=$!
+          fi
+          if [ "$RUN_WEBSITE" = "true" ]; then
+            (
+              set -euo pipefail
+              bun run --cwd packages/website check
+              bun run --cwd packages/website build
+              cd packages/website && bun test
+            ) > "$web_log" 2>&1 &
+            web_pid=$!
+          fi
+          dash_rc=0
+          web_rc=0
+          if [ -n "$dash_pid" ]; then
+            wait "$dash_pid" || dash_rc=$?
+            echo "::group::dashboard build and tests (exit $dash_rc)"
+            cat "$dash_log"
+            echo "::endgroup::"
+          fi
+          if [ -n "$web_pid" ]; then
+            wait "$web_pid" || web_rc=$?
+            echo "::group::website check, build, and tests (exit $web_rc)"
+            cat "$web_log"
+            echo "::endgroup::"
+          fi
+          if [ "$dash_rc" -ne 0 ] || [ "$web_rc" -ne 0 ]; then
+            exit 1
+          fi
 
   platformer:
     name: examples/platformer (bun test, one test per scenario)
