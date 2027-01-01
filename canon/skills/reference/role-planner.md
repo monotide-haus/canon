@@ -70,7 +70,7 @@ canon briefs list --json
 ```
 ```text
 # Write .canon/changes/<slug>/brief.md, import it, and adopt it into a subject
-usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> [--change-kind <feature|chore>] [--session <SESSION_ID>]
+usage: canon changes create --id <ID> --subject <SUBJECT_ID> --title <TEXT> --actor <ACTOR_ID> [--change-kind <feature|chore|fix>] [--session <SESSION_ID>]
 ```
 ```bash
 canon changes create --id add-search --subject demo --title "Add search" --actor planner-1 --session 0f3a9c --json
