@@ -2,6 +2,19 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.1 (2027-01-01)
+
+Parallelize `canon-server` GitHub check-run workers across repositories while preserving per-repository serialization, and make the external directive verifier fail open with an explicit unverified marker when the upstream verifier is unavailable.
+
+### Changed
+
+- `canon-server` GitHub check-run worker (`crates/canon-server/src/checks/`): run a bounded worker pool (`2..=8` threads, scaled to available CPU cores) with per-repository `busy` serialization and lock-free GitHub API pacing so slow gate judgments or write bursts in one repository never starve check-run updates for other repositories.
+- External directive verifier (`CANON_DIRECTIVE_VERIFIER` / `directives.verifier`): refuse opening only on definite absence (`DIRECTIVE_NOT_FOUND` on HTTP 404/410 or registry/file miss, and `DIRECTIVE_PART_NOT_FOUND` when a numbered sub-part does not exist) or security-boundary violations; when the verifier cannot answer (HTTP 401/5xx, timeout, network error, missing metadata, or unreadable file), open the work, record `unverified_directives` on `WorkOpening` (surfaced as `unverifiedDirectives` on `canon works open`, `works describe`, and `works get`), and emit a `DIRECTIVE_UNVERIFIED` warning.
+
+### Rollback
+
+- Ledger records remain append-only and backward-compatible for reads. To roll back `canon-server`, pin `0.85.0` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.0`.
+
 ## 0.85.0 (2027-01-01)
 
 Add retroactive workflow step detection and per-step policies (`follow-up`, `require-approval`, `disallow`), mechanical work-order authorization (`require_work_order`), fail-closed external directive and sub-part verification (`directives.verifier` / `CANON_DIRECTIVE_VERIFIER`), external approval verification for trigger waivers and stage receipts (`workflows.approval_verifier` / `require_approval_ref` / `CANON_APPROVAL_VERIFIER`), stricter policy approval state tracking and stdout-committed remote idempotency handling, removal of the `prose.ai-vocabulary` rule, consistent governing-change filtering on `--to adopted`, and honoring `status_override.waived` prerequisites during workflow-tagged evidence writes on settled subjects.

@@ -2,8 +2,9 @@
 //! 1. `require_work_order` mechanical gate on profiles (`works open` / `works describe`) and stages
 //!    (`works hand`): `allowed_commissioners`, `forbid_self_commission`, `require_ref`, `require_schema`.
 //! 2. Directive & part existence verifier (`directives.verifier: file:...` and `registry`):
-//!    `DIRECTIVE_NOT_FOUND`, `DIRECTIVE_PART_NOT_FOUND` (e.g. `/97`), fail-closed `UPSTREAM_UNAVAILABLE`,
-//!    and accepting valid `/2` when no works exist on `/2` yet.
+//!    `DIRECTIVE_NOT_FOUND`, `DIRECTIVE_PART_NOT_FOUND` (e.g. `/97`), fail-open with
+//!    `DIRECTIVE_UNVERIFIED` + `unverifiedDirectives` when the verifier is unavailable (e.g. missing
+//!    file, HTTP 401/503, unreachable server), and accepting valid `/2` when no works exist on `/2` yet.
 //! 3. Stage receipt `approval_verifier` on `works hand`: missing receipt, missing ref, rejected ref,
 //!    and approved ref.
 //! 4. Missing `.canon/policy.approval.json` after a prior `PolicyAssignment` preservation event
@@ -58,7 +59,7 @@ fn init_repo_with_yaml(canon_yaml: &str) -> TempDir {
     fs::create_dir_all(dir.path().join("docs")).expect("mkdir docs");
     fs::write(
         dir.path().join("docs/design.md"),
-        "# Design\n\n## Investigation {#trial}\n\nDetails.\n",
+        "# Design\n\n## Investigation {#trial}\n\nDetails.\n\n## Fallback A {#trial-a}\n\nDetails.\n\n## Fallback B {#trial-b}\n\nDetails.\n\n## Fallback C {#trial-c}\n\nDetails.\n",
     )
     .expect("write design.md");
     git(dir.path(), &["add", "-A"]);
@@ -409,14 +410,14 @@ directives:
     assert_ne!(code, 0, "ghost directive must be refused: {body}");
     assert_eq!(body["error"]["code"], "DIRECTIVE_NOT_FOUND");
 
-    // Missing allowlist file -> fail closed with UPSTREAM_UNAVAILABLE.
+    // Missing allowlist file -> fail open, record `unverifiedDirectives`, emit `DIRECTIVE_UNVERIFIED`.
     fs::remove_file(repo.path().join(".canon/directives-allowlist.txt")).expect("remove allowlist");
     let (code, body) = run_json(
         repo.path(),
         &[
             "works",
             "open",
-            "design#trial",
+            "design#trial-a",
             "--directive",
             "dir_real/3",
             "--actor",
@@ -425,8 +426,164 @@ directives:
             "sess-2",
         ],
     );
-    assert_ne!(code, 0, "missing verifier must fail closed: {body}");
+    assert_eq!(
+        code, 0,
+        "missing verifier file must fail open and record unverified directive: {body}"
+    );
+    let warnings = body["meta"]["warnings"]
+        .as_array()
+        .expect("meta.warnings array");
+    assert!(
+        warnings.iter().any(|w| w["code"] == "DIRECTIVE_UNVERIFIED"),
+        "expected DIRECTIVE_UNVERIFIED warning: {body}"
+    );
+    assert_eq!(body["data"]["unverifiedDirectives"], json!(["dir_real/3"]));
+    let unverified_work_id = body["data"]["id"].as_str().expect("work id");
+    let (code, got) = run_json(repo.path(), &["works", "get", unverified_work_id]);
+    assert_eq!(code, 0, "works get failed: {got}");
+    assert_eq!(got["data"]["unverifiedDirectives"], json!(["dir_real/3"]));
+
+    // Path-escaping repo-config `file:` verifier still fails closed (security boundary).
+    fs::write(
+        repo.path().join("canon.yaml"),
+        "storage:\n  mode: local\nitems:\n  sources:\n    - {id: design, headings: \"docs/*.md\"}\ndirectives:\n  verifier: file:../outside-allowlist.txt\n",
+    )
+    .expect("write escaping verifier");
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "open",
+            "design#trial-b",
+            "--directive",
+            "dir_real/3",
+            "--actor",
+            "dev-c",
+            "--session",
+            "sess-3",
+        ],
+    );
+    assert_ne!(code, 0, "escaping file verifier must stay refused: {body}");
     assert_eq!(body["error"]["code"], "UPSTREAM_UNAVAILABLE");
+}
+
+#[test]
+fn http_directive_verifier_fails_open_on_auth_and_outage_while_refusing_404() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::thread;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let addr = listener.local_addr().expect("local addr");
+    let server = thread::spawn(move || {
+        for _ in 0..2 {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).expect("read");
+            let req = String::from_utf8_lossy(&buf[..n]);
+            let first_line = req.lines().next().unwrap_or("");
+            let (status, body) = if first_line.contains("/v1/directives/dir_auth ") {
+                ("401 Unauthorized", r#"{"error":"unauthorized"}"#)
+            } else {
+                ("503 Service Unavailable", r#"{"error":"down"}"#)
+            };
+            let resp = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(resp.as_bytes()).expect("write resp");
+        }
+    });
+
+    // Reserve and drop a closed loopback port to test connection-refused outage.
+    let dead_listener = TcpListener::bind("127.0.0.1:0").expect("bind closed port");
+    let dead_addr = dead_listener.local_addr().expect("dead addr");
+    drop(dead_listener);
+
+    let repo = init_repo_with_yaml(
+        "storage:\n  mode: local\nitems:\n  sources:\n    - {id: design, headings: \"docs/*.md\"}\n",
+    );
+    let url = format!("http://{addr}/v1/directives/{{ref}}");
+    let dead_url = format!("http://{dead_addr}/v1/directives/{{ref}}");
+
+    let run_open = |verifier_url: &str, item: &str, directive: &str, actor: &str, session: &str| {
+        let out = hermetic::canon()
+            .args([
+                "works",
+                "open",
+                item,
+                "--directive",
+                directive,
+                "--actor",
+                actor,
+                "--session",
+                session,
+                "--json",
+            ])
+            .current_dir(repo.path())
+            .env("CANON_DIRECTIVE_VERIFIER", verifier_url)
+            .output()
+            .expect("run canon");
+        let code = out.status.code().unwrap_or(-1);
+        let body: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+            panic!(
+                "bad json ({e}): stdout={}",
+                String::from_utf8_lossy(&out.stdout)
+            )
+        });
+        (code, body)
+    };
+
+    // HTTP 401 -> opens with DIRECTIVE_UNVERIFIED warning and persists unverifiedDirectives.
+    let (code, body) = run_open(&url, "design#trial", "dir_auth/1", "dev-auth", "sess-auth");
+    assert_eq!(code, 0, "HTTP 401 must fail open: {body}");
+    assert!(
+        body["meta"]["warnings"]
+            .as_array()
+            .is_some_and(|w| w.iter().any(|item| item["code"] == "DIRECTIVE_UNVERIFIED")),
+        "expected DIRECTIVE_UNVERIFIED on HTTP 401: {body}"
+    );
+    assert_eq!(body["data"]["unverifiedDirectives"], json!(["dir_auth/1"]));
+    let auth_id = body["data"]["id"].as_str().expect("work id");
+    let (code, got) = run_json(repo.path(), &["works", "get", auth_id]);
+    assert_eq!(code, 0, "works get failed: {got}");
+    assert_eq!(got["data"]["unverifiedDirectives"], json!(["dir_auth/1"]));
+
+    // HTTP 503 -> opens with DIRECTIVE_UNVERIFIED warning.
+    let (code, body) = run_open(
+        &url,
+        "design#trial-a",
+        "dir_down/2",
+        "dev-down",
+        "sess-down",
+    );
+    assert_eq!(code, 0, "HTTP 503 must fail open: {body}");
+    assert!(
+        body["meta"]["warnings"]
+            .as_array()
+            .is_some_and(|w| w.iter().any(|item| item["code"] == "DIRECTIVE_UNVERIFIED")),
+        "expected DIRECTIVE_UNVERIFIED on HTTP 503: {body}"
+    );
+    assert_eq!(body["data"]["unverifiedDirectives"], json!(["dir_down/2"]));
+
+    server.join().expect("server thread");
+
+    // Unreachable port (connection refused) -> opens with DIRECTIVE_UNVERIFIED warning.
+    let (code, body) = run_open(
+        &dead_url,
+        "design#trial-b",
+        "dir_dead/1",
+        "dev-dead",
+        "sess-dead",
+    );
+    assert_eq!(code, 0, "connection refused must fail open: {body}");
+    assert!(
+        body["meta"]["warnings"]
+            .as_array()
+            .is_some_and(|w| w.iter().any(|item| item["code"] == "DIRECTIVE_UNVERIFIED")),
+        "expected DIRECTIVE_UNVERIFIED on connection refused: {body}"
+    );
+    assert_eq!(body["data"]["unverifiedDirectives"], json!(["dir_dead/1"]));
 }
 
 #[test]

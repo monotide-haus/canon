@@ -171,6 +171,9 @@ pub struct WorkOpenReport {
     /// The targets canon could not look at, since their repository is not on this server: compared by their id alone.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_verified: Vec<String>,
+    /// Directive references whose existence could not be confirmed because the configured verifier was unavailable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unverified_directives: Vec<String>,
     /// The works that have something in common with this one and ask for no answer.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub shown: Vec<Overlapping>,
@@ -288,6 +291,9 @@ pub struct WorkReport {
     pub branches: Vec<Branch>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub directives: Vec<String>,
+    /// Directive references recorded as unverified at opening because the configured verifier was unavailable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unverified_directives: Vec<String>,
     /// What it said of other works when it was opened.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<Answered>,

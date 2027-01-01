@@ -14,11 +14,11 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
-use canon_server::checks::{Checks, Gate};
+use canon_server::checks::{Checks, Gate, Task};
 use canon_server::config::Config;
 use canon_server::github::{App, Clock};
 use canon_server::run::{Code, Folder, Found, Placed, Records, Repository, StoreError, Writer};
@@ -45,6 +45,8 @@ const LIMIT: u64 = 25 * 1024 * 1024;
 struct Held {
     /// Open pull requests of `acme/widget`: number and head.
     pulls: Vec<(u64, String)>,
+    /// Open pull requests of additional repositories keyed by `owner/name`.
+    extra_pulls: BTreeMap<String, Vec<(u64, String)>>,
     /// The base commit of a pull request, by its number; the others name one no code host has.
     bases: BTreeMap<u64, String>,
     /// Every check run made, as last changed; its place is its id.
@@ -152,7 +154,20 @@ impl Held {
             return plain(401, json!({"message": "Bad credentials"}));
         }
         let (method, path) = call.split_once(' ').unwrap();
-        let Some(rest) = path.strip_prefix(&format!("/repos/{REPOSITORY}/")) else {
+        let (repo, rest) = if let Some(rest) = path.strip_prefix(&format!("/repos/{REPOSITORY}/")) {
+            (REPOSITORY.to_string(), rest)
+        } else if let Some(after) = path.strip_prefix("/repos/") {
+            let mut parts = after.splitn(3, '/');
+            let Some(((owner, name), rest)) = parts.next().zip(parts.next()).zip(parts.next())
+            else {
+                return plain(404, json!({"message": "Not Found"}));
+            };
+            let key = format!("{owner}/{name}");
+            if !self.extra_pulls.contains_key(&key) {
+                return plain(404, json!({"message": "Not Found"}));
+            }
+            (key, rest)
+        } else {
             return plain(404, json!({"message": "Not Found"}));
         };
         let nowhere = "f".repeat(40);
@@ -162,22 +177,31 @@ impl Held {
         };
         match (method, rest) {
             ("GET", "pulls") => {
+                let pulls = if repo == REPOSITORY {
+                    &self.pulls
+                } else {
+                    &self.extra_pulls[&repo]
+                };
                 let page = query
                     .split('&')
                     .find_map(|part| part.strip_prefix("page="))
                     .map_or(1, |page| page.parse::<usize>().unwrap());
                 let mut headers = Vec::new();
-                if page < self.pulls.len() {
+                if page < pulls.len() {
                     let next = format!("{base}{path}?state=open&page={}", page + 1);
                     headers.push(("Link", format!("<{next}>; rel=\"next\"")));
                 }
-                let listed: Vec<Value> =
-                    self.pulls.iter().skip(page - 1).take(1).map(pull).collect();
+                let listed: Vec<Value> = pulls.iter().skip(page - 1).take(1).map(pull).collect();
                 (200, json!(listed), headers)
             }
             ("GET", _) if rest.starts_with("pulls/") => {
+                let pulls = if repo == REPOSITORY {
+                    &self.pulls
+                } else {
+                    &self.extra_pulls[&repo]
+                };
                 let number: u64 = rest["pulls/".len()..].parse().unwrap();
-                match self.pulls.iter().find(|(held, _)| *held == number) {
+                match pulls.iter().find(|(held, _)| *held == number) {
                     Some(held) => plain(200, pull(held)),
                     None => plain(404, json!({"message": "Not Found"})),
                 }
@@ -1373,4 +1397,153 @@ fn gate_claims_09_the_check_names_who_was_asked_and_fails_until_they_did_the_ste
     let said = server.github.held().runs.last().unwrap()["output"]["summary"].to_string();
     let claim = "asked of `api`, `sign-in-page`; answer older than the files, so `touches` not counted: `api`";
     assert!(said.contains(claim), "{said}");
+}
+
+#[derive(Default)]
+struct ParallelGateState {
+    widget_entered: bool,
+    release_widget: bool,
+    in_flight: BTreeMap<String, usize>,
+    max_in_flight: BTreeMap<String, usize>,
+}
+
+struct ParallelGate {
+    blocked_sha: String,
+    state: Arc<(Mutex<ParallelGateState>, Condvar)>,
+}
+
+impl Gate for ParallelGate {
+    fn judge(&self, repository: &Repository, input: Map<String, Value>) -> Result<Value, String> {
+        let key = repository.to_string();
+        let rev = input["rev"].as_str().unwrap_or_default().to_string();
+        let (lock, cvar) = &*self.state;
+        {
+            let mut state = lock.lock().unwrap();
+            let active = state.in_flight.entry(key.clone()).or_insert(0);
+            *active += 1;
+            let count = *active;
+            let max = state.max_in_flight.entry(key.clone()).or_insert(0);
+            if count > *max {
+                *max = count;
+            }
+            if key == REPOSITORY && rev == self.blocked_sha {
+                state.widget_entered = true;
+                cvar.notify_all();
+                let deadline = Instant::now() + Duration::from_secs(15);
+                while !state.release_widget {
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    assert!(
+                        !remaining.is_zero(),
+                        "blocked widget judge was never released"
+                    );
+                    state = cvar.wait_timeout(state, remaining).unwrap().0;
+                }
+            }
+        }
+        {
+            let mut state = lock.lock().unwrap();
+            if let Some(active) = state.in_flight.get_mut(&key) {
+                *active -= 1;
+            }
+        }
+        Ok(json!({"data": {"verdict": "none", "commit": rev}}))
+    }
+}
+
+#[test]
+fn checks_parallel_across_repositories_and_serialized_per_repository() {
+    let head_a1 = "a".repeat(40);
+    let head_a2 = "c".repeat(40);
+    let head_b = "b".repeat(40);
+    let other_name = "acme/other";
+    let widget_repo = Repository::parse(REPOSITORY).unwrap();
+    let other_repo = Repository::parse(other_name).unwrap();
+
+    let github = Github::start(vec![(1, head_a1.clone())]);
+    github
+        .held()
+        .extra_pulls
+        .insert(other_name.to_string(), vec![(1, head_b.clone())]);
+
+    let dir = tempfile::tempdir().unwrap();
+    let nowhere = "http://127.0.0.1:1";
+    let file = settings(dir.path(), nowhere, &github.url, nowhere);
+    let config = Config::load(&file).unwrap();
+    let app = Arc::new(App::new(&config, now).unwrap());
+    let checks =
+        Arc::new(Checks::new(app, Arc::new(Around), Arc::new(Around), &config.url).with_workers(2));
+    let state = Arc::new((Mutex::new(ParallelGateState::default()), Condvar::new()));
+    let gate = ParallelGate {
+        blocked_sha: head_a1.clone(),
+        state: Arc::clone(&state),
+    };
+    let runner = Arc::clone(&checks);
+    std::thread::spawn(move || runner.run(&gate));
+
+    // Wait until worker 1 is actively blocked inside `Gate::judge` for `acme/widget` PR #1.
+    {
+        let (lock, cvar) = &*state;
+        let mut guard = lock.lock().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while !guard.widget_entered {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            assert!(!remaining.is_zero(), "widget PR #1 never entered judge");
+            guard = cvar.wait_timeout(guard, remaining).unwrap().0;
+        }
+    }
+
+    // Enqueue a task for a different repository AND a new PR for the blocked repository.
+    github.held().pulls.push((2, head_a2.clone()));
+    checks.heard(&other_repo, vec![Task::Pull(other_repo.clone(), 1)], false);
+    checks.heard(
+        &widget_repo,
+        vec![Task::Pull(widget_repo.clone(), 2)],
+        false,
+    );
+
+    // `acme/other` must complete and post its check run WHILE `acme/widget` is still blocked.
+    let started = Instant::now();
+    while github.check(&head_b).is_none() {
+        assert!(
+            started.elapsed() < Duration::from_secs(15),
+            "other repository was starved by blocked widget repository"
+        );
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    assert!(
+        github.check(&head_a1).is_none(),
+        "widget PR #1 should still be blocked in judge"
+    );
+    assert!(
+        github.check(&head_a2).is_none(),
+        "widget PR #2 must stay serialized behind widget PR #1"
+    );
+
+    // Release `acme/widget` PR #1 and confirm both widget PRs finish cleanly.
+    let (lock, cvar) = &*state;
+    lock.lock().unwrap().release_widget = true;
+    cvar.notify_all();
+    for sha in [&head_a1, &head_a2] {
+        let started = Instant::now();
+        while github.check(sha).is_none() {
+            assert!(
+                started.elapsed() < Duration::from_secs(15),
+                "widget check never posted for {sha}"
+            );
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    let max_widget = state
+        .0
+        .lock()
+        .unwrap()
+        .max_in_flight
+        .get(REPOSITORY)
+        .copied()
+        .unwrap_or(0);
+    assert_eq!(
+        max_widget, 1,
+        "tasks for the same repository must never run concurrently"
+    );
 }

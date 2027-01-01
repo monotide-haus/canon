@@ -1927,6 +1927,13 @@
             "$ref": "#/$defs/Trial"
           }
         },
+        "unverified_directives": {
+          "description": "Directive numbers whose existence could not be confirmed because the configured verifier was unavailable (0.85.1).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "work_kind": {
           "$ref": "#/$defs/WorkKind"
         }

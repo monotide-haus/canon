@@ -492,6 +492,11 @@ pub(crate) const WARNINGS: &[WarningInfo] = &[
         fix: "Run `canon directives get <number>`: an item that shows `builtSince: false` and is built was built before the line.",
     },
     WarningInfo {
+        code: "DIRECTIVE_UNVERIFIED",
+        meaning: "the configured directive verifier (`CANON_DIRECTIVE_VERIFIER` or `directives.verifier`) could not answer (HTTP auth/server error, timeout, network error, missing metadata, or unreadable file); the work opened and recorded the directive in `unverifiedDirectives`",
+        fix: "Check the directive verifier's health and authentication, then verify the directive id against the ledger (`canon works get <id>` lists `unverifiedDirectives`).",
+    },
+    WarningInfo {
         code: "DISPATCH_DIFF_RECORDS_UNAVAILABLE",
         meaning: "`runs diff` could not read the task or run records of the store, so that side of the diff is empty",
         fix: "Fix the store the message names, then run `canon runs diff` again.",

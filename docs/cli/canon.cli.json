@@ -86894,6 +86894,13 @@
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
               },
+              "unverifiedDirectives": {
+                "description": "Directive references whose existence could not be confirmed because the configured verifier was unavailable.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "waitingOn": {
                 "additionalProperties": {
                   "minimum": 0,
@@ -87119,6 +87126,13 @@
               },
               "title": {
                 "type": "string"
+              },
+              "unverifiedDirectives": {
+                "description": "Directive references whose existence could not be confirmed because the configured verifier was unavailable.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -89555,6 +89569,13 @@
                 "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
                 "type": "boolean"
               },
+              "unverifiedDirectives": {
+                "description": "Directive references recorded as unverified at opening because the configured verifier was unavailable.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "waits": {
                 "description": "The questions, waits and blocks: those that stand first.",
                 "items": {
@@ -89998,6 +90019,13 @@
               "trial": {
                 "items": {
                   "$ref": "#/schemas/Trial"
+                },
+                "type": "array"
+              },
+              "unverified_directives": {
+                "description": "Directive numbers whose existence could not be confirmed because the configured verifier was unavailable (0.85.1).",
+                "items": {
+                  "type": "string"
                 },
                 "type": "array"
               },
@@ -93361,6 +93389,13 @@
               },
               "title": {
                 "type": "string"
+              },
+              "unverifiedDirectives": {
+                "description": "Directive references whose existence could not be confirmed because the configured verifier was unavailable.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -94083,6 +94118,13 @@
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
+              },
+              "unverifiedDirectives": {
+                "description": "Directive references whose existence could not be confirmed because the configured verifier was unavailable.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "waitingOn": {
                 "additionalProperties": {
@@ -104530,6 +104572,11 @@
             "meaning": "`directives mark` recorded that a directive is settled into items, and could not tell whether one of them was built before that line"
           },
           {
+            "code": "DIRECTIVE_UNVERIFIED",
+            "fix": "Check the directive verifier's health and authentication, then verify the directive id against the ledger (`canon works get <id>` lists `unverifiedDirectives`).",
+            "meaning": "the configured directive verifier (`CANON_DIRECTIVE_VERIFIER` or `directives.verifier`) could not answer (HTTP auth/server error, timeout, network error, missing metadata, or unreadable file); the work opened and recorded the directive in `unverifiedDirectives`"
+          },
+          {
             "code": "DISPATCH_DIFF_RECORDS_UNAVAILABLE",
             "fix": "Fix the store the message names, then run `canon runs diff` again.",
             "meaning": "`runs diff` could not read the task or run records of the store, so that side of the diff is empty"
@@ -104956,7 +105003,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.85.0"
+    "version": "0.85.1"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

@@ -274,6 +274,7 @@ fn get(args: &WorkGetArgs) -> Result<Got, CliError> {
         waits: view::waits(&found),
         branches,
         directives: found.work.directives().map(str::to_string).collect(),
+        unverified_directives: found.work.unverified_directives().to_vec(),
         answers: answers(&found),
         unanswered: unanswered(&place, &found)?,
         said_twice: found.work.said_twice(),
@@ -387,6 +388,10 @@ pub(crate) fn say(report: &WorkReport, here: &str) {
         None => {}
     }
     part("directives", report.directives.join(", "));
+    part(
+        "unverified directives",
+        report.unverified_directives.join(", "),
+    );
     part("for", report.given.receiver.clone().unwrap_or_default());
     part("former ids", report.former_ids.join(", "));
     if let Some(rows) = &report.rows {

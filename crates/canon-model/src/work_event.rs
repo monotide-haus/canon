@@ -188,6 +188,9 @@ pub struct WorkOpening {
     /// The numbers of the directives the work answers, never their text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub directives: Vec<String>,
+    /// Directive numbers whose existence could not be confirmed because the configured verifier was unavailable (0.85.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unverified_directives: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub branches: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

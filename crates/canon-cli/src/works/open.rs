@@ -1014,9 +1014,11 @@ pub(crate) fn open(
     let came = import.map(|import| import.for_repositories.as_slice());
     let whose = target::whose(&place, &args.for_repository, came)?;
     let whose = whose.as_deref();
-    if !repeat {
-        super::directive_parts::require_directive_parts(&place, &args.directive, &args.items)?;
-    }
+    let unverified = if repeat {
+        Vec::new()
+    } else {
+        super::directive_parts::require_directive_parts(&place, &args.directive, &args.items)?
+    };
     target::check_rows(&place, whose, &list)?;
     let targets = target::targets(&place, whose, &args.items)?;
     let wf_config = crate::workflow::define::config(&place.repo)?;
@@ -1225,6 +1227,17 @@ pub(crate) fn open(
         .map(|held| view::overlapping(&place, held))
         .collect::<Result<Vec<_>, _>>()?;
     let same_words = same_words(&place, &comparison, &words_of(&args.searched, &title))?;
+    let unverified_directives: Vec<String> = if repeat {
+        find::here(&place, id.as_str())?
+            .map_or_default(|held| held.work.unverified_directives().to_vec())
+    } else {
+        let mut seen = BTreeSet::new();
+        unverified
+            .iter()
+            .filter(|item| seen.insert(item.number.as_str()))
+            .map(|item| item.number.clone())
+            .collect()
+    };
     let count = |count: usize| (count > 0).then_some(count);
     let report = WorkOpenReport {
         id: id.to_string(),
@@ -1238,6 +1251,7 @@ pub(crate) fn open(
             .filter(|named| named.is_unverified)
             .map(written)
             .collect(),
+        unverified_directives: unverified_directives.clone(),
         shown,
         same_words,
         not_compared: comparison.not_compared.clone(),
@@ -1276,6 +1290,7 @@ pub(crate) fn open(
         search,
         trial,
         directives: joined(directives_of_import.as_deref(), &args.directive),
+        unverified_directives,
         branches: joined(import.map(|import| &*import.branches), &args.branch),
         reopens: because.and_then(|(reason, _, work)| {
             let result = WorkId::parse(&work?.id).ok()?;
@@ -1342,6 +1357,7 @@ pub(crate) fn open(
     }
     warn_unsearched(&unsearched, &report.id, report.same_words.as_ref());
     super::directive_guard::warn_shared_directives(&directive_advisory);
+    super::directive_verifier::warn_unverified_directives(&unverified);
     Ok((report, true))
 }
 

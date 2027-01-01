@@ -268,6 +268,12 @@ impl Work {
             .map(|number| crate::directives::bare(number))
     }
 
+    /// Directive numbers recorded as unverified at opening because the configured verifier was unavailable (0.85.1).
+    pub fn unverified_directives(&self) -> &[String] {
+        self.opening()
+            .map_or(&[], |(_, opening)| opening.unverified_directives.as_slice())
+    }
+
     /// When something was last said of the work. Of what another tool knew, when it ended there, else the latest of when it was
     /// opened, when its brief was written and when its questions were asked: that it was brought in moved nothing.
     pub fn moved_at(&self) -> Option<DateTime<Utc>> {
