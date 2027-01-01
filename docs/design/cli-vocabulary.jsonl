@@ -84,6 +84,7 @@
 {"id": "dropped", "concept": "mode: the item is not built"}
 {"id": "dropped-count", "valueName": "N", "concept": "number of candidate defects dropped after verification"}
 {"id": "dry-run", "concept": "mode: validate fully and write nothing"}
+{"id": "due", "valueName": "TEXT", "concept": "default due date or deadline for numbered open questions"}
 {"id": "each", "concept": "mode: answer one entry for each id, also for one"}
 {"id": "effective", "concept": "mode: print the workflow steps after composition"}
 {"id": "enforced-by", "valueName": "REF", "concept": "rule, lint, policy, or document enforcing a standing directive"}
@@ -182,6 +183,7 @@
 {"id": "original-spec-ref", "valueName": "TEXT", "concept": "reference to the original spec"}
 {"id": "output", "valueName": "FILE", "concept": "file to write instead of stdout"}
 {"id": "override-reason", "valueName": "TEXT", "concept": "reason for proceeding although refused"}
+{"id": "owner", "valueName": "NAME", "concept": "default owner assigned to numbered open questions"}
 {"id": "owner-role", "valueName": "ROLE", "concept": "role that owns a strategy"}
 {"id": "parent", "valueName": "ID", "concept": "change whose plan holds a task, or that holds a file"}
 {"id": "parent-run", "valueName": "RUN_ID", "concept": "run a run descends from"}
@@ -203,6 +205,7 @@
 {"id": "provider", "valueName": "NAME", "concept": "declared provider"}
 {"id": "prune-backup", "concept": "mode: remove the retained pre-migration backup"}
 {"id": "pull-request", "valueName": "PULL_REQUEST", "concept": "pull request whose linked changes are read or judged"}
+{"id": "questions", "valueName": "FILE", "concept": "open-questions JSON file updated alongside a numbered design document"}
 {"id": "rationale", "valueName": "TEXT", "concept": "why a workflow step is skipped, a trigger waived or a waiver withdrawn"}
 {"id": "ready", "concept": "mode: only open works that have no standing block, wait or open question"}
 {"id": "reason", "valueName": "TEXT", "concept": "why a record or refusal waiver exists"}
