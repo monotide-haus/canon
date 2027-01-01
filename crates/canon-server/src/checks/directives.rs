@@ -29,7 +29,13 @@ pub(crate) fn on_pull_merged(
             return;
         }
     };
-    let skip_directives = non_mergeable_directives(gate, target_repo);
+    let skip_directives = match non_mergeable_directives(gate, target_repo) {
+        Ok(skip) => skip,
+        Err(err) => {
+            log(repository, &json!({"pullMerged": number, "error": err}));
+            return;
+        }
+    };
     let repo_lower = repository.to_string().to_ascii_lowercase();
     let target_repo_lower = target_repo.to_string().to_ascii_lowercase();
     let pr_url_needle = format!("{repo_lower}/pull/{number}");
@@ -142,23 +148,24 @@ pub(crate) fn on_tag_released(
     }
 }
 
-fn non_mergeable_directives(gate: &dyn Gate, target_repo: &Repository) -> BTreeSet<String> {
-    let Ok(doc) = gate.call_system(
+fn non_mergeable_directives(
+    gate: &dyn Gate,
+    target_repo: &Repository,
+) -> Result<BTreeSet<String>, String> {
+    let doc = gate.call_system(
         target_repo,
         "directives.list",
         json_map(json!({"all": true})),
         None,
-    ) else {
-        return BTreeSet::new();
-    };
-    doc["data"]["directives"]
+    )?;
+    Ok(doc["data"]["directives"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|row| directive_should_skip_merge(row))
         .filter_map(|row| row["directive"].as_str())
         .map(ToString::to_string)
-        .collect()
+        .collect())
 }
 
 fn json_map(value: Value) -> Map<String, Value> {
@@ -190,7 +197,16 @@ fn directive_should_skip_merge(row: &Value) -> bool {
     }
     matches!(
         row["state"].as_str(),
-        Some("released" | "deployed" | "done" | "answered" | "dropped" | "superseded" | "nothing")
+        Some(
+            "released"
+                | "deployed"
+                | "needs_verification"
+                | "done"
+                | "answered"
+                | "dropped"
+                | "superseded"
+                | "nothing"
+        )
     )
 }
 
@@ -218,6 +234,11 @@ fn work_matches_merged_pr(
     let Some(branch) = head_branch.filter(|b| !b.is_empty()) else {
         return false;
     };
+    // an ended work may have declared a branch that lives on, and of several branches one is not the whole work
+    let declared = work["branches"].as_array().map_or(0, Vec::len);
+    if work["state"].as_str() != Some("open") || declared != 1 {
+        return false;
+    }
     let for_repos: Vec<&str> = work["forRepositories"]
         .as_array()
         .into_iter()
@@ -306,6 +327,7 @@ mod tests {
         ));
 
         let work_branch = json!({
+            "state": "open",
             "results": [],
             "branches": ["feat/checkout"],
             "forRepositories": ["acme/widget"]
@@ -328,6 +350,7 @@ mod tests {
         ));
 
         let work_same_repo = json!({
+            "state": "open",
             "results": [],
             "branches": ["feat/same-repo"]
         });
@@ -343,8 +366,7 @@ mod tests {
 
     #[test]
     fn a_branch_declared_with_its_repository_is_of_that_repository_alone() {
-        let work =
-            json!({"branches": ["Acme/Widget:feat/line"], "forRepositories": ["acme/other"]});
+        let work = json!({"state": "open", "branches": ["Acme/Widget:feat/line"], "forRepositories": ["acme/other"]});
         let matches = |repository: &str, branch: Option<&str>| {
             work_matches_merged_pr(
                 &work,
@@ -361,6 +383,21 @@ mod tests {
         assert!(!matches("acme/widget", Some("feat/other")));
         // a fork's branch and one of no known repository arrive as no branch
         assert!(!matches("acme/widget", None));
+        for (state, branches) in [
+            ("closed", json!(["acme/widget:feat/line"])),
+            (
+                "open",
+                json!(["acme/widget:feat/line", "acme/widget:feat/two"]),
+            ),
+        ] {
+            let work = json!({"state": state, "branches": branches});
+            let (url, short) = ("acme/widget/pull/7", "acme/widget#7");
+            let branch = Some("feat/line");
+            assert!(
+                !work_matches_merged_pr(&work, "acme/widget", "acme/hub", url, short, branch),
+                "{work}"
+            );
+        }
     }
 
     #[test]

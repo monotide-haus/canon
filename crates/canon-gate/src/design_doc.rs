@@ -327,7 +327,8 @@ fn names_a_part(after: &str) -> bool {
     after
         .trim_start_matches(['`', '*', ')', ']', ' '])
         .strip_prefix([':', '：'])
-        .is_some_and(|part| part.contains(char::is_alphanumeric))
+        // a date after the colon says when, not which part
+        .is_some_and(|part| part.trim_start().starts_with(char::is_alphabetic))
 }
 
 fn is_tracking_placeholder_id(id: &str) -> bool {
@@ -1387,6 +1388,7 @@ This sentence mentions WIP and 구현됨 in prose, which is not scanned by word 
             "ADR-001",
             "ADR-001 (replaced)",
             "`ADR-001`:",
+            "ADR-001: 2026-12-01",
             "ADR-001, ADR-002: the limit",
         ] {
             assert_eq!(superseded(whole), 1, "{whole}");

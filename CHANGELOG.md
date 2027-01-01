@@ -8,7 +8,7 @@ Let a merged pull request move the directives of its work, as 0.83 meant to.
 
 ### Fixed
 
-- `canon-server`: when a pull request is merged, the directives of the work that names its branch as `<owner>/<name>:<branch>` advance to `merged`. Works declare branches in that form, and the server compared the bare branch name only, so no directive ever advanced by its branch. The branch of a fork is not taken for one of the repository.
+- `canon-server`: when a pull request is merged, the directives of the work that names its branch as `<owner>/<name>:<branch>` advance to `merged`. Works declare branches in that form, and the server compared the bare branch name only, so no directive ever advanced by its branch. Only an open work with one branch counts, the branch of a fork is not taken for one of the repository, a directive that waits for its verification stays there, and nothing advances when the directives cannot be read.
 - `canon docs check`: a `supersedes` cell that narrows a ground to a part (`ADR-002: the limit check only`) no longer marks every other row that cites the ground as superseded (#568).
 
 ### Rollback
