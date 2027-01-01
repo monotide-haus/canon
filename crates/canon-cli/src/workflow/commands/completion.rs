@@ -593,8 +593,22 @@ pub fn adopted_workflow_violations(
             .iter()
             .filter(|c| &c.change_id == change)
             .map(|c| c.envelope.at)
-            .min()
-            .or_else(|| events.iter().map(|e| e.envelope.at).min());
+            .chain(events.iter().map(|e| e.envelope.at))
+            .chain(
+                gate_ctx
+                    .reviews
+                    .iter()
+                    .filter(|r| r.change_id.as_ref() == Some(change))
+                    .map(|r| r.envelope.at),
+            )
+            .chain(
+                gate_ctx
+                    .findings
+                    .iter()
+                    .filter(|f| &f.change_id == change)
+                    .map(|f| f.envelope.at),
+            )
+            .min();
         let pre_cutoff = config
             .works_since
             .zip(change_created_at)

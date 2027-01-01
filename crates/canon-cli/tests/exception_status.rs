@@ -1776,3 +1776,164 @@ fn adopting_subject_ignores_unreferenced_pending_draft_change() {
     );
     assert_eq!(moved["data"]["status"], "adopted");
 }
+
+#[test]
+fn adopted_waives_pre_cutoff_workflow_after_change_readopted_past_works_since() {
+    let dir = init_repo();
+    let root = dir.path();
+
+    // `works_since` is in the past relative to `Utc::now()`, so any newly created or re-adopted
+    // `Change` record carries a post-cutoff `envelope.at`.
+    let works_since = (Utc::now() - Duration::days(2)).to_rfc3339();
+    write_rel(
+        root,
+        "canon.yaml",
+        &format!(
+            "storage:\n  mode: local\nworkflows:\n  root: .canon/workflows\n  works_since: \"{works_since}\"\n"
+        ),
+    );
+    write_rel(
+        root,
+        ".canon/workflows/flow/1.0.0.yaml",
+        "schema: workflow/1\nid: flow\nversion: 1.0.0\ntitle: Flow v1\nsteps:\n  - id: plan\n    title: Plan\n    evidence:\n      required: false\n      kind: path\n    next: [verify]\n  - id: verify\n    title: Verify\n    skippable: false\n    evidence:\n      required: false\n      kind: path\n    next: []\n",
+    );
+    let (code, body) = run_canon_json(root, &["workflows", "lock"]);
+    assert_eq!(code, 0, "{body:#}");
+
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "shared-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Shared service",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "split-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Split service",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "legacy-split-ch",
+            "--subject",
+            "shared-svc",
+            "--title",
+            "Legacy split change",
+            "--change-kind",
+            "chore",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0);
+
+    // Record a pre-cutoff workflow event (before `works_since`), leaving `verify` unfinished.
+    let mut pre_cutoff_ev = WorkflowEvent::new(
+        Envelope::current(
+            RecordKind::WorkflowEvent,
+            Utc::now() - Duration::days(10),
+            Actor::new("op", RoleId::parse("implementer").unwrap()),
+        ),
+        WorkflowEventId::parse("01J00000000000000000000009").unwrap(),
+        ChangeId::parse("legacy-split-ch").unwrap(),
+        1,
+        WorkflowEventKind::Done,
+    );
+    pre_cutoff_ev.workflow = Some("flow@1.0.0".into());
+    pre_cutoff_ev.step = Some("plan".into());
+    let tier = GitTier::new(root.join(".canon/ledger"));
+    tier.write(&pre_cutoff_ev).unwrap();
+
+    // Re-adopt `legacy-split-ch` into `split-svc` AFTER `works_since`: this writes a new
+    // post-cutoff `Change` record and archives the previous `Change` record.
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "adopt",
+            "split-svc",
+            "--change",
+            "legacy-split-ch",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "split-surface",
+            "--subjects",
+            "split-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s1",
+        ],
+    );
+    assert_eq!(code, 0);
+
+    // Without --override-reason, unfinished pre-cutoff workflow still blocks adoption.
+    let (code, blocked) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "split-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "missing override",
+        ],
+    );
+    assert_eq!(code, 2, "{blocked:#}");
+
+    // With --override-reason, earliest activity (pre-cutoff workflow event) wins over the
+    // post-cutoff re-adopted `Change` record, so adoption succeeds.
+    let (code, moved) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "split-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "verified live after subject split",
+            "--override-reason",
+            "pre-cutoff legacy workflow waived after split adoption",
+        ],
+    );
+    assert_eq!(
+        code, 0,
+        "pre-cutoff change re-adopted after works_since must still allow --override-reason: {moved:#}"
+    );
+    assert_eq!(moved["data"]["status"], "adopted");
+}

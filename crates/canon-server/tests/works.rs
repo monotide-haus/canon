@@ -1791,26 +1791,89 @@ fn from_other() -> Call<'static> {
 #[test]
 fn works_milestone_16_a_get_and_a_list_answer_while_another_repository_is_read() {
     let world = World::new();
+    push_code(
+        &world,
+        &[(
+            "spec/roadmap.json",
+            roadmap_of(&[("first", "standing#tests")]),
+        )],
+    );
+    let host = world.fixture.host().display().to_string();
+    let fetched = "+refs/heads/*:refs/remotes/origin/*";
+    git(&world.folder(REPOSITORY), &["fetch", "-q", &host, fetched]);
+
+    // Cold start (before any index of OTHER succeeded): while the first index of OTHER is held,
+    // AsHeld callers (`milestones.list`) honestly report `the server is reading it`.
+    world.hold("index", true);
+    let cold_first = world.ok("milestones.list", json!({}), Call::default());
+    assert_eq!(
+        cold_first["milestones"][0]["state"], "unknown",
+        "cold milestones.list before first index must report unknown: {cold_first:#}"
+    );
+    world.until_held();
+    let cold_reading = world.ok("milestones.list", json!({}), Call::default());
+    assert_eq!(
+        cold_reading["milestones"][0]["state"], "unknown",
+        "{cold_reading:#}"
+    );
+    assert_eq!(
+        cold_reading["milestones"][0]["notRead"],
+        json!([{"name": OTHER, "reason": "the server is reading it"}]),
+        "cold milestones.list during first index must report `the server is reading it`: {cold_reading:#}"
+    );
+    world.hold("index", false);
+    world.operations.works().unwrap().catch_up();
+
+    let settled = world.ok("milestones.list", json!({}), Call::default());
+    assert_ne!(settled["milestones"][0]["state"], "unknown", "{settled:#}");
+    assert!(settled["milestones"][0]["notRead"].is_null(), "{settled:#}");
+
+    // Warm refresh of OTHER (after at least one index succeeded): while a write in OTHER triggers
+    // a background re-index, `milestones.list` on REPOSITORY keeps serving the last committed
+    // SQLite snapshot instead of flipping milestones to `state: "unknown"`.
     let work = opened_across(&world);
     world.operations.works().unwrap().catch_up();
     world.hold("index", true);
-    // a write has its repository read again, and that run is held
-    world.open("standing#issues", "k2");
+    world.ok(
+        "works.open",
+        json!({"items": ["standing#issues"]}),
+        Call {
+            repository: OTHER,
+            who: BO,
+            key: Some("warm-other"),
+            ..Call::default()
+        },
+    );
     world.until_held();
-    // had they waited for it, the reason would be that it was not read in time
-    let not_read = json!([{"name": REPOSITORY, "reason": "the server is reading it"}]);
-    let shown = world.ok("works.get", json!({"id": work}), from_other());
-    assert_eq!(shown["milestonesUnknown"]["notRead"], not_read, "{shown:#}");
-    let list = world.ok("works.list", json!({}), from_other());
-    assert_eq!(
-        list["works"][0]["milestonesUnknown"]["notRead"], not_read,
-        "{list:#}"
+    let warm_milestones = world.ok("milestones.list", json!({}), Call::default());
+    assert_ne!(
+        warm_milestones["milestones"][0]["state"], "unknown",
+        "warm background re-index must not flip milestones to unknown: {warm_milestones:#}"
+    );
+    assert!(
+        warm_milestones["milestones"][0]["notRead"].is_null(),
+        "warm background re-index must not report notRead: {warm_milestones:#}"
     );
     world.hold("index", false);
-    until("the repository is read", || {
-        let shown = world.ok("works.get", json!({"id": work}), from_other());
-        shown["milestonesUnknown"].is_null()
-    });
+    world.operations.works().unwrap().catch_up();
+
+    // Warm refresh of REPOSITORY: `works.get` and `works.list` from OTHER also keep serving the
+    // last committed SQLite snapshot while REPOSITORY re-indexes in the background.
+    world.hold("index", true);
+    world.open("standing#issues", "k2");
+    world.until_held();
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert!(
+        shown["milestonesUnknown"].is_null(),
+        "warm background re-index must keep serving the last indexed snapshot: {shown:#}"
+    );
+    let list = world.ok("works.list", json!({}), from_other());
+    assert!(
+        list["works"][0]["milestonesUnknown"].is_null(),
+        "warm background re-index must keep serving the last indexed snapshot in list: {list:#}"
+    );
+    world.hold("index", false);
+    world.operations.works().unwrap().catch_up();
 }
 
 #[test]
