@@ -98,9 +98,9 @@ type Content =
   | { page: "none" };
 
 async function read(route: Route): Promise<Content> {
-  if (route.page === "portfolio-board") return { ...route, board: await readPortfolioBoard() };
+  if (route.page === "portfolio-board") return { ...route, board: await readPortfolioBoard("7d") };
   if (route.page === "repo-board")
-    return { ...route, board: await readRepoBoard(route.repository) };
+    return { ...route, board: await readRepoBoard(route.repository, "7d") };
   if (route.page === "briefs") return { ...route, list: await readBriefs(route.repository) };
   if (route.page === "specs") return { ...route, list: await readSpecs(route.repository) };
   if (route.page === "spec")

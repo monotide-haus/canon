@@ -55,5 +55,8 @@ app.kubernetes.io/part-of: canon-remote
 {{- if and $settings.directives .Values.secrets.directives .Values.secrets.directives.name -}}
 {{- $_ := set $settings "directives" (merge (dict "tokenFile" "/etc/canon/directives/token") $settings.directives) -}}
 {{- end -}}
+{{- if and $settings.actuals .Values.secrets.actuals .Values.secrets.actuals.name -}}
+{{- $_ := set $settings "actuals" (merge (dict "passwordFile" "/etc/canon/actuals/password") $settings.actuals) -}}
+{{- end -}}
 {{- toYaml $settings -}}
 {{- end -}}

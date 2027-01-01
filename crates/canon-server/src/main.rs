@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use canon_server::actuals::ActualsReader;
 use canon_server::checks::Checks;
 use canon_server::code::{self, Code, CredentialFiles, Credentials};
 use canon_server::config::Config;
@@ -212,6 +213,9 @@ fn parts(config: &Config) -> Result<Parts, String> {
     });
     if let Some((_, checks)) = &github {
         operations = operations.on_write(Arc::<Checks>::clone(checks));
+    }
+    if let Some(actuals) = &config.actuals {
+        operations = operations.with_actuals(Arc::new(ActualsReader::new(actuals.clone())));
     }
     operations = operations.with_works(&config.data, config.backup.as_deref());
     Ok(Parts {

@@ -2720,3 +2720,82 @@ fn server_reads_11_an_approval_of_the_policy_ends_the_kept_answers() {
         .filter(|(command, _)| !command.starts_with("works-index"));
     assert_eq!(asked.count(), 1);
 }
+
+#[test]
+fn works_close_auto_enriches_actuals_from_clickhouse_and_fails_open() {
+    let mut world = World::new();
+
+    // Start a mock ClickHouse server that returns 1 direct row on first request and 500 on second.
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let addr = server.server_addr().to_ip().unwrap();
+    let url = format!("http://{addr}");
+    let pw_file = world.fixture.scratch("ch-password").join("password");
+    fs::write(&pw_file, "secret-pw\n").unwrap();
+
+    let handle = std::thread::spawn(move || {
+        for i in 0..2 {
+            let req = server.recv().unwrap();
+            let resp = if i == 0 {
+                let end_ms = u64::try_from(chrono::Utc::now().timestamp_millis()).unwrap();
+                let body = format!(
+                    "{{\"end_ms\":\"{end_ms}\",\"duration_ms\":\"120000\",\"input_tokens\":\"1000\",\"output_tokens\":\"200\",\"cache_read_tokens\":\"400\",\"cache_write_tokens\":\"100\"}}\n"
+                );
+                tiny_http::Response::from_string(body).with_status_code(200)
+            } else {
+                tiny_http::Response::from_string("clickhouse down").with_status_code(500)
+            };
+            let _ = req.respond(resp);
+        }
+    });
+
+    let cfg = canon_server::config::ActualsConfig {
+        clickhouse_url: url,
+        username: "canon_actuals".to_string(),
+        password_file: pw_file,
+        table: "llm_usage.gateway_requests".to_string(),
+        timeout_ms: 5_000,
+    };
+    let reader = Arc::new(canon_server::actuals::ActualsReader::new(cfg));
+    world.operations = world.operations.with_actuals(reader);
+
+    // 1) Open and close a work without caller-supplied actuals -> server enriches direct actuals.
+    let id1 = world.open("standing#tests", "act-open-1");
+    let closed1 = world.ok(
+        "works.close",
+        json!({
+            "work": id1,
+            "delivered": ["code=decision:actuals-1"],
+            "whatChanged": ["Completed work 1"],
+        }),
+        by(ADA),
+    );
+    assert_eq!(closed1["id"], id1, "{closed1:#}");
+    let got1 = world.ok("works.get", json!({"id": id1, "events": true}), by(ADA));
+    let events1 = got1["record"].as_array().unwrap();
+    let close_ev1 = events1
+        .iter()
+        .find(|e| e["event"] == "close")
+        .expect("close event");
+    assert_eq!(close_ev1["actual_active_min"], 2, "{close_ev1:#}");
+    assert_eq!(close_ev1["actual_wait_min"], 0, "{close_ev1:#}");
+    assert_eq!(close_ev1["tokens_in"], 500, "{close_ev1:#}");
+    assert_eq!(close_ev1["tokens_total"], 1200, "{close_ev1:#}");
+    assert_eq!(close_ev1["attribution_method"], "direct", "{close_ev1:#}");
+
+    // 2) Second close hits HTTP 500 from ClickHouse -> must fail open and still close cleanly.
+    let id2 = world.open("standing#issues", "act-open-2");
+    let closed2 = world.ok(
+        "works.close",
+        json!({
+            "work": id2,
+            "delivered": ["code=decision:actuals-1"],
+            "whatChanged": ["Completed work 2"],
+        }),
+        by(ADA),
+    );
+    assert_eq!(closed2["id"], id2, "{closed2:#}");
+    let got2 = world.ok("works.get", json!({"id": id2}), by(ADA));
+    assert_eq!(got2["state"], "closed", "{got2:#}");
+
+    handle.join().unwrap();
+}

@@ -69,6 +69,7 @@ impl PortfolioBuilder {
             .map_or_else(|| json!([]), Clone::clone);
         let delta = optional_object(data, "delta");
         let burnup = optional_object(data, "burnup");
+        let calibration = optional_object(data, "calibration");
         let hot_sheet = optional_object(data, "hotSheet");
         let daily = optional_array(data, "daily");
         let workflow_skips = optional_array(data, "workflowSkips");
@@ -102,6 +103,11 @@ impl PortfolioBuilder {
         self.summary.milestones_unknown += milestones_unknown_count(&summary_val, &milestones_val);
         self.summary.milestones_late += count_of(&summary_val, "milestonesLate");
         self.summary.milestones_at_risk += milestones_at_risk_count(&summary_val, &milestones_val);
+        self.summary.milestones_on_time += count_of(&summary_val, "milestonesOnTime");
+        self.summary.milestones_on_time_judged += count_of(&summary_val, "milestonesOnTimeJudged");
+        self.summary.milestones_missing_target += count_of(&summary_val, "milestonesMissingTarget");
+        self.summary.milestones_retroactive_target +=
+            count_of(&summary_val, "milestonesRetroactiveTarget");
 
         let repo_waiting = extract_waiting(repo, data);
         merge_hot_sheet(repo, data, &repo_waiting, &mut self.hot_sheet);
@@ -116,6 +122,7 @@ impl PortfolioBuilder {
             blockers: PortfolioArray(blockers_val),
             delta,
             burnup,
+            calibration,
             hot_sheet,
             daily,
             workflow_skips,

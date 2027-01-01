@@ -5,9 +5,13 @@ import {
   CardContent,
   EmptyState,
   InlineCode,
+  KpiStrip,
   LinkButton,
   ScrollArea,
   SearchField,
+  SplitBar,
+  type KpiStripItem,
+  type SplitBarPart,
 } from "@rhodeve/rhei-ui";
 import {
   BookOpen,
@@ -24,11 +28,14 @@ import {
   readPortfolioBoard,
   readRepoBoard,
   readVaultResearch,
+  type BoardBurnup,
   type BoardWork,
   type DailyWorkCount,
   type PortfolioBoard,
+  type ReferenceClassCalibration,
   type RepoBoard,
   type VaultResearchResponse,
+  type WorkCalibrateReport,
   type WorkflowSkipSummary,
 } from "./web-api";
 import { repositoryHref } from "./web-list";
@@ -71,6 +78,356 @@ const PERIOD_OPTIONS = [
   { key: "14d", label: "14 days" },
   { key: "30d", label: "30 days" },
 ] as const;
+
+function formatMinutes(minutes: number | undefined): string {
+  if (minutes === undefined || !Number.isFinite(minutes) || minutes < 0) return "-";
+  const rounded = Math.round(minutes);
+  if (rounded < 60) return `${rounded}m`;
+  const totalHours = Math.floor(rounded / 60);
+  const mins = rounded % 60;
+  if (totalHours < 24) return mins > 0 ? `${totalHours}h ${mins}m` : `${totalHours}h`;
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
+}
+
+function formatTokens(tokens: number | undefined): string {
+  if (tokens === undefined || !Number.isFinite(tokens)) return "-";
+  if (tokens >= 1_000_000_000) return `${(tokens / 1_000_000_000).toFixed(2)}B`;
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
+  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}k`;
+  return String(tokens);
+}
+
+function formatPercent(ratio: number | undefined): string {
+  if (ratio === undefined || !Number.isFinite(ratio)) return "-";
+  return `${Math.round(ratio * 100)}%`;
+}
+
+function calibrationStatusMeta(cls: ReferenceClassCalibration): {
+  label: string;
+  tone: "success" | "warning" | "neutral";
+} {
+  if (cls.status === "calibrated") return { label: "Calibrated", tone: "success" };
+  if (cls.status === "low_confidence")
+    return { label: `Low confidence (${cls.directPairedCount}/5)`, tone: "warning" };
+  return { label: "Default 1/10", tone: "neutral" };
+}
+
+interface MilestoneTrackingTotals {
+  total: number;
+  done: number;
+  late: number;
+  onTime: number;
+  onTimeJudged: number;
+  missingTarget: number;
+  retroactiveTarget: number;
+}
+
+function PlanActualOverview({
+  burnup,
+  milestones,
+  worksOpen,
+  worksBlocked,
+  worksClosed,
+  worksTotal,
+  unestimatedOpen,
+  calibration,
+}: {
+  burnup?: BoardBurnup;
+  milestones: MilestoneTrackingTotals;
+  worksOpen: number;
+  worksBlocked: number;
+  worksClosed: number;
+  worksTotal: number;
+  unestimatedOpen: number;
+  calibration?: WorkCalibrateReport;
+}) {
+  const completedTotal = burnup ? burnup.completedBefore + burnup.completedInWindow : worksClosed;
+  const scopeTotal = burnup ? burnup.totalScope : worksTotal;
+  const scopePct = scopeTotal > 0 ? Math.round((completedTotal / scopeTotal) * 100) : 0;
+
+  const onTimePct =
+    milestones.onTimeJudged > 0
+      ? Math.round((milestones.onTime / milestones.onTimeJudged) * 100)
+      : undefined;
+
+  const directPaired = calibration?.summary.directPairedRows ?? 0;
+  const classesTotal = calibration?.summary.classesTotal ?? 0;
+  const classesCalibrated = calibration?.summary.classesCalibrated ?? 0;
+
+  const kpis: KpiStripItem[] = [
+    {
+      key: "scope",
+      label: "Scope completed",
+      value: scopeTotal > 0 ? `${completedTotal}/${scopeTotal}` : "0",
+      delta: burnup ? `+${burnup.completedInWindow}` : undefined,
+      trend: burnup && burnup.completedInWindow > 0 ? "up" : "flat",
+      changeLabel: burnup ? `in window (${scopePct}%)` : `${scopePct}% overall`,
+      bar: scopePct,
+    },
+    {
+      key: "on-time",
+      label: "Milestone on-time",
+      value: onTimePct !== undefined ? `${onTimePct}%` : "No judged",
+      delta:
+        milestones.onTimeJudged > 0 ? `${milestones.onTime}/${milestones.onTimeJudged}` : undefined,
+      trend: onTimePct === undefined ? "flat" : onTimePct >= 80 ? "up" : "down",
+      changeLabel:
+        milestones.missingTarget > 0
+          ? `${milestones.missingTarget} open missing target`
+          : `${milestones.done}/${milestones.total} done`,
+      bar: onTimePct ?? 0,
+    },
+    {
+      key: "open",
+      label: "Open works",
+      value: String(worksOpen),
+      delta: worksBlocked > 0 ? `${worksBlocked} blocked` : "0 blocked",
+      trend: worksBlocked > 0 ? "down" : "flat",
+      changeLabel:
+        unestimatedOpen > 0 ? `${unestimatedOpen} without raw estimate` : "all estimated",
+    },
+    {
+      key: "calibration",
+      label: "Calibration samples",
+      value: directPaired > 0 ? `${directPaired} paired` : "Default 1/10",
+      delta: classesTotal > 0 ? `${classesCalibrated}/${classesTotal} classes` : undefined,
+      trend: classesCalibrated > 0 ? "up" : "flat",
+      changeLabel:
+        directPaired > 0
+          ? `${calibration?.summary.directRows ?? 0} direct total`
+          : "prior 0.10x active",
+    },
+  ];
+
+  const burnupParts: SplitBarPart[] = burnup
+    ? [
+        { label: "Completed before", count: burnup.completedBefore, tone: "success" },
+        { label: "Completed in window", count: burnup.completedInWindow, tone: "now" },
+        { label: "Remaining", count: burnup.remaining, tone: "rest" },
+      ]
+    : [
+        { label: "Closed", count: worksClosed, tone: "success" },
+        { label: "Open", count: worksOpen, tone: "rest" },
+      ];
+
+  const missedCount = Math.max(0, milestones.onTimeJudged - milestones.onTime);
+  const doneUnjudged = Math.max(0, milestones.done - milestones.onTimeJudged);
+  const openWithTarget = Math.max(0, milestones.total - milestones.done - milestones.missingTarget);
+  const milestoneParts: SplitBarPart[] = [
+    { label: "On time", count: milestones.onTime, tone: "success" },
+    {
+      label: "Late or missed",
+      count: missedCount + milestones.late,
+      tone: "destructive",
+    },
+    {
+      label: "No target or unjudged",
+      count: doneUnjudged + milestones.missingTarget,
+      tone: "quiet",
+    },
+    {
+      label: "Open on schedule",
+      count: Math.max(0, openWithTarget - milestones.late),
+      tone: "rest",
+    },
+  ];
+
+  return (
+    <section aria-label="Plan vs actual tracking" className="flex flex-col gap-4">
+      <KpiStrip items={kpis} locale="en" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card data-tracking-card="burnup">
+          <CardContent className="flex flex-col gap-3 py-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold">Scope-separated burn-up</h2>
+              {burnup ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <Badge variant="outline" tone="neutral">
+                    {`+${burnup.addedInWindow} added`}
+                  </Badge>
+                  <Badge variant="outline" tone="neutral">
+                    {`-${burnup.droppedInWindow} dropped`}
+                  </Badge>
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  Select a period for window delta
+                </span>
+              )}
+            </div>
+            <SplitBar parts={burnupParts} />
+          </CardContent>
+        </Card>
+
+        <Card data-tracking-card="milestones">
+          <CardContent className="flex flex-col gap-3 py-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold">Milestone schedule fidelity</h2>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {milestones.retroactiveTarget > 0
+                  ? `${milestones.retroactiveTarget} retroactive excluded`
+                  : `${milestones.total} total`}
+              </span>
+            </div>
+            <SplitBar parts={milestoneParts} />
+          </CardContent>
+        </Card>
+      </div>
+    </section>
+  );
+}
+
+function CalibrationSection({
+  calibration,
+  showRepo,
+}: {
+  calibration?: WorkCalibrateReport;
+  showRepo: boolean;
+}) {
+  if (!calibration) return null;
+  const classes = calibration.classes;
+  const hasPaired = calibration.summary.directPairedRows > 0;
+  return (
+    <section aria-label="Estimation calibration" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base/6 font-semibold">Estimation calibration</h2>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {hasPaired
+            ? `${calibration.summary.directPairedRows} paired direct · prior ${calibration.summary.priorRatio}x`
+            : `No paired direct samples yet. Prior ${calibration.summary.priorRatio}x (default 1/10).`}
+        </span>
+      </div>
+      <Card>
+        <CardContent className="py-3">
+          {classes.length === 0 ? (
+            <p className="py-2 text-xs text-muted-foreground">
+              {
+                "No closed works yet. New works apply the default 1/10 prior until closed works carry both raw estimates and direct measured actuals."
+              }
+            </p>
+          ) : (
+            <ScrollArea axis="x">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b text-muted-foreground">
+                    {showRepo ? (
+                      <th scope="col" className="py-2 pr-3 font-medium">
+                        Repository
+                      </th>
+                    ) : null}
+                    <th scope="col" className="py-2 pr-3 font-medium">
+                      Work kind
+                    </th>
+                    <th scope="col" className="py-2 pr-3 font-medium">
+                      Status
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Scale
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Paired / Direct
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Active p50
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Flow eff.
+                    </th>
+                    <th scope="col" className="py-2 text-right font-medium">
+                      Tokens p50
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {classes.map((cls) => {
+                    const meta = calibrationStatusMeta(cls);
+                    return (
+                      <tr
+                        key={`${cls.repository}-${cls.workKind}`}
+                        data-calibration-class={`${cls.repository}:${cls.workKind}`}
+                      >
+                        {showRepo ? (
+                          <td className="py-2 pr-3 whitespace-nowrap font-medium">
+                            {cls.repository}
+                          </td>
+                        ) : null}
+                        <td className="py-2 pr-3 whitespace-nowrap">
+                          <InlineCode>{cls.workKind}</InlineCode>
+                        </td>
+                        <td className="py-2 pr-3 whitespace-nowrap">
+                          <Badge
+                            variant={meta.tone === "neutral" ? "outline" : "soft"}
+                            tone={meta.tone}
+                          >
+                            {meta.label}
+                          </Badge>
+                        </td>
+                        <td className="py-2 pr-3 text-right tabular-nums whitespace-nowrap">
+                          {`${cls.scaleFactor.toFixed(2)}x`}
+                        </td>
+                        <td className="py-2 pr-3 text-right tabular-nums whitespace-nowrap">
+                          {`${cls.directPairedCount} / ${cls.directCount}`}
+                        </td>
+                        <td className="py-2 pr-3 text-right tabular-nums whitespace-nowrap">
+                          {formatMinutes(cls.activeMin?.p50)}
+                        </td>
+                        <td className="py-2 pr-3 text-right tabular-nums whitespace-nowrap">
+                          {formatPercent(cls.flowEfficiencyP50)}
+                        </td>
+                        <td className="py-2 text-right tabular-nums whitespace-nowrap">
+                          {formatTokens(cls.tokensTotalP50)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </ScrollArea>
+          )}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+function aggregatePortfolioBurnup(board: PortfolioBoard): BoardBurnup | undefined {
+  const present = board.repos.map((r) => r.burnup).filter((b): b is BoardBurnup => b !== undefined);
+  if (present.length === 0) return undefined;
+  return {
+    since: present[0]!.since,
+    totalScope: present.reduce((sum, b) => sum + b.totalScope, 0),
+    completedBefore: present.reduce((sum, b) => sum + b.completedBefore, 0),
+    completedInWindow: present.reduce((sum, b) => sum + b.completedInWindow, 0),
+    addedInWindow: present.reduce((sum, b) => sum + b.addedInWindow, 0),
+    droppedInWindow: present.reduce((sum, b) => sum + b.droppedInWindow, 0),
+    remaining: present.reduce((sum, b) => sum + b.remaining, 0),
+  };
+}
+
+function aggregatePortfolioCalibration(board: PortfolioBoard): WorkCalibrateReport | undefined {
+  const reports = board.repos
+    .map((r) => r.calibration)
+    .filter((c): c is WorkCalibrateReport => c !== undefined);
+  if (reports.length === 0) return undefined;
+  const classes = reports.flatMap((r) => r.classes);
+  return {
+    summary: {
+      source: "works",
+      priorRatio: reports[0]!.summary.priorRatio,
+      totalRows: reports.reduce((s, r) => s + r.summary.totalRows, 0),
+      directRows: reports.reduce((s, r) => s + r.summary.directRows, 0),
+      directPairedRows: reports.reduce((s, r) => s + r.summary.directPairedRows, 0),
+      prorataRows: reports.reduce((s, r) => s + r.summary.prorataRows, 0),
+      noneRows: reports.reduce((s, r) => s + r.summary.noneRows, 0),
+      classesTotal: classes.length,
+      classesCalibrated: classes.filter((c) => !c.insufficientData).length,
+      classesInsufficient: classes.filter((c) => c.insufficientData).length,
+    },
+    classes,
+  };
+}
 
 function PeriodFilter({
   since,
@@ -373,6 +730,23 @@ export function PortfolioBoardPage({ initial }: { initial: PortfolioBoard }) {
   const [busy, setBusy] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
 
+  const portfolioBurnup = useMemo(() => aggregatePortfolioBurnup(board), [board]);
+  const portfolioCalibration = useMemo(() => aggregatePortfolioCalibration(board), [board]);
+  const worksClosed = useMemo(
+    () => board.repos.reduce((sum, r) => sum + (r.summary.worksClosed ?? 0), 0),
+    [board.repos],
+  );
+  const worksTotal = useMemo(
+    () =>
+      board.repos.reduce((sum, r) => sum + (r.summary.worksTotal ?? 0), 0) ||
+      board.summary.worksOpen + worksClosed,
+    [board.repos, board.summary.worksOpen, worksClosed],
+  );
+  const unestimatedOpen = useMemo(
+    () => board.repos.reduce((sum, r) => sum + (r.summary.alerts?.unestimatedOpen ?? 0), 0),
+    [board.repos],
+  );
+
   async function selectPeriod(next: string): Promise<void> {
     setSince(next);
     setBusy(true);
@@ -405,6 +779,27 @@ export function PortfolioBoardPage({ initial }: { initial: PortfolioBoard }) {
           tone="warning"
           variant="outline"
           message={`${count(board.errors.length, "repository")} could not be read: ${board.errors.map((e) => e.repo).join(", ")}`}
+        />
+      ) : null}
+
+      {board.repos.length > 0 ? (
+        <PlanActualOverview
+          burnup={portfolioBurnup}
+          milestones={{
+            total: board.summary.milestonesTotal,
+            done: board.summary.milestonesDone,
+            late: board.summary.milestonesLate,
+            onTime: board.summary.milestonesOnTime ?? 0,
+            onTimeJudged: board.summary.milestonesOnTimeJudged ?? 0,
+            missingTarget: board.summary.milestonesMissingTarget ?? 0,
+            retroactiveTarget: board.summary.milestonesRetroactiveTarget ?? 0,
+          }}
+          worksOpen={board.summary.worksOpen}
+          worksBlocked={board.summary.worksBlocked}
+          worksClosed={worksClosed}
+          worksTotal={worksTotal}
+          unestimatedOpen={unestimatedOpen}
+          calibration={portfolioCalibration}
         />
       ) : null}
 
@@ -519,6 +914,7 @@ export function PortfolioBoardPage({ initial }: { initial: PortfolioBoard }) {
         </section>
       ) : null}
 
+      <CalibrationSection calibration={portfolioCalibration} showRepo />
       <DailyActivitySection daily={board.daily ?? []} />
       <WorkflowSkipsSection skips={board.workflowSkips ?? []} showRepo />
       <VaultResearchSection />
@@ -544,7 +940,7 @@ function workAlerts(work: BoardWork): string[] {
 
 export function RepoBoardPage({ repository, initial }: { repository: string; initial: RepoBoard }) {
   const [board, setBoard] = useState(initial);
-  const [since, setSince] = useState("");
+  const [since, setSince] = useState(initial.burnup ? "7d" : "");
   const [busy, setBusy] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("open");
@@ -600,6 +996,25 @@ export function RepoBoardPage({ repository, initial }: { repository: string; ini
 
       {reloadError ? <Notice tone="warning" variant="outline" message={reloadError} /> : null}
 
+      <PlanActualOverview
+        burnup={board.burnup}
+        milestones={{
+          total: board.summary.milestonesTotal,
+          done: board.summary.milestonesDone,
+          late: board.summary.milestonesLate,
+          onTime: board.summary.milestonesOnTime ?? 0,
+          onTimeJudged: board.summary.milestonesOnTimeJudged ?? 0,
+          missingTarget: board.summary.milestonesMissingTarget ?? 0,
+          retroactiveTarget: board.summary.milestonesRetroactiveTarget ?? 0,
+        }}
+        worksOpen={board.summary.worksOpen}
+        worksBlocked={board.summary.worksBlocked}
+        worksClosed={board.summary.worksClosed}
+        worksTotal={board.summary.worksTotal}
+        unestimatedOpen={board.summary.alerts?.unestimatedOpen ?? 0}
+        calibration={board.calibration}
+      />
+
       {board.blockers.length > 0 ? (
         <section aria-label="Blockers" className="flex flex-col gap-2">
           <h2 className="text-base/6 font-semibold">Blockers</h2>
@@ -628,6 +1043,7 @@ export function RepoBoardPage({ repository, initial }: { repository: string; ini
         </section>
       ) : null}
 
+      <CalibrationSection calibration={board.calibration} showRepo={false} />
       <DailyActivitySection daily={board.daily ?? []} />
 
       <section aria-label="Works" className="flex flex-col gap-3">

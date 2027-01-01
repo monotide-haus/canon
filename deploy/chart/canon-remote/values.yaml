@@ -59,6 +59,8 @@ secrets:
   githubApp: {name: "", appIdKey: app-id, privateKeyKey: private-key.pem, webhookSecretKey: webhook-secret}
   # optional with `settings.directives`: token sent to `settings.directives.textSourceUrl`
   directives: {name: "", tokenKey: token}
+  # optional with `settings.actuals`: ClickHouse read-only password mounted as passwordFile
+  actuals: {name: "", passwordKey: CLICKHOUSE_PASSWORD}
 
 # The one copy of the records. Uninstalling the release keeps the volume the chart made.
 storage:
