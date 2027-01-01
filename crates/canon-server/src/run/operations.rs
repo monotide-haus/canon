@@ -511,6 +511,28 @@ impl Operations {
             place = told;
         }
         let commit = self.commit(&call, facts)?;
+        if call.operation == "gate.check"
+            && call.input.contains_key("pullRequest")
+            && !call.input.contains_key("diff")
+        {
+            let mut has_triggers = false;
+            let _ = self.records.read(call.repository, &commit, &mut |folder| {
+                has_triggers = std::fs::read_to_string(folder.path.join("canon.yaml"))
+                    .ok()
+                    .and_then(|text| serde_yaml::from_str::<serde_yaml::Value>(&text).ok())
+                    .is_some_and(|settings| {
+                        settings["workflows"]["triggers"]
+                            .as_sequence()
+                            .is_some_and(|triggers| !triggers.is_empty())
+                    });
+            });
+            if has_triggers && let Err(problem) = self.code.refresh(call.repository) {
+                log_problem(
+                    "branch tips could not be refreshed for pull request gate check",
+                    &problem,
+                );
+            }
+        }
         if !facts.takes_key {
             call.input.remove("idempotencyKey");
         } else if let Some(key) = call.key {

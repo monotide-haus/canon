@@ -998,12 +998,25 @@ fn gate_unlinked_02_a_range_that_raises_no_trigger_leaves_nothing_judged() {
     let quiet = change_file(r, &start, "notes.txt");
     let raising = change_file(r, &start, "apps/cart.ts");
     assert_eq!(asked(r, Some(&raising))["report"]["verdict"], "fail");
-    for diff in [Some(quiet.as_str()), None] {
-        let answer = asked(r, diff);
-        assert_eq!(answer["exit"], 0, "{answer:#}");
-        assert_eq!(answer["report"]["verdict"], "none", "{answer:#}");
-        assert_eq!(answer["report"]["clean"], true);
-    }
+    let answer = asked(r, Some(quiet.as_str()));
+    assert_eq!(answer["exit"], 0, "{answer:#}");
+    assert_eq!(answer["report"]["verdict"], "none", "{answer:#}");
+    assert_eq!(answer["report"]["clean"], true);
+    // Omitting `--diff` when `workflows.triggers` is active and the PR diff range cannot be inferred
+    // fails closed as `unverifiable` instead of silently passing.
+    let omitted = asked(r, None);
+    assert_eq!(omitted["exit"], 1, "{omitted:#}");
+    assert_eq!(omitted["report"]["verdict"], "unverifiable", "{omitted:#}");
+    assert_eq!(omitted["report"]["clean"], false);
+    assert!(
+        omitted["report"]["reasons"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|reason| reason.contains("file-based workflow triggers were not evaluated")),
+        "{omitted:#}"
+    );
 }
 
 #[test]

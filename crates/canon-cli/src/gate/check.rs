@@ -177,8 +177,44 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             }
         },
     };
+    // When `--pull-request` is passed without `--diff` and the repository defines file-based `workflows.triggers`,
+    // resolve the pull request diff range automatically from git refs. Fail closed (`unverifiable`) if the range cannot
+    // be determined so file triggers are never silently skipped.
+    let resolved_diff: Option<String> = match (&asked_for, diff) {
+        (Some(_), None) if crate::workflow::commands::has_triggers(&repo) => {
+            if let Some(err) = code_commit::named()
+                .and_then(|_| crate::git_rev::resolve_rev(&repo, crate::git_rev::DEFAULT_REV).err())
+            {
+                return unverifiable_check(
+                    asked_for.as_ref(),
+                    vec![err.message().to_string()],
+                    json,
+                );
+            }
+            match crate::gate_diff::resolve_pull_request_diff(&repo, rev) {
+                Ok(range) => Some(range),
+                Err(why) => {
+                    let reason = format!(
+                        "file-based workflow triggers were not evaluated because the pull request diff range could not be determined ({why}); pass --diff <base>..<head>"
+                    );
+                    let hint = crate::served::or(
+                        "pass `--diff <base>..<head>` with the pull request's base and head commits, then run `canon gate check` again; nothing was judged as passing",
+                        "pass `--diff <base>..<head>` with two full commit ids the server holds, then run `canon gate check` again; nothing was judged as passing",
+                    );
+                    return unverifiable_check_with_hint(
+                        asked_for.as_ref(),
+                        vec![reason],
+                        hint,
+                        json,
+                    );
+                }
+            }
+        }
+        _ => None,
+    };
+    let effective_diff = diff.or(resolved_diff.as_deref());
     // Leaving the link out does not go around the workflows the range triggers (#480).
-    let raised = match (&asked_for, diff) {
+    let raised = match (&asked_for, effective_diff) {
         (Some(asked), Some(range)) if asked.changes.is_empty() => {
             crate::workflow::commands::unlinked_violations(&repo, range)
         }
@@ -216,7 +252,7 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
     // own wall-clock read.
     let now = Utc::now();
     // Told after what comes before it, but a pull request is asked which files its range brings in.
-    let diff_read = diff.map(|range| crate::gate_diff::read(&repo, range));
+    let diff_read = effective_diff.map(|range| crate::gate_diff::read(&repo, range));
     let brought = match &diff_read {
         Some(Ok(read)) if asked_for.is_some() => crate::pull_request::brought_in(&read.paths),
         _ => BTreeSet::new(),
@@ -333,14 +369,14 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         },
     );
     // What the range takes away from the items of the design. It is of the diff, whichever changes are judged.
-    let items = match diff.map(|range| crate::items::gone::judge(&repo, range)) {
+    let items = match effective_diff.map(|range| crate::items::gone::judge(&repo, range)) {
         None => crate::items::gone::Judged::default(),
         Some(Ok(items)) => items,
         Some(Err(error)) => return Answer::refused(error),
     };
     found.extend(items.violations);
     // Direct edits to milestone target dates in the roadmap file require a matching `milestone_event`.
-    if let Some(range) = diff {
+    if let Some(range) = effective_diff {
         match milestone_target_diff_violations(&repo, range) {
             Ok(violations) => found.extend(violations),
             Err(error) => return Answer::refused(error),
@@ -1115,6 +1151,29 @@ fn unverifiable_check(asked: Option<&PullRequest>, reasons: Vec<String>, json: b
         crate::say_raw!(json, "canon gate check: unverifiable — {reason}\n");
     }
     let failure = unread_failure(&reasons);
+    let data = GateCheckReport {
+        unverifiable: Some(true),
+        asked: GateAsked::of(asked, Verdict::Unverifiable, reasons),
+        ..GateCheckReport::default()
+    };
+    Answer::of(Some(failure), data, serde_json::Value::Null)
+}
+
+/// Like [`unverifiable_check`], with a caller-specific actionable hint.
+fn unverifiable_check_with_hint(
+    asked: Option<&PullRequest>,
+    reasons: Vec<String>,
+    hint: &str,
+    json: bool,
+) -> Answer {
+    for reason in &reasons {
+        crate::say_raw!(json, "canon gate check: unverifiable — {reason}\n");
+    }
+    let message = format!(
+        "`canon gate check` cannot say whether this holds: {}",
+        reasons.join("; ")
+    );
+    let failure = crate::cli_error::failed("UNVERIFIABLE", message).hint(atip::Hint::text(hint));
     let data = GateCheckReport {
         unverifiable: Some(true),
         asked: GateAsked::of(asked, Verdict::Unverifiable, reasons),
