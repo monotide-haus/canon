@@ -1380,6 +1380,42 @@ fn scenario_amend_01_appends_approver_correction_keeps_original_and_rejects_fork
     assert!(amend2.status.success(), "{}", text(&amend2));
     assert_eq!(ledger_files(repo, "scenario_state").len(), 3);
 
+    // Without --history, `canon query --kind scenario_state` folds the amendment chain to the
+    // latest row per `(project_id, scenario_id)`; with --history, all 3 versions are returned.
+    let q_current = run(
+        repo,
+        &["query", "--kind", "scenario_state", "--all", "--json"],
+    );
+    assert!(q_current.status.success(), "{}", text(&q_current));
+    let q_current_val: Value = serde_json::from_slice(&q_current.stdout).unwrap();
+    let current_rows = q_current_val["data"]["records"].as_array().unwrap();
+    assert_eq!(
+        current_rows.len(),
+        1,
+        "expected 1 folded row: {q_current_val:#}"
+    );
+    assert_eq!(current_rows[0]["approver"], "Bob");
+
+    let q_history = run(
+        repo,
+        &[
+            "query",
+            "--kind",
+            "scenario_state",
+            "--all",
+            "--history",
+            "--json",
+        ],
+    );
+    assert!(q_history.status.success(), "{}", text(&q_history));
+    let q_history_val: Value = serde_json::from_slice(&q_history.stdout).unwrap();
+    let history_rows = q_history_val["data"]["records"].as_array().unwrap();
+    assert_eq!(
+        history_rows.len(),
+        3,
+        "expected 3 history rows: {q_history_val:#}"
+    );
+
     git(repo, &["add", "-A"]);
     git(
         repo,

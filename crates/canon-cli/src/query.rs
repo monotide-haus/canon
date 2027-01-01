@@ -459,6 +459,9 @@ pub(crate) fn current_of<R: Borrow<RawRecord>>(kind: RecordKind, records: Vec<R>
 /// - `change_state` (0.42): each `canon changes defer|drop|reopen` appends a
 ///   version for the change (natural key: the change id); the latest is the
 ///   change's current state and the earlier ones are `--history`.
+/// - `scenario_state` (0.84): `canon scenarios amend` appends a correction
+///   version for the scenario (natural key: `{project_id}_{scenario_id}`);
+///   the latest is the scenario's current state and earlier versions are `--history`.
 ///
 /// KIND-gated for [`fold_progress_kind`]'s stated reason, and by the
 /// same trade-off: a kind that gains a re-writing verb must be added
@@ -477,6 +480,7 @@ fn fold_rewritten_kind<R: Borrow<RawRecord>>(kind: RecordKind, records: Vec<R>) 
             | RecordKind::Scenario
             | RecordKind::Change
             | RecordKind::ChangeState
+            | RecordKind::ScenarioState
     ) {
         return records;
     }

@@ -184,6 +184,33 @@ pub fn validate_work_stages(
                     ),
                 ));
             }
+            for (j, entry) in stage.require_receipt_schema_by_actor.iter().enumerate() {
+                if entry.actor.trim().is_empty() {
+                    return Err((
+                        format!("{sbase}/require_receipt_schema_by_actor/{j}/actor"),
+                        "`require_receipt_schema_by_actor` actor pattern must not be empty"
+                            .to_string(),
+                    ));
+                }
+                if let Err(err) = regex::Regex::new(&format!("^(?:{})$", entry.actor)) {
+                    return Err((
+                        format!("{sbase}/require_receipt_schema_by_actor/{j}/actor"),
+                        format!(
+                            "invalid regex `{}` in `require_receipt_schema_by_actor`: {err}",
+                            entry.actor
+                        ),
+                    ));
+                }
+                if !crate::workflow::artifact::fits_path(&entry.schema) {
+                    return Err((
+                        format!("{sbase}/require_receipt_schema_by_actor/{j}/schema"),
+                        format!(
+                            "`require_receipt_schema_by_actor` schema path `{}` must be a relative path inside the repository without `..`",
+                            entry.schema
+                        ),
+                    ));
+                }
+            }
             if let Some(max_rounds) = stage.max_rounds
                 && max_rounds == 0
             {

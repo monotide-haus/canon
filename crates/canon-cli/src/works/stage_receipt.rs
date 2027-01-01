@@ -264,42 +264,50 @@ pub(crate) fn read_and_validate_receipt(
     })
 }
 
-/// Validate and seal `--receipt` for `canon works hand` when the target stage declares `require_receipt_schema`
+/// Validate and seal `--receipt` for `canon works hand` when the target stage declares
+/// `require_receipt_schema` or a matching `require_receipt_schema_by_actor` rule
 /// (or when `--receipt` was explicitly provided).
 pub(crate) fn validate_hand_stage_receipt(
     place: &Place,
     found: &Found,
     target_stage: Option<&str>,
+    receiver: &str,
     receipt_path: Option<&Path>,
 ) -> Result<Option<WorkReceipt>, CliError> {
     let repo_dir = stages::work_repo_path(place, found);
     let wf_config = crate::workflow::define::config(repo_dir)?;
-    let required_schema: Option<String> = found.work.opening().and_then(|(_, opening)| {
-        let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
-        stages::find_rule(&wf_config, opening, stage_id)
-            .and_then(|rule| rule.require_receipt_schema.clone())
-    });
+    let required_schemas: Vec<String> = found
+        .work
+        .opening()
+        .and_then(|(_, opening)| {
+            let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
+            stages::find_rule(&wf_config, opening, stage_id)
+                .map(|rule| stages::required_receipt_schemas_for_actor(rule, receiver))
+        })
+        .unwrap_or_default();
 
-    if let Some(schema_path) = required_schema.as_deref() {
+    if !required_schemas.is_empty() {
         let stage_name = target_stage.unwrap_or("active");
         let Some(path) = receipt_path else {
             return Err(at(
                 refused(
                     "WORK_STAGE_INPUT_REQUIRED",
                     format!(
-                        "stage `{stage_name}` of work {} requires `--receipt <path>` satisfying `{schema_path}`",
-                        found.id
+                        "stage `{stage_name}` of work {} for `{receiver}` requires `--receipt <path>` satisfying `{}`",
+                        found.id,
+                        required_schemas.join("`, `")
                     ),
                 )
                 .reason("WORK_STAGE_RECEIPT_MISSING"),
                 "/receipt",
             )
             .hint(atip::Hint::text(format!(
-                "generate a JSON receipt satisfying `{schema_path}` and pass `--receipt <path>` to `canon works hand`"
+                "generate a JSON receipt satisfying `{}` and pass `--receipt <path>` to `canon works hand`",
+                required_schemas[0]
             ))));
         };
-        let sealed =
-            read_and_validate_receipt(repo_dir, &found.id, path, &[schema_path], "/receipt")?;
+        let refs: Vec<&str> = required_schemas.iter().map(String::as_str).collect();
+        let sealed = read_and_validate_receipt(repo_dir, &found.id, path, &refs, "/receipt")?;
         return Ok(Some(sealed));
     }
 
@@ -385,6 +393,21 @@ pub(crate) fn sealed_stage_receipt<'a>(
         }
     }
     None
+}
+
+/// Whether the latest sealed receipt for `stage_id` satisfies the primary schema required for the claiming/receiving actor.
+pub(crate) fn sealed_stage_receipt_matches(
+    found: &Found,
+    stage_id: &str,
+    required_schemas: &[String],
+) -> bool {
+    let Some(expected) = required_schemas.first() else {
+        return true;
+    };
+    let Some(receipt) = sealed_stage_receipt(found, stage_id) else {
+        return false;
+    };
+    receipt.schema.as_deref() == Some(expected.as_str())
 }
 
 /// Number of internal entries/rounds into `stage_id` since the last human answer (`Ask` settled via `Settle`)

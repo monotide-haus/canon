@@ -89,19 +89,31 @@ impl Definitions {
                 }
             }
             for (i, stage) in profile.stages.iter().enumerate() {
-                let Some(path) = &stage.require_receipt_schema else {
-                    continue;
-                };
-                let loaded = self
-                    .schemas
-                    .entry(path.clone())
-                    .or_insert_with(|| EvidenceSchema::load(repo, path));
-                if let Err(why) = &loaded.compiled {
-                    self.problems.push(Problem::new(
-                        "canon.yaml",
-                        format!("{base}/stages/{i}/require_receipt_schema"),
-                        format!("stage receipt schema {why}"),
-                    ));
+                if let Some(path) = &stage.require_receipt_schema {
+                    let loaded = self
+                        .schemas
+                        .entry(path.clone())
+                        .or_insert_with(|| EvidenceSchema::load(repo, path));
+                    if let Err(why) = &loaded.compiled {
+                        self.problems.push(Problem::new(
+                            "canon.yaml",
+                            format!("{base}/stages/{i}/require_receipt_schema"),
+                            format!("stage receipt schema {why}"),
+                        ));
+                    }
+                }
+                for (j, entry) in stage.require_receipt_schema_by_actor.iter().enumerate() {
+                    let loaded = self
+                        .schemas
+                        .entry(entry.schema.clone())
+                        .or_insert_with(|| EvidenceSchema::load(repo, &entry.schema));
+                    if let Err(why) = &loaded.compiled {
+                        self.problems.push(Problem::new(
+                            "canon.yaml",
+                            format!("{base}/stages/{i}/require_receipt_schema_by_actor/{j}/schema"),
+                            format!("actor-scoped stage receipt schema {why}"),
+                        ));
+                    }
                 }
             }
         }

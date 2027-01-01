@@ -339,6 +339,18 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
+/// One actor-scoped receipt schema rule under `workflows.work_stages.<profile>.stages[].require_receipt_schema_by_actor` (0.84).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ActorReceiptSchemaRule {
+    /// Regular expression matching actor ids for which `schema` applies (anchored full-string match).
+    #[schemars(length(min = 1))]
+    pub actor: String,
+    /// Repository-relative path to a self-contained Draft 2020-12 JSON Schema.
+    #[schemars(length(min = 1))]
+    pub schema: String,
+}
+
 /// One stage rule inside `workflows.work_stages.<profile>.stages` (0.81).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -361,6 +373,9 @@ pub struct WorkStageRule {
     /// Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `canon works hand --stage <id> --receipt <path>` and checked by `canon works check-dispatch` (0.82).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub require_receipt_schema: Option<String>,
+    /// Optional actor-scoped Draft 2020-12 JSON Schemas required when handing to, claiming, taking over, or dispatching this stage for a matching actor (0.84).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub require_receipt_schema_by_actor: Vec<ActorReceiptSchemaRule>,
     /// Optional maximum number of internal hand-over rounds into this stage since the last human answer (`works ask` + `works settle`) or advance to a later stage (0.82).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_rounds: Option<u32>,

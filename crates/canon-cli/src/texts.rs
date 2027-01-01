@@ -289,6 +289,9 @@ impl<'a> Layout<'a> {
                         if let Some(stage_schema) = &stage.require_receipt_schema {
                             out.insert(stage_schema.clone());
                         }
+                        for entry in &stage.require_receipt_schema_by_actor {
+                            out.insert(entry.schema.clone());
+                        }
                     }
                 }
             }

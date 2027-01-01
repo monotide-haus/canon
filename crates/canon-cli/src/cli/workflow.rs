@@ -40,9 +40,12 @@ pub struct WorkflowCloseArgs {
     /// The workflow version to close, `<id>@<version>`
     #[arg(long, value_name = "NAME@VERSION")]
     pub workflow: String,
-    /// Why the workflow is closed on these already-shipped/adopted changes (one non-empty line); required with --commit
+    /// Why the workflow is closed on these changes (one non-empty line); required with --commit
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub rationale: Option<String>,
+    /// Also allow closing on changes whose governing subjects are not yet `shipped` or `adopted` (or have no adopting subject); `--commit` then requires a person (`--approver`) and refuses `--delegated`
+    #[arg(long)]
+    pub allow_unshipped: bool,
     #[command(flatten)]
     pub decision: crate::cli::DecisionArgs,
     #[command(flatten)]

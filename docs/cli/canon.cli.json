@@ -69505,10 +69505,18 @@
             "domain": {
               "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
             },
-            "help": "Why the workflow is closed on these already-shipped/adopted changes (one non-empty line); required with --commit",
+            "help": "Why the workflow is closed on these changes (one non-empty line); required with --commit",
             "name": "rationale",
             "x-canon": {
               "option": "--rationale"
+            }
+          },
+          {
+            "help": "Also allow closing on changes whose governing subjects are not yet `shipped` or `adopted` (or have no adopting subject); `--commit` then requires a person (`--approver`) and refuses `--delegated`",
+            "name": "allowUnshipped",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--allow-unshipped"
             }
           },
           {
@@ -69627,6 +69635,16 @@
             ],
             "if": {
               "name": "delegated"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "delegated"
+            ],
+            "help": "Closing an unshipped change's workflow requires a person's `--approver` and forbids `--delegated`.",
+            "if": {
+              "name": "allowUnshipped"
             },
             "rule": "forbids"
           }
@@ -69972,8 +69990,19 @@
               "change": {
                 "type": "string"
               },
+              "noAdoptingSubject": {
+                "description": "`true` when no subject currently adopts the change (only set under `--allow-unshipped`).",
+                "type": "boolean"
+              },
               "openSteps": {
                 "description": "The open steps of the closed version the gate stops asking for.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unshippedSubjects": {
+                "description": "Governing subjects not yet `shipped` or `adopted`, populated when `--allow-unshipped` is set.",
                 "items": {
                   "type": "string"
                 },
@@ -69993,6 +70022,10 @@
                 "description": "With --relayed-via or --delegated, the agent's actor id (default: the CANON_ACTOR environment variable)",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
+              },
+              "allowUnshipped": {
+                "description": "Also allow closing on changes whose governing subjects are not yet `shipped` or `adopted` (or have no adopting subject); `--commit` then requires a person (`--approver`) and refuses `--delegated`",
+                "type": "boolean"
               },
               "approver": {
                 "description": "Who decided (the human, not the agent); with --commit, required unless --delegated",
@@ -70031,7 +70064,7 @@
                 "type": "string"
               },
               "rationale": {
-                "description": "Why the workflow is closed on these already-shipped/adopted changes (one non-empty line); required with --commit",
+                "description": "Why the workflow is closed on these changes (one non-empty line); required with --commit",
                 "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
                 "type": "string"
               },

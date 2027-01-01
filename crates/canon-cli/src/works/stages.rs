@@ -229,6 +229,23 @@ fn effective_patterns(rule: &WorkStageRule, wf_patterns: &[String]) -> Vec<Strin
     out
 }
 
+/// Required receipt schemas for `actor` entering or holding `rule`, with actor-specific schemas first
+/// so `WorkReceipt.schema` seals the most specific schema matching `actor`.
+pub(crate) fn required_receipt_schemas_for_actor(rule: &WorkStageRule, actor: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for entry in &rule.require_receipt_schema_by_actor {
+        if actor_matches_pattern(actor, &entry.actor) && !out.contains(&entry.schema) {
+            out.push(entry.schema.clone());
+        }
+    }
+    if let Some(schema) = &rule.require_receipt_schema
+        && !out.contains(schema)
+    {
+        out.push(schema.clone());
+    }
+    out
+}
+
 /// Active profiles for `(surface, work_kind)` from `workflows.work_stages`, deduplicated in key order.
 pub(crate) fn active_profiles<'a>(
     wf_config: &'a Config,
@@ -791,7 +808,11 @@ pub(crate) fn plan_of(place: &Place, found: &Found) -> Option<WorkStagePlan> {
         let allowed_actors = rule
             .map(|r| effective_patterns(r, &wf_patterns))
             .unwrap_or(wf_patterns);
-        let require_receipt_schema = rule.and_then(|r| r.require_receipt_schema.clone());
+        let require_receipt_schema = rule.and_then(|r| {
+            required_receipt_schemas_for_actor(r, &assigned.owner)
+                .into_iter()
+                .next()
+        });
         let receipt = super::stage_receipt::sealed_stage_receipt(found, &assigned.stage).cloned();
         let max_rounds = rule.and_then(|r| r.max_rounds);
         let round_count = max_rounds
@@ -997,10 +1018,17 @@ fn evaluate_dispatch_inner(
         |r| effective_patterns(r, &wf_patterns),
     );
 
-    let required_receipt_schema = rule.and_then(|r| r.require_receipt_schema.clone());
-    let receipt_sealed = required_receipt_schema
-        .as_ref()
-        .map(|_| super::stage_receipt::sealed_stage_receipt(found, &assigned.stage).is_some());
+    let required_schemas = rule.map_or_default(|r| required_receipt_schemas_for_actor(r, actor));
+    let required_receipt_schema = required_schemas.first().cloned();
+    let receipt_sealed = if required_schemas.is_empty() {
+        None
+    } else {
+        Some(super::stage_receipt::sealed_stage_receipt_matches(
+            found,
+            &assigned.stage,
+            &required_schemas,
+        ))
+    };
     let max_rounds = rule.and_then(|r| r.max_rounds);
     let round_count = max_rounds
         .map(|_| super::stage_receipt::stage_round_count(found, opening, &assigned.stage));

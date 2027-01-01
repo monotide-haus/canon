@@ -39,8 +39,18 @@ pub struct CloseCall<'a> {
     /// The workflow version to close, `<id>@<version>`.
     pub workflow: &'a str,
     pub rationale: Option<&'a str>,
+    /// Permit closing on changes whose governing subjects are not yet `shipped` or `adopted` (human `--approver` only; never `--delegated`).
+    pub allow_unshipped: bool,
     pub decider: decision::Request<'a>,
     pub mode: Mode,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes the field by reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// One change of the list.
@@ -50,6 +60,12 @@ pub struct ClosingChange {
     pub change: String,
     /// The open steps of the closed version the gate stops asking for.
     pub open_steps: Vec<String>,
+    /// Governing subjects not yet `shipped` or `adopted`, populated when `--allow-unshipped` is set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unshipped_subjects: Vec<String>,
+    /// `true` when no subject currently adopts the change (only set under `--allow-unshipped`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_adopting_subject: bool,
 }
 
 /// `canon workflows close`: the list, and what a commit recorded.
@@ -110,8 +126,13 @@ fn asked<'a>(
         .map(|change| change.as_str())
         .collect::<Vec<_>>()
         .join(" ");
+    let unshipped_flag = if call.allow_unshipped {
+        " --allow-unshipped"
+    } else {
+        ""
+    };
     let base = format!(
-        "{COMMAND} {ids} --workflow {} --commit --plan-digest {given} --rationale \"<why>\"",
+        "{COMMAND} {ids} --workflow {}{unshipped_flag} --commit --plan-digest {given} --rationale \"<why>\"",
         call.workflow
     );
     let person_call = format!("{base} --approver <their name>");
@@ -129,8 +150,14 @@ fn asked<'a>(
     Ok((rationale, asked))
 }
 
-/// Verify that every subject adopting `change` is already `shipped` or `adopted`.
-fn check_change_shipped_or_adopted(gate: &GateContext, change: &ChangeId) -> Result<(), CliError> {
+/// Verify that every subject adopting `change` is already `shipped` or `adopted`, unless
+/// `allow_unshipped` is set (in which case unshipped subjects and absence of an adopting subject
+/// are reported transparently in the preview for human review).
+fn check_change_shipped_or_adopted(
+    gate: &GateContext,
+    change: &ChangeId,
+    allow_unshipped: bool,
+) -> Result<(Vec<String>, bool), CliError> {
     let subjects = latest_subjects(gate);
     let mut adopting = Vec::new();
     let mut unshipped = Vec::new();
@@ -150,17 +177,23 @@ fn check_change_shipped_or_adopted(gate: &GateContext, change: &ChangeId) -> Res
         }
     }
     if adopting.is_empty() {
+        if allow_unshipped {
+            return Ok((Vec::new(), true));
+        }
         return Err(conflict(
             "CHANGE_NOT_SHIPPED",
             format!(
                 "change `{}` is not adopted by any subject; `canon workflows close` is only permitted on changes whose governing subjects are already `shipped` or `adopted`",
                 change.as_str()
             ),
-            "finish the workflow steps (`canon workflows done`), retire it to a newer version (`canon workflows retire`), or ship/adopt the subject first".to_string(),
+            "finish the workflow steps (`canon workflows done`), retire it to a newer version (`canon workflows retire`), ship/adopt the subject first, or pass `--allow-unshipped` with a person's `--approver` for a deadlocked historical change".to_string(),
         )
         .field("/changes"));
     }
     if !unshipped.is_empty() {
+        if allow_unshipped {
+            return Ok((unshipped, false));
+        }
         return Err(conflict(
             "CHANGE_NOT_SHIPPED",
             format!(
@@ -168,11 +201,11 @@ fn check_change_shipped_or_adopted(gate: &GateContext, change: &ChangeId) -> Res
                 change.as_str(),
                 unshipped.join(", ")
             ),
-            "finish the workflow steps (`canon workflows done`) or move the governing subject(s) to `shipped` or `adopted` before closing a workflow".to_string(),
+            "finish the workflow steps (`canon workflows done`), move the governing subject(s) to `shipped` or `adopted`, or pass `--allow-unshipped` with a person's `--approver` for a deadlocked historical change".to_string(),
         )
         .field("/changes"));
     }
-    Ok(())
+    Ok((Vec::new(), false))
 }
 
 /// One change that may close `wf`, or why it may not.
@@ -182,9 +215,11 @@ fn closing(
     ctx: &Context<'_>,
     change: &ChangeId,
     wf: &str,
+    allow_unshipped: bool,
 ) -> Result<ClosingChange, CliError> {
     super::write::change_exists(repo, change)?;
-    check_change_shipped_or_adopted(gate, change)?;
+    let (unshipped_subjects, no_adopting_subject) =
+        check_change_shipped_or_adopted(gate, change, allow_unshipped)?;
     let id = change.as_str();
     let events = ctx.change_events(change);
     let retirements = progress::retirements(&events);
@@ -253,6 +288,8 @@ fn closing(
     Ok(ClosingChange {
         change: id.to_string(),
         open_steps,
+        unshipped_subjects,
+        no_adopting_subject,
     })
 }
 
@@ -357,16 +394,26 @@ fn close(repo: &Path, call: &CloseCall<'_>, json: bool) -> Result<(), CliError> 
     let ctx = Context::load(repo, &records, &flows)?;
     let list = changes
         .iter()
-        .map(|change| closing(repo, &gate, &ctx, change, wf))
+        .map(|change| closing(repo, &gate, &ctx, change, wf, call.allow_unshipped))
         .collect::<Result<Vec<_>, _>>()?;
     let effects = list
         .iter()
         .map(|item| {
+            let mut detail = json!({ "close": wf, "openSteps": item.open_steps });
+            if call.allow_unshipped {
+                detail["allowUnshipped"] = json!(true);
+                if !item.unshipped_subjects.is_empty() {
+                    detail["unshippedSubjects"] = json!(item.unshipped_subjects);
+                }
+                if item.no_adopting_subject {
+                    detail["noAdoptingSubject"] = json!(true);
+                }
+            }
             Effect::record(
                 "append",
                 format!("workflow_event of change {}", item.change),
             )
-            .detail(json!({ "close": wf, "openSteps": item.open_steps }))
+            .detail(detail)
         })
         .collect();
     let plan = Plan::new("workflows close", effects, Reads::new())?;

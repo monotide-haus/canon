@@ -214,6 +214,27 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "ActorReceiptSchemaRule": {
+      "description": "One actor-scoped receipt schema rule under `workflows.work_stages.<profile>.stages[].require_receipt_schema_by_actor` (0.84).",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "Regular expression matching actor ids for which `schema` applies (anchored full-string match).",
+          "type": "string",
+          "minLength": 1
+        },
+        "schema": {
+          "description": "Repository-relative path to a self-contained Draft 2020-12 JSON Schema.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "actor",
+        "schema"
+      ]
+    },
     "ApprovalSection": {
       "description": "`approval:`, strict once present.",
       "type": "object",
@@ -1124,6 +1145,13 @@
             "string",
             "null"
           ]
+        },
+        "require_receipt_schema_by_actor": {
+          "description": "Optional actor-scoped Draft 2020-12 JSON Schemas required when handing to, claiming, taking over, or dispatching this stage for a matching actor (0.84).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActorReceiptSchemaRule"
+          }
         },
         "role": {
           "description": "Optional workflow role name required for this stage's owner/handler.",
