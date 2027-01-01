@@ -156,7 +156,7 @@ fn record(
             let evidence = args.evidence.clone().ok_or_else(|| {
                 refused(
                     "INPUT_INVALID",
-                    "`directives mark done` requires `--evidence <REF>`",
+                    "`directives mark done` requires `--evidence <TEXT>`",
                 )
                 .reason("VALIDATOR")
                 .field("/evidence")

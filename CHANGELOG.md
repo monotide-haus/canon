@@ -8,7 +8,7 @@ Add explicit directive completion verification (`needs_verification`, `done`, `s
 
 ### Added
 
-- `canon directives mark`: add `done --evidence <REF> [--work <WORK_ID>]`, `standing --enforced-by <REF>`, `exclude-work --work <WORK_ID> --reason <TEXT> [--work-repo <REPO>]`, and `link-work --work <WORK_ID> [--work-repo <REPO>]`; closed implementing works move directives to `needs_verification` rather than auto-promoting to `done`.
+- `canon directives mark`: add `done --evidence <TEXT> [--work <WORK_ID>]`, `standing --enforced-by <REF>`, `exclude-work --work <WORK_ID> --reason <TEXT> [--work-repo <REPO>]`, and `link-work --work <WORK_ID> [--work-repo <REPO>]`; closed implementing works move directives to `needs_verification` rather than auto-promoting to `done`.
 - `canon directives migrate-links --file <PATH>`: bulk-import directive-to-work links without mutating closed works (idempotent, `--dry-run` supported).
 - `canon.yaml` `directives.non_implementing`: exclude configured triage/review work kinds, performers, or deliverables from advancing directive state (shown under `beside`).
 - `canon workflows close <CHANGE>... --workflow <NAME@VERSION>`: two-step preview/commit closure of unfinished workflows on already `shipped` or `adopted` changes without fabricating step `done` records or deleting ledger history.
