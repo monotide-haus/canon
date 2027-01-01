@@ -1008,14 +1008,41 @@ fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]
     repos
 }
 
+/// The repositories a work of a hub without code is delivered in, when none of them asks for a workflow: each either does not
+/// set `workflows.required: true` or is not on the server. Empty when one asks, when one is there that the caller may not
+/// read, and when the work names none.
+fn repositories_without_workflows(
+    place: &Place,
+    opening: &WorkOpening,
+    results: &[WorkResult],
+) -> Result<Vec<String>, CliError> {
+    let repositories = referenced_repos(place, opening, results);
+    for name in &repositories {
+        let on_server = |held: &&Covered| held.name.eq_ignore_ascii_case(name);
+        if !place.covered.iter().any(|held| on_server(&held)) {
+            continue;
+        }
+        let asks = match place.repo_path(name) {
+            Some(path) => crate::workflow::define::config(path)?.required,
+            None => true,
+        };
+        if asks {
+            return Ok(Vec::new());
+        }
+    }
+    Ok(repositories)
+}
+
 /// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
 /// when `canon.yaml` sets `workflows.required: true` (0.77.1), plus structural `fix`-vs-new-feature guard (0.79).
 ///
 /// Supports cross-repo workflow verification via `--change <owner>/<repo>:<slug>` and automatic target-repo
-/// resolution when closing works in a records-only hub repository (`without_code`) (0.83).
+/// resolution when closing works in a records-only hub repository (`without_code`) (0.83). Such a hub asks for a workflow
+/// only where a repository the work is delivered in asks for one.
 ///
 /// Returns `Ok(None)` when allowed normally, `Ok(Some(warning))` when the work was opened before
-/// `workflows.works_since` and closes with `workflow_unstarted: true` recorded, or `Err` when refused.
+/// `workflows.works_since` or no repository it is delivered in asks for a workflow, and closes with
+/// `workflow_unstarted: true` recorded, or `Err` when refused.
 fn check_workflow_started(
     place: &Place,
     found: &Found,
@@ -1094,6 +1121,18 @@ fn check_workflow_started(
                     return Ok(None);
                 }
             }
+        }
+        let without = if args.change.is_none() {
+            repositories_without_workflows(place, opening, results)?
+        } else {
+            Vec::new()
+        };
+        if !without.is_empty() {
+            return Ok(Some(format!(
+                "no workflow applied to work {}: `{}` sets no `workflows.required: true` or is not on this server, so closing proceeds and records `workflow_unstarted: true`",
+                found.id,
+                without.join("`, `")
+            )));
         }
     }
 
@@ -1338,7 +1377,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             "WORKFLOW_REQUIRED",
             Some("/change"),
             format!(
-                "work {} closed without a started workflow (opened before `workflows.works_since`, `workflow_unstarted: true`)",
+                "work {} closed without a started workflow (`workflow_unstarted: true`)",
                 found.id
             ),
         );

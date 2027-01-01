@@ -435,19 +435,17 @@ pub(crate) fn sealed_stage_receipt<'a>(
     None
 }
 
-/// Whether the latest sealed receipt for `stage_id` satisfies the primary schema required for the claiming/receiving actor.
+/// Whether the latest sealed receipt for `stage_id` names one of the schemas the claiming/receiving actor may hold the stage
+/// with: the actor's own, or the one of the stage, which is for every allowed actor.
 pub(crate) fn sealed_stage_receipt_matches(
     found: &Found,
     stage_id: &str,
     required_schemas: &[String],
 ) -> bool {
-    let Some(expected) = required_schemas.first() else {
-        return true;
-    };
-    let Some(receipt) = sealed_stage_receipt(found, stage_id) else {
-        return false;
-    };
-    receipt.schema.as_deref() == Some(expected.as_str())
+    required_schemas.is_empty()
+        || sealed_stage_receipt(found, stage_id)
+            .and_then(|receipt| receipt.schema.as_ref())
+            .is_some_and(|sealed| required_schemas.contains(sealed))
 }
 
 /// Number of internal entries/rounds into `stage_id` since the last human answer (`Ask` settled via `Settle`)
