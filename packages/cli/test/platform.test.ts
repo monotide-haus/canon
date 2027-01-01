@@ -91,7 +91,7 @@ describe.skipIf(process.platform === "win32")("launcher platform packages", () =
   // atip.release050.24: bunx and npx use the install again, so the folder has to go before the call can work.
   test.each([
     ".bunx-1000/@monotide/canon@latest",
-    "bunx-501-@monotide/canon@0.69.0",
+    "bunx-501-@monotide/canon@0.85.4",
     "_npx/0a1b2c3d4e5f6071",
   ])("atip.release050.24 a launcher left without its package in %s names that folder", (folder) => {
     const run = runAs("linux", "x64", [], {}, `${folder}/node_modules/@monotide/canon`);
