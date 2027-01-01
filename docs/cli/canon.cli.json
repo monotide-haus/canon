@@ -85602,7 +85602,7 @@
             "cli": {
               "valueName": "PATH"
             },
-            "help": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+            "help": "Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile",
             "name": "priorArtReceipt",
             "valueType": "path",
             "x-canon": {
@@ -86151,7 +86151,7 @@
                 "type": "string"
               },
               "priorArtReceipt": {
-                "description": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+                "description": "Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile",
                 "type": "string"
               },
               "reason": {
@@ -92369,7 +92369,7 @@
             "cli": {
               "valueName": "PATH"
             },
-            "help": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+            "help": "Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile",
             "name": "priorArtReceipt",
             "valueType": "path",
             "x-canon": {
@@ -93107,7 +93107,7 @@
                 "type": "string"
               },
               "priorArtReceipt": {
-                "description": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+                "description": "Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile",
                 "type": "string"
               },
               "private": {

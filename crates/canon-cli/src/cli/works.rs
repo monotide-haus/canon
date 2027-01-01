@@ -178,7 +178,7 @@ pub struct WorkOpenArgs {
     /// Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "TEXT")]
     pub intake: Vec<String>,
-    /// Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile
+    /// Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "PATH")]
     pub prior_art_receipt: Option<PathBuf>,
     /// Optional initial brief text file saved as the opening draft (works with or without `--no-claim`)
@@ -260,7 +260,7 @@ pub struct WorkDescribeArgs {
     /// Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "TEXT")]
     pub intake: Vec<String>,
-    /// Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile
+    /// Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "PATH")]
     pub prior_art_receipt: Option<PathBuf>,
     #[command(flatten)]

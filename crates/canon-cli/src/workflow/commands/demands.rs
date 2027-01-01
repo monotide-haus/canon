@@ -104,10 +104,11 @@ fn no_open_change(matched: &str) -> String {
 }
 
 /// Whether `canon.yaml` configures at least one file-based workflow trigger (`workflows.triggers`).
-/// Returns `false` when no triggers are configured or `canon.yaml` cannot be parsed (malformed config is reported by
-/// the gate's own workflow check).
-pub(crate) fn has_triggers(repo: &Path) -> bool {
-    super::define::config(repo).is_ok_and(|config| !config.triggers.is_empty())
+///
+/// # Errors
+/// Fails closed if `canon.yaml` cannot be read or its `workflows:` section is malformed.
+pub(crate) fn has_triggers(repo: &Path) -> Result<bool, CliError> {
+    super::define::config(repo).map(|config| !config.triggers.is_empty())
 }
 
 /// What `range` holds against a pull request no change is linked to: one violation for each trigger it raises. `range` is

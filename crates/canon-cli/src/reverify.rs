@@ -493,11 +493,12 @@ pub struct ScopeHit {
     pub paths: Vec<String>,
 }
 
-/// What a chore asks of one subject, and what it does not ask for by code scope.
+/// What a chore or fix asks of one subject, and what it does not ask for by code scope.
 struct Judged {
     change: ChangeId,
+    kind: Kind,
     gap: Option<Gap>,
-    /// The `code_scopes` key of each scenario the chore does not ask for by scope.
+    /// The `code_scopes` key of each scenario the chore or fix does not ask for by scope.
     exempt: Vec<String>,
 }
 
@@ -621,6 +622,7 @@ fn judged(
                 });
                 Judged {
                     change,
+                    kind,
                     gap,
                     exempt,
                 }
@@ -629,15 +631,15 @@ fn judged(
         .collect()
 }
 
-/// The scenarios an approved chore of `subject` does not ask evidence for by code scope (0.38),
-/// per chore: how many, and by which `code_scopes` keys, sorted. `canon status` says it on the
-/// chore's line and `canon gate check` as an advisory.
+/// The scenarios an approved chore or fix of `subject` does not ask evidence for by code scope (0.38),
+/// per change: its kind, how many scenarios, and by which `code_scopes` keys, sorted. `canon status` says it on the
+/// change's line and `canon gate check` as an advisory.
 pub fn chore_exemptions(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &CodeTreeMemo,
     subject: &Subject,
-) -> Vec<(ChangeId, usize, Vec<String>)> {
+) -> Vec<(ChangeId, Kind, usize, Vec<String>)> {
     judged(repo, ctx, code_tree, subject)
         .into_iter()
         .filter(|j| !j.exempt.is_empty())
@@ -645,7 +647,7 @@ pub fn chore_exemptions(
             let mut keys = j.exempt.clone();
             keys.sort();
             keys.dedup();
-            (j.change, j.exempt.len(), keys)
+            (j.change, j.kind, j.exempt.len(), keys)
         })
         .collect()
 }
@@ -1019,9 +1021,10 @@ pub fn hint(
     };
     let review = chore_review_commands(repo, ctx, subject)
         .first()
-        .map_or_else(String::new, |change| {
+        .map_or_else(String::new, |(kind, change)| {
             format!(
-                "; a chore also needs its change-level review (`canon reviews change {change}`)"
+                "; a {} also needs its change-level review (`canon reviews change {change}`)",
+                kind.as_str()
             )
         });
     Some(format!(
@@ -1050,12 +1053,16 @@ pub fn batch_commands_of(
     commands
 }
 
-/// The chore changes of `subject` whose approval is on record, by slug.
-fn chore_review_commands(repo: &Path, ctx: Option<&GateContext>, subject: &Subject) -> Vec<String> {
+/// The chore and fix changes of `subject` whose approval is on record, by kind and slug.
+fn chore_review_commands(
+    repo: &Path,
+    ctx: Option<&GateContext>,
+    subject: &Subject,
+) -> Vec<(Kind, String)> {
     ctx.map_or_default(|ctx| {
         chore_approvals(repo, ctx, subject)
             .into_iter()
-            .map(|approval| approval.change.as_str().to_string())
+            .map(|approval| (approval.kind, approval.change.as_str().to_string()))
             .collect()
     })
 }

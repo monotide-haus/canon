@@ -512,8 +512,8 @@ impl Operations {
         }
         let commit = self.commit(&call, facts)?;
         if call.operation == "gate.check"
-            && call.input.contains_key("pullRequest")
-            && !call.input.contains_key("diff")
+            && call.input.get("pullRequest").is_some_and(|v| !v.is_null())
+            && call.input.get("diff").is_none_or(Value::is_null)
         {
             let mut has_triggers = false;
             let _ = self.records.read(call.repository, &commit, &mut |folder| {

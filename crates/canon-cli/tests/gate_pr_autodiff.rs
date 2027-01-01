@@ -430,3 +430,46 @@ fn gate_pr_autodiff_without_triggers_preserves_existing_behavior() {
     assert_eq!(linked_doc["data"]["verdict"], "pass", "{linked_doc:#}");
     assert_eq!(linked_doc["data"]["clean"], true, "{linked_doc:#}");
 }
+
+#[test]
+fn gate_pr_autodiff_fails_closed_on_malformed_canon_yaml_for_unlinked_pr() {
+    let (dir, _base) = setup_repo("main", false);
+    let r = dir.path();
+
+    // Corrupt `canon.yaml` with invalid YAML and commit on a feature branch.
+    git(r, &["checkout", "-qb", "feat/broken-config"]);
+    let head = commit_file(
+        r,
+        "canon.yaml",
+        "workflows:\n  triggers: [\n",
+        "break canon.yaml",
+    );
+
+    // Unlinked PR without `--diff` must fail closed instead of falling back to `verdict: "none"`.
+    let out = run(
+        r,
+        &[
+            "gate",
+            "check",
+            "--pull-request",
+            "77",
+            "--rev",
+            &head,
+            "--json",
+        ],
+    );
+    assert_ne!(
+        out.status.code(),
+        Some(0),
+        "malformed canon.yaml must not exit 0: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let doc = json(&out);
+    assert_eq!(doc["ok"], false, "{doc:#}");
+    assert!(
+        doc["error"]["code"].is_string(),
+        "expected structured error code: {doc:#}"
+    );
+    assert_ne!(doc["data"]["verdict"], "none", "{doc:#}");
+}

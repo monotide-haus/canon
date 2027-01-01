@@ -426,6 +426,20 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
 - `--from` names the `done` of any step whose `handsTo` names the receiving step (several senders may hand to one step),
   of this change or another.
 
+## Prior-art receipt validation (`workflows.work_stages`)
+
+A `workflows.work_stages` profile in `canon.yaml` can enforce a prior-art receipt on `canon works open` (and
+`canon works describe`) via two fields:
+
+- `require_prior_art_receipt: true` requires `--prior-art-receipt <path>` when the profile matches; omitting it is
+  refused with `WORK_STAGE_INPUT_REQUIRED` (`WORK_STAGE_RECEIPT_MISSING`).
+- `require_prior_art_receipt_schema: <repo-relative-path>` implies a required prior-art receipt and validates the JSON
+  file against the named self-contained Draft 2020-12 JSON Schema, sealing `schema` and `schema_sha256` on the recorded
+  receipt (mirroring `require_close_receipt_schema`).
+- Every `--prior-art-receipt` must be a non-empty JSON object containing at least one substantive value (not `{}` and
+  not an object whose values are all empty strings, empty arrays/objects, or `null`); empty-shell receipts and schema
+  violations are refused with `WORK_STAGE_RECEIPT_INVALID` at `/priorArtReceipt`.
+
 ## workflow/1
 
 <!-- canon:generated format-workflow begin -->
