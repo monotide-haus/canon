@@ -5,6 +5,8 @@ import { briefTitleId, RefusedBadge } from "./briefs-card";
 import { approvableText, blockedText, type Brief } from "./briefs-render";
 import { Leaving } from "./coming-going";
 
+const CAN_BE_APPROVED = " can be approved";
+
 /**
  * Which of the waiting briefs can be approved: one line each, leading to its card. A refused brief is not one of them
  * until the page is loaded again. The line of an approved brief leaves with its card.
@@ -66,7 +68,7 @@ export function BriefList({
                       >
                         {brief.changeId}
                       </a>
-                      {ready ? <span className="sr-only"> can be approved</span> : null}
+                      {ready ? <span className="sr-only">{CAN_BE_APPROVED}</span> : null}
                       <RefusedBadge isVisible={refused.has(brief.changeId)} />
                       {brief.approvable ? null : (
                         <span className="text-destructive">{blockedText(brief)}</span>

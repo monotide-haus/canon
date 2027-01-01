@@ -18,7 +18,7 @@
     "fixture:build": "bun scripts/build-fixture-snapshot.ts",
     "typecheck": "bun check --no-script",
     "lint": "oxlint --deny-warnings .",
-    "check": "node ../../scripts/design-lint.mjs . src index.html briefs.html web.html",
+    "check": "node ../../scripts/design-lint.mjs --strict . src index.html briefs.html web.html",
     "sources": "rhei sources src/main.tsx src/briefs.tsx src/web.tsx --out src/rhei-sources.css",
     "fmt:check": "oxfmt --check src test scripts vite.config.ts vite.web.config.ts"
   },

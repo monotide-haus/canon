@@ -42,7 +42,7 @@ const QUERY = `
  * this condenses without weakening any of its claims.
  */
 export const NOTE =
-  "The last three stages count distinct STRATEGIES, not runs, so the funnel narrows by construction: `applied` ≤ `retrieved` ≤ `distilled`. `applied_attributed` and `applied_proxy` partition `applied` exactly — each counted `(role, strategy)` pair is admitted under one rule, attribution winning. Both rules are CO-OCCURRENCE inside one run, never causation: canon stores no edge from a strategy to a verdict, so neither can separate guidance that was followed from guidance that was ignored.";
+  "The last three stages count distinct STRATEGIES, not runs, so the funnel narrows by construction: `applied` ≤ `retrieved` ≤ `distilled`. `applied_attributed` and `applied_proxy` partition `applied` exactly: each counted `(role, strategy)` pair is admitted under one rule, attribution winning. Both rules are CO-OCCURRENCE inside one run, never causation: canon stores no edge from a strategy to a verdict, so neither can separate guidance that was followed from guidance that was ignored.";
 
 export const COLUMNS: ColumnDef[] = [
   { key: "role", label: "Role" },
@@ -50,7 +50,7 @@ export const COLUMNS: ColumnDef[] = [
     key: "verdicts",
     label: "Verdicts",
     description:
-      "VerdictRows across this role's raw trajectories — the evidence the distiller consumes. The one stage not counted in strategies, and the funnel's natural upper bound.",
+      "VerdictRows across this role's raw trajectories: the evidence the distiller consumes. The one stage not counted in strategies, and the funnel's natural upper bound.",
   },
   {
     key: "distilled",
@@ -67,13 +67,13 @@ export const COLUMNS: ColumnDef[] = [
     key: "applied",
     label: "Applied",
     description:
-      "That same distinct strategy set, narrowed to the ones whose recipient run has something recorded about how it ended — not a count of resolved trajectories. Partitioned exactly by the two columns to its right.",
+      "That same distinct strategy set, narrowed to the ones whose recipient run has something recorded about how it ended (not a count of resolved trajectories). Partitioned exactly by the two columns to its right.",
   },
   {
     key: "applied_attributed",
     label: "Applied (attributed)",
     description:
-      "Per distinct strategy, not per run: the strategy is named in some run's injected_guidance, and that SAME run has at least one trajectory of the SAME role stamped with that run id (Trajectory.run_id, set only by `canon ingest records --run`) whose outcome is resolved. The stronger of the two rules — still co-occurrence in one run, not causation.",
+      "Per distinct strategy, not per run: the strategy is named in some run's injected_guidance, and that SAME run has at least one trajectory of the SAME role stamped with that run id (Trajectory.run_id, set only by `canon ingest records --run`) whose outcome is resolved. The stronger of the two rules, still co-occurrence in one run and not causation.",
   },
   {
     key: "applied_proxy",

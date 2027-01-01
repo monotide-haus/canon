@@ -75,7 +75,7 @@ const QUERY = `
  * text literally.
  */
 export const FIX_OF_FIX_MEANING =
-  "`fix_of_fix` bounds NOTHING — not from below, not from above: it UNDER-counts, because an unsourced finding is never counted and a fix in one change that breaks something first found while reviewing a DIFFERENT change is not counted at all; it OVER-counts, because a `resolution_sha` commit may carry work BEYOND the fix and every finding recording that commit is counted regardless; and for any individual match the data cannot say whether the fix or the other work in that commit introduced the defect.";
+  "`fix_of_fix` bounds NOTHING (not from below, not from above): it UNDER-counts, because an unsourced finding is never counted and a fix in one change that breaks something first found while reviewing a DIFFERENT change is not counted at all; it OVER-counts, because a `resolution_sha` commit may carry work BEYOND the fix and every finding recording that commit is counted regardless; and for any individual match the data cannot say whether the fix or the other work in that commit introduced the defect.";
 
 /**
  * The panel's caveat, exported so the honesty property this string
@@ -86,9 +86,9 @@ export const FIX_OF_FIX_MEANING =
  * individual match either.
  */
 export const NOTE =
-  "One row per `(change_id, round)` over `Finding` records, folded to the latest version of each finding first. A round that found NOTHING wrote no `Finding` and so has no row: this table counts the rounds that FOUND something, never the rounds RUN. s42's round 12 returned MERGEABLE with zero findings and is absent. canon has no record kind for a review round, so the rounds-run count is not derivable from this corpus at all. `fix_of_fix` counts the findings in this round whose SOURCED `introduced_by` equals the `resolution_sha` of a finding earlier in the SAME change, ordered strictly by `(round, seq)` — a commit-id equality join over two recorded fields, which reads no git history and is exactly as sound as the sourcing of `introduced_by`, a field canon never infers and a reviewer may leave unsourced. `introduced_by_unsourced` is the UNKNOWN bucket: a finding with no sourced `introduced_by` is counted there and NEVER as not-a-fix-of-fix. " +
+  "One row per `(change_id, round)` over `Finding` records, folded to the latest version of each finding first. A round that found NOTHING wrote no `Finding` and so has no row: this table counts the rounds that FOUND something, never the rounds RUN. s42's round 12 returned MERGEABLE with zero findings and is absent. canon has no record kind for a review round, so the rounds-run count is not derivable from this corpus at all. `fix_of_fix` counts the findings in this round whose SOURCED `introduced_by` equals the `resolution_sha` of a finding earlier in the SAME change, ordered strictly by `(round, seq)`: a commit-id equality join over two recorded fields, which reads no git history and is exactly as sound as the sourcing of `introduced_by`, a field canon never infers and a reviewer may leave unsourced. `introduced_by_unsourced` is the UNKNOWN bucket: a finding with no sourced `introduced_by` is counted there and NEVER as not-a-fix-of-fix. " +
   FIX_OF_FIX_MEANING +
-  " Both are live in canon's own v0.4.0 rows: round 9's six counted findings record `f438c610`, which closed round 8 AND shipped s42's whole feature, so they cannot be attributed either way, while rounds 10 and 11's introducing commits held no work but the fix — a narrower commit, and still not an attributable match, because the predicate compared two RECORDED ids and whether `introduced_by` names the true cause is the author's sourcing, which canon never checks.";
+  " Both are live in canon's own v0.4.0 rows: round 9's six counted findings record `f438c610`, which closed round 8 AND shipped s42's whole feature, so they cannot be attributed either way, while rounds 10 and 11's introducing commits held no work but the fix: a narrower commit, and still not an attributable match, because the predicate compared two RECORDED ids and whether `introduced_by` names the true cause is the author's sourcing, which canon never checks.";
 
 export const COLUMNS: ColumnDef[] = [
   { key: "change_id", label: "Change" },
@@ -98,7 +98,7 @@ export const COLUMNS: ColumnDef[] = [
     label: "Reviewed commit",
     hex: true,
     description:
-      "The greatest reviewed_sha any of the round's findings recorded, or — when none recorded one. A round that reviewed an uncommitted working tree is the usual reason and the common case, but nothing here distinguishes that from a round whose findings simply left the field unset, so a blank is not evidence of a worktree review. The view does not require a round's findings to agree on it.",
+      "The greatest reviewed_sha any of the round's findings recorded, or blank when none recorded one. A round that reviewed an uncommitted working tree is the usual reason and the common case, but nothing here distinguishes that from a round whose findings simply left the field unset, so a blank is not evidence of a worktree review. The view does not require a round's findings to agree on it.",
   },
   { key: "findings", label: "Findings" },
   { key: "severity_blocker", label: "Blocker" },
