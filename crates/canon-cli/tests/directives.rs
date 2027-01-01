@@ -1423,7 +1423,8 @@ fn directives_register_01_idempotent_not_found_and_merged_released_marks() {
     assert_eq!(repeat["alreadyRegistered"], true, "{repeat:#}");
     assert_eq!(repeat["id"], first["id"]);
 
-    // Once directives are registered, unregistered ids return DIRECTIVE_NOT_FOUND instead of fabricated open.
+    // Once directives are registered, single-id `get` still refuses unregistered ids with
+    // DIRECTIVE_NOT_FOUND, while batch `list` succeeds and reports unregistered ids in `notFound`.
     let missing_out = shop.run("ada", &["directives", "get", "99999", "--json"]);
     assert_eq!(missing_out.status.code(), Some(2), "{}", said(&missing_out));
     let missing: Value = serde_json::from_slice(&missing_out.stdout).unwrap();
@@ -1431,18 +1432,42 @@ fn directives_register_01_idempotent_not_found_and_merged_released_marks() {
         missing["error"]["code"], "DIRECTIVE_NOT_FOUND",
         "{missing:#}"
     );
-    let missing_list = shop.run("ada", &["directives", "list", "99999", "--json"]);
+
+    let missing_only = shop.ok("ada", &["directives", "list", "99999"]);
     assert_eq!(
-        missing_list.status.code(),
-        Some(2),
-        "{}",
-        said(&missing_list)
+        missing_only["directives"],
+        serde_json::json!([]),
+        "{missing_only:#}"
     );
-    let missing_list_val: Value = serde_json::from_slice(&missing_list.stdout).unwrap();
     assert_eq!(
-        missing_list_val["error"]["code"], "DIRECTIVE_NOT_FOUND",
-        "{missing_list_val:#}"
+        missing_only["notFound"],
+        serde_json::json!(["99999"]),
+        "{missing_only:#}"
     );
+
+    // Mixed batch: registered directives return their state intact and unregistered ids are
+    // reported in `notFound` without aborting the batch.
+    let mixed = shop.ok("ada", &["directives", "list", "801", "99999", "99998"]);
+    let items = mixed["directives"].as_array().expect("directives array");
+    assert_eq!(items.len(), 1, "{mixed:#}");
+    assert_eq!(items[0]["directive"], "801", "{mixed:#}");
+    assert_eq!(items[0]["state"], "open", "{mixed:#}");
+    assert_eq!(
+        mixed["notFound"],
+        serde_json::json!(["99999", "99998"]),
+        "{mixed:#}"
+    );
+
+    // When all requested ids are registered, `notFound` is omitted.
+    let all_found = shop.ok("ada", &["directives", "list", "801"]);
+    assert!(all_found.get("notFound").is_none(), "{all_found:#}");
+
+    // Human text mode prints `not found: ...` for unregistered ids in a batch.
+    let mixed_human = shop.run("ada", &["directives", "list", "801", "99999"]);
+    assert!(mixed_human.status.success(), "{}", said(&mixed_human));
+    let human_stdout = String::from_utf8_lossy(&mixed_human.stdout);
+    assert!(human_stdout.contains("801  open"), "{human_stdout}");
+    assert!(human_stdout.contains("not found: 99999"), "{human_stdout}");
 
     // Mark merged -> state is merged; mark released -> state is released (never deployed).
     shop.ok(
