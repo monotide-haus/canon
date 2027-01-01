@@ -33,11 +33,11 @@ function run(command: string, args: string[]) {
   return { status: result.status, out: result.stdout + result.stderr };
 }
 
-/** `bun run check`'s gate, over the copy. */
-function lintCopy() {
+/** `scripts/design-lint.mjs` over the copy (default or `--strict`). */
+function lintCopy(strict = false) {
   return run("node", [
     join(dashboard, "../../scripts/design-lint.mjs"),
-    "--strict",
+    ...(strict ? ["--strict"] : []),
     copy,
     "src",
     "index.html",
@@ -54,7 +54,7 @@ function fontFiles(folder: string): string[] {
 }
 
 test(
-  "report.dashboard.24 the dashboard's sources pass strict rhei lint with zero findings",
+  "report.dashboard.24 the dashboard's sources have no colour of their own",
   () => {
     const { status, out } = run("bun", ["run", "check"]);
     expect(out).toContain(" 0 colour findings, 0 warnings, 0 waived");
@@ -67,7 +67,7 @@ test(
   "report.dashboard.24 a new colour literal fails the check with its file, line and rule",
   () => {
     appendFileSync(join(copy, "src/style.css"), "\n.planted {\n  color: #ff0000;\n}\n");
-    const { status, out } = lintCopy();
+    const { status, out } = lintCopy(true);
     expect(out).toMatch(/^error src\/style\.css:\d+ global-roles-only /m);
     expect(status).toBe(1);
   },
@@ -75,10 +75,21 @@ test(
 );
 
 test(
-  "report.dashboard.24 a dash fails strict check",
+  "report.dashboard.24 a dash only warns",
   () => {
     writeFileSync(join(copy, "src/planted.ts"), 'export const planted = "one — two";\n');
-    const { status, out } = lintCopy();
+    const { status, out } = lintCopy(false);
+    expect(out).toMatch(/^warning src\/planted\.ts:1 global-no-em-dash /m);
+    expect(status).toBe(0);
+  },
+  PROCESS_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.24 a dash fails under --strict",
+  () => {
+    writeFileSync(join(copy, "src/planted.ts"), 'export const planted = "one — two";\n');
+    const { status, out } = lintCopy(true);
     expect(out).toMatch(/^error src\/planted\.ts:1 global-no-em-dash /m);
     expect(status).toBe(1);
   },

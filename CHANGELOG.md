@@ -2,6 +2,18 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.3 (2027-01-01)
+
+Restore the bound `report.dashboard.24` test case names in `packages/dashboard/test/design.test.ts` while adding a separate `--strict` regression test so `canon gate check` passes with zero `stale-evidence` violations, and re-bless release metadata and conformance expectations for `0.85.3` (publishing all `0.85.1`–`0.85.3` fixes together: parallel check-run workers, fail-open directive verifier, warm cross-repo works snapshot serving, pre-cutoff `works_since` earliest-activity timestamp, and strict dashboard `rhei lint`).
+
+### Fixed
+
+- `packages/dashboard/test/design.test.ts`: preserve the bound `report.dashboard.24` test names (`the dashboard's sources have no colour of their own` and `a dash only warns`) alongside a dedicated `report.dashboard.24 a dash fails under --strict` test so `canon gate check` stays clean.
+
+### Rollback
+
+- Ledger records remain append-only and backward-compatible for reads. To roll back `canon-server`, pin `0.85.0` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.0`.
+
 ## 0.85.2 (2027-01-01)
 
 Keep serving the last committed cross-repository works snapshot during background re-indexing on `Others::AsHeld` reads, and determine `workflows.works_since` pre-cutoff eligibility from the earliest recorded activity of a change even after it is re-adopted into a new subject.
