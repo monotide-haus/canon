@@ -54,9 +54,9 @@ fn env_verifier() -> Option<ApprovalVerifierSource> {
 
 fn is_approved_status(status: &str) -> Option<bool> {
     match status.trim().to_ascii_lowercase().as_str() {
-        "approved" | "resolved" | "accepted" | "granted" | "decided" | "closed" => Some(true),
+        "approved" | "resolved" | "accepted" | "granted" | "decided" => Some(true),
         "open" | "pending" | "rejected" | "denied" | "withdrawn" | "cancelled" | "canceled"
-        | "draft" | "expired" => Some(false),
+        | "draft" | "expired" | "closed" => Some(false),
         _ => None,
     }
 }
@@ -86,20 +86,22 @@ fn json_approval_outcome(value: &serde_json::Value, reference: &str) -> Approval
             };
         }
         for key in ["status", "state", "decision", "verdict"] {
-            if let Some(status) = obj.get(key).and_then(serde_json::Value::as_str)
-                && let Some(ok) = is_approved_status(status)
-            {
-                return if ok {
-                    ApprovalCheck::Approved
-                } else {
-                    ApprovalCheck::Rejected(format!(
+            if let Some(status) = obj.get(key).and_then(serde_json::Value::as_str) {
+                return match is_approved_status(status) {
+                    Some(true) => ApprovalCheck::Approved,
+                    Some(false) => ApprovalCheck::Rejected(format!(
                         "approval `{reference}` has non-approved {key} `{status}`"
-                    ))
+                    )),
+                    None => ApprovalCheck::Rejected(format!(
+                        "approval `{reference}` has unrecognized {key} `{status}`"
+                    )),
                 };
             }
         }
     }
-    ApprovalCheck::Approved
+    ApprovalCheck::Rejected(format!(
+        "approval verifier JSON for `{reference}` did not include `approved: true` or a recognized approval status"
+    ))
 }
 
 fn verify_file(repo: &Path, list_path: &str, from_env: bool, reference: &str) -> ApprovalCheck {
@@ -196,10 +198,12 @@ fn verify_http(spec: &str, from_env: bool, reference: &str) -> ApprovalCheck {
         Ok(mut resp) => match resp.status().as_u16() {
             200..=299 => {
                 let body = resp.body_mut().read_to_string().unwrap_or_default();
-                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&body) {
-                    json_approval_outcome(&json, reference)
-                } else {
-                    ApprovalCheck::Approved
+                match serde_json::from_str::<serde_json::Value>(&body) {
+                    Ok(json) => json_approval_outcome(&json, reference),
+                    Err(err) => ApprovalCheck::Unavailable(format!(
+                        "external approval verifier returned non-JSON HTTP {} body for `{reference}`: {err}",
+                        resp.status().as_u16()
+                    )),
                 }
             }
             403 | 404 | 410 | 422 => ApprovalCheck::Rejected(format!(
@@ -394,6 +398,19 @@ mod tests {
         ));
         assert!(matches!(
             json_approval_outcome(&json!({"approved": false}), "REF-4"),
+            ApprovalCheck::Rejected(_)
+        ));
+        // Fail closed on `closed`, unknown statuses, and empty JSON objects.
+        assert!(matches!(
+            json_approval_outcome(&json!({"status": "closed"}), "REF-5"),
+            ApprovalCheck::Rejected(_)
+        ));
+        assert!(matches!(
+            json_approval_outcome(&json!({"status": "in_review"}), "REF-6"),
+            ApprovalCheck::Rejected(_)
+        ));
+        assert!(matches!(
+            json_approval_outcome(&json!({}), "REF-7"),
             ApprovalCheck::Rejected(_)
         ));
     }

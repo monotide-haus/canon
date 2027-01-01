@@ -258,11 +258,11 @@ fn json_has_part(value: &serde_json::Value, base: &str, part: &str) -> Option<bo
                     } else if let Some(m) = item.as_object() {
                         for id_key in ["part", "index", "number", "seq", "id"] {
                             if let Some(v) = m.get(id_key) {
-                                if let Some(s) = v.as_str()
-                                    && (s == part || s == full)
-                                {
+                                if let Some(s) = v.as_str() {
                                     saw_explicit_key = true;
-                                    explicit_match = true;
+                                    if s == part || s == full {
+                                        explicit_match = true;
+                                    }
                                 } else if let Some(n) = v.as_u64() {
                                     saw_explicit_key = true;
                                     if usize::try_from(n).ok() == Some(part_num) {
@@ -331,18 +331,29 @@ fn check_http(spec: &str, from_env: bool, number: &str) -> DirectiveCheck {
     match agent.get(&url).call() {
         Ok(mut resp) => match resp.status().as_u16() {
             200..=299 => {
+                let body = resp.body_mut().read_to_string().unwrap_or_default();
+                let json = match serde_json::from_str::<serde_json::Value>(&body) {
+                    Ok(json) => json,
+                    Err(err) => {
+                        return DirectiveCheck::Unavailable(format!(
+                            "external directive verifier returned non-JSON HTTP {} body for `{number}`: {err}",
+                            resp.status().as_u16()
+                        ));
+                    }
+                };
                 let Some(part_str) = part else {
                     return DirectiveCheck::Exists;
                 };
-                let body = resp.body_mut().read_to_string().unwrap_or_default();
-                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&body)
-                    && json_has_part(&json, base, part_str) == Some(false)
-                {
-                    return DirectiveCheck::PartNotFound(format!(
+                match json_has_part(&json, base, part_str) {
+                    Some(true) => DirectiveCheck::Exists,
+                    Some(false) => DirectiveCheck::PartNotFound(format!(
                         "directive `{base}` exists, but part `{part_str}` (`{number}`) does not exist"
-                    ));
+                    )),
+                    None if queried_part_directly => DirectiveCheck::Exists,
+                    None => DirectiveCheck::Unavailable(format!(
+                        "external directive verifier response for `{base}` did not include part information needed to verify `{number}`"
+                    )),
                 }
-                DirectiveCheck::Exists
             }
             404 | 410 => {
                 if queried_part_directly && part.is_some() {
@@ -487,6 +498,11 @@ mod tests {
         let by_count = json!({ "data": { "partCount": 3 } });
         assert_eq!(json_has_part(&by_count, "dir_abc", "3"), Some(true));
         assert_eq!(json_has_part(&by_count, "dir_abc", "4"), Some(false));
+
+        let by_str_ids = json!({ "parts": [{ "id": "dir_abc/10" }, { "id": "dir_abc/20" }] });
+        assert_eq!(json_has_part(&by_str_ids, "dir_abc", "1"), Some(false));
+        assert_eq!(json_has_part(&by_str_ids, "dir_abc", "2"), Some(false));
+        assert_eq!(json_has_part(&by_str_ids, "dir_abc", "10"), Some(true));
 
         let no_meta = json!({ "id": "dir_abc" });
         assert_eq!(json_has_part(&no_meta, "dir_abc", "2"), None);

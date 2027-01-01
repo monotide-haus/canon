@@ -114,7 +114,8 @@ pub(crate) fn validate_hand(
     let Some((_, opening)) = found.work.opening() else {
         return Ok(());
     };
-    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let repo_dir = stages::work_repo_path(place, found);
+    let wf_config = crate::workflow::define::config(repo_dir)?;
     let profiles = stages::active_profiles(&wf_config, opening.surface.as_deref(), opening.work_kind);
     for (profile_name, profile) in profiles {
         for stage in &profile.stages {
@@ -122,7 +123,7 @@ pub(crate) fn validate_hand(
                 && let Some(rule) = &stage.require_work_order
             {
                 enforce_rule(
-                    &place.repo,
+                    repo_dir,
                     &format!("stage `{stage_id}` of profile `{profile_name}`"),
                     rule,
                     &[receiver],
