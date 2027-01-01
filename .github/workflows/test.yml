@@ -18,7 +18,7 @@ name: Test
 #   files are affected.
 # - A `release/` pull request of this repository, `push` (`main`) and `workflow_dispatch`
 #   run the complete verification suite without skipping any test: `rust`
-#   (`monotide-haus/ci rust.yml`), `offline` (the offline tests in two partitions
+#   (`monotide-haus/ci rust.yml`), `offline` (the offline tests in four partitions
 #   inside a network namespace + callgrind dev start cost + fresh-HOME DuckDB +
 #   three callers + released 0.50.0), `corpus` (canon gate + the
 #   tests that read the records and the changelog), `witness` (T9 output coverage

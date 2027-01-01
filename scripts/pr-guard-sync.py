@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     listing = json.loads(
-        gh("api", f"repos/{args.repo}/actions/runs?head_sha={args.sha}&event=pull_request&per_page=100")
+        gh("api", f"repos/{args.repo}/actions/workflows/pr-guard.yml/runs?head_sha={args.sha}&event=pull_request&per_page=100")
     )
     runs = listing.get("workflow_runs", [])
     guard_runs = [run for run in runs if run.get("name") == PR_GUARD_WORKFLOW]
