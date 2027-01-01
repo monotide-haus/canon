@@ -100,6 +100,7 @@ const NO_REPO: &[&str] = &[
     "skills get",
     "skills list",
     "docs check",
+    "docs number",
     "login",
     "logout",
 ];

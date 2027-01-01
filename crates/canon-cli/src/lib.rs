@@ -69,6 +69,7 @@ pub mod directives;
 pub mod dispatch;
 pub mod divergence;
 pub mod docs_check;
+pub mod docs_number;
 pub mod evidence;
 pub mod evidence_attach;
 pub mod fields;

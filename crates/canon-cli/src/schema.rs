@@ -202,6 +202,7 @@ pub const META: &[CommandMeta] = &[
     row("milestones health", Write, EVERYONE),
     row("graph audit", Read, EVERYONE),
     row("docs check", Read, EVERYONE),
+    row("docs number", Write, EVERYONE),
     row("format", Read, EVERYONE),
     row("gate check", Read, EVERYONE),
     row("gate install-hooks", Write, &[O]),

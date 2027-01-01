@@ -56,6 +56,7 @@ pub mod context;
 pub mod coverage;
 pub mod derived;
 pub mod design_doc;
+pub mod design_doc_number;
 pub mod dispatch;
 pub mod evidence_binding;
 pub mod exception_status;

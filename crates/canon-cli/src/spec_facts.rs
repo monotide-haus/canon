@@ -237,6 +237,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("milestones health").idem(Appends).out(&[report("MilestoneHealthReport")]),
     leaf("graph audit").out(&[report("GraphAuditReport")]),
     leaf("docs check").out(&[report("DocsCheckReport")]),
+    leaf("docs number").idem(ReplaySafe).out(&[report("DocsNumberReport")]),
     leaf("format").out(&[report("FormatReport")]),
     leaf("gate check").out(&[report("GateCheckReport")]),
     leaf("gate install-hooks").idem(ReplaySafe).out(&[report("GateInstallHooksReport")]),

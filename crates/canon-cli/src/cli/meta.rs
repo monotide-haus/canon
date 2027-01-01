@@ -185,6 +185,7 @@ pub fn path(cmd: &Command) -> &'static str {
         },
         Command::Docs { action } => match action {
             DocsCommand::Check(_) => "docs check",
+            DocsCommand::Number(_) => "docs number",
         },
         Command::Records { action } => match action {
             RecordsCommand::Missing(_) => "records missing",

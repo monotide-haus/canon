@@ -87,14 +87,14 @@ pub struct DesignDocReport {
     pub findings: Vec<DesignDocFinding>,
 }
 
-struct Compiled {
-    heading: Regex,
-    anchor: Regex,
-    ground_id: Regex,
-    tbr_bracket_colon: Regex,
-    tbr_bare: Regex,
-    tbd_word: Regex,
-    tracking_after: Regex,
+pub(crate) struct Compiled {
+    pub(crate) heading: Regex,
+    pub(crate) anchor: Regex,
+    pub(crate) ground_id: Regex,
+    pub(crate) tbr_bracket_colon: Regex,
+    pub(crate) tbr_bare: Regex,
+    pub(crate) tbd_word: Regex,
+    pub(crate) tracking_after: Regex,
     task_checkbox: Regex,
     tech_constraint: Regex,
     tech_subject: Regex,
@@ -112,7 +112,7 @@ struct Compiled {
     scene_normal: Regex,
 }
 
-fn compile() -> &'static Compiled {
+pub(crate) fn compile() -> &'static Compiled {
     static COMPILED: LazyLock<Compiled> = LazyLock::new(|| {
         Compiled {
         heading: Regex::new(r"^(#{1,6})\s+(.+?)\s*$").expect("valid heading regex"),
@@ -181,18 +181,18 @@ fn compile() -> &'static Compiled {
 }
 
 #[derive(Debug, Clone)]
-struct SectionBlock {
-    level: usize,
-    title: String,
-    anchor: Option<String>,
-    start_line: usize, // 1-based
-    end_line: usize,   // 1-based inclusive
+pub(crate) struct SectionBlock {
+    pub(crate) level: usize,
+    pub(crate) title: String,
+    pub(crate) anchor: Option<String>,
+    pub(crate) start_line: usize, // 1-based
+    pub(crate) end_line: usize,   // 1-based inclusive
 }
 
-struct FrontmatterInfo {
-    end_line: usize, // 1-based closing `---` line, or 0 if absent
-    yaml: Option<serde_yaml::Value>,
-    raw_error: Option<String>,
+pub(crate) struct FrontmatterInfo {
+    pub(crate) end_line: usize, // 1-based closing `---` line, or 0 if absent
+    pub(crate) yaml: Option<serde_yaml::Value>,
+    pub(crate) raw_error: Option<String>,
 }
 
 const CHAPTER_META_ANCHORS: &[&str] = &[
@@ -237,7 +237,7 @@ fn is_status_column_header(header: &str) -> bool {
     )
 }
 
-fn parse_frontmatter(lines: &[&str]) -> FrontmatterInfo {
+pub(crate) fn parse_frontmatter(lines: &[&str]) -> FrontmatterInfo {
     if lines.first().map(|s| s.trim()) != Some("---") {
         return FrontmatterInfo {
             end_line: 0,
@@ -270,7 +270,7 @@ fn parse_frontmatter(lines: &[&str]) -> FrontmatterInfo {
     }
 }
 
-fn trim_excerpt(line: &str) -> String {
+pub(crate) fn trim_excerpt(line: &str) -> String {
     let trimmed = line.trim();
     const MAX_CHARS: usize = 160;
     if trimmed.chars().count() <= MAX_CHARS {
@@ -282,16 +282,38 @@ fn trim_excerpt(line: &str) -> String {
     }
 }
 
-fn split_table_cells(line: &str) -> Option<Vec<String>> {
+pub(crate) fn split_table_cells(line: &str) -> Option<Vec<String>> {
     let trimmed = line.trim();
     if !trimmed.starts_with('|') || !trimmed.ends_with('|') {
         return None;
     }
     let inner = trimmed.strip_prefix('|')?.strip_suffix('|')?;
-    Some(inner.split('|').map(|c| c.trim().to_string()).collect())
+    let mut cells = Vec::new();
+    let mut current = String::new();
+    let mut escaped = false;
+    for ch in inner.chars() {
+        if escaped {
+            current.push(ch);
+            escaped = false;
+            continue;
+        }
+        if ch == '\\' {
+            current.push(ch);
+            escaped = true;
+            continue;
+        }
+        if ch == '|' {
+            cells.push(current.trim().to_string());
+            current.clear();
+        } else {
+            current.push(ch);
+        }
+    }
+    cells.push(current.trim().to_string());
+    Some(cells)
 }
 
-fn is_table_separator(cells: &[String]) -> bool {
+pub(crate) fn is_table_separator(cells: &[String]) -> bool {
     !cells.is_empty()
         && cells.iter().all(|c| {
             let t = c.trim();
@@ -309,7 +331,7 @@ fn is_ungrounded_marker(text: &str) -> bool {
     lower.contains("ungrounded") || text.contains("근거 번호 없음")
 }
 
-fn collect_fenced_mask(lines: &[&str]) -> Vec<bool> {
+pub(crate) fn collect_fenced_mask(lines: &[&str]) -> Vec<bool> {
     let mut fenced = vec![false; lines.len()];
     let mut active: Option<(char, usize)> = None;
     for (idx, line) in lines.iter().enumerate() {
@@ -338,7 +360,11 @@ fn collect_fenced_mask(lines: &[&str]) -> Vec<bool> {
     fenced
 }
 
-fn find_sections(lines: &[&str], body_start_idx: usize, fenced: &[bool]) -> Vec<SectionBlock> {
+pub(crate) fn find_sections(
+    lines: &[&str],
+    body_start_idx: usize,
+    fenced: &[bool],
+) -> Vec<SectionBlock> {
     let rx = compile();
     let mut sections: Vec<SectionBlock> = Vec::new();
     for (idx, line) in lines.iter().enumerate().skip(body_start_idx) {

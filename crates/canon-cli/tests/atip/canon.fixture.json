@@ -1294,6 +1294,41 @@
         }
       ]
     },
+    "docs.number": {
+      "ok": [
+        {
+          "operation": "docs.number",
+          "arguments": {
+            "paths": [
+              "fixture-design.md"
+            ],
+            "owner": "fixture-owner",
+            "due": "2027-01-20"
+          }
+        }
+      ],
+      "batchFailsAt": [
+        {
+          "input": [
+            {
+              "paths": [
+                "fixture-design.md"
+              ],
+              "owner": "fixture-owner",
+              "due": "2027-01-20"
+            },
+            {
+              "paths": [
+                "no-such-design-doc.md"
+              ],
+              "owner": "fixture-owner",
+              "due": "2027-01-20"
+            }
+          ],
+          "index": 1
+        }
+      ]
+    },
     "reviews.surface": {
       "batchFailsAt": [
         {

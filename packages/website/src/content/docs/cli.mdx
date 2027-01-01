@@ -160,11 +160,12 @@ Stage, promote, resolve, and inspect spec divergences.
 ### `canon docs`
 
 {/* canon:generated cli-docs begin */}
-Check design documents against the `design-doc/*` structural rules.
+Check and number design documents against the `design-doc/*` structural rules.
 
 | Command | Operands | Required options | Effect | Example |
 |---|---|---|---|---|
 | `canon docs check` | `<path>` (optional) (repeatable) | none | read: Lint one or more design documents against the `design-doc/*` structural rules | `canon docs check docs/01-design.md --json` |
+| `canon docs number` | `<path>` (repeatable) | none | write: Assign `TBR-NN` tracking IDs to untracked certainty markers and append `{#open-questions}` rows | `canon docs number docs/01-design.md --owner team --due 2027-01-15 --dry-run --json` |
 {/* canon:generated cli-docs end */}
 
 ### `canon evidence`

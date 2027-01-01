@@ -326,6 +326,10 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ),
     ("graph audit", "canon graph audit"),
     ("docs check", "canon docs check docs/01-design.md"),
+    (
+        "docs number",
+        "canon docs number docs/01-design.md --owner team --due 2027-01-15 --dry-run",
+    ),
     ("format", "canon format .canon/specs"),
     ("gate check", "canon gate check"),
     ("gate install-hooks", "canon gate install-hooks"),

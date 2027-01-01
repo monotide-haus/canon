@@ -157,6 +157,7 @@ pub fn run(cli: Cli) -> ExitCode {
         },
         Command::Docs { action } => match action {
             crate::cli::DocsCommand::Check(args) => ExitCode::from(crate::docs_check::run(&args)),
+            crate::cli::DocsCommand::Number(args) => ExitCode::from(crate::docs_number::run(&args)),
         },
         Command::Records { action } => match action {
             crate::cli::RecordsCommand::Missing(args) => ExitCode::from(crate::missing::run(&args)),

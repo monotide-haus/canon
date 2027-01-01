@@ -34,6 +34,7 @@ use crate::relay::ACTOR_ENV;
 pub const LOCAL: &[&str] = &[
     "completion",
     "docs.check",
+    "docs.number",
     "init",
     "init-check",
     "login",
@@ -49,7 +50,7 @@ pub const LOCAL: &[&str] = &[
 /// Whether `operation`, of [`LOCAL`], answers the same from any folder: the others of it act on the folder they run in.
 pub(crate) fn answers_anywhere(operation: &str) -> bool {
     LOCAL.contains(&operation)
-        && operation != "docs.check"
+        && !operation.starts_with("docs.")
         && !operation.starts_with("init")
         && !operation.starts_with("skills-")
 }

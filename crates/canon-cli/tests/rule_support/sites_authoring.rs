@@ -595,6 +595,31 @@ pub const SITES: &[Site] = &[
             "reads git refs/objects in the repository to verify that `--changed-since` names an existing commit",
         ),
     ),
+    // canon docs number
+    site(
+        "docs_number.rs:build:INPUT_INVALID#1",
+        Kind::Unreachable(
+            "spec::REQUIRED declares `paths` required on `docs number`, so `input::read` refuses missing paths before `build` runs",
+        ),
+    ),
+    site(
+        "docs_number.rs:build:INPUT_INVALID#2",
+        Kind::Precondition(
+            "reads the markdown document(s) and `--questions` file to verify every `[미결]` marker has a non-empty question",
+        ),
+    ),
+    site(
+        "docs_number.rs:build:INPUT_INVALID#3",
+        Kind::Precondition(
+            "reads YAML frontmatter `owner:` and checks whether new `#open-questions` rows require `--owner`",
+        ),
+    ),
+    site(
+        "docs_number.rs:build:INPUT_INVALID#4",
+        Kind::Precondition(
+            "checks whether new `#open-questions` rows or table repairs require `--due`",
+        ),
+    ),
     // changes create
     site(
         "validators.rs:check_change_slug:INPUT_INVALID#1",

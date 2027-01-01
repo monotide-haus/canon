@@ -236,6 +236,8 @@ pub(crate) static TABLES: Tables = Tables {
         name(&["directives mark"], "work-repo"),
         name(&["docs check"], "changed-since"),
         name(&["docs check", "workflows waive"], "approval-ref"),
+        name(&["docs number"], "owner"),
+        sentence(&["docs number"], "due"),
         DomainRow::new(
             Scope::Arguments(&["works settle-released"], "release-version"),
             Domain::matching(LINE_TEXT),

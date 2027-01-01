@@ -551,7 +551,7 @@
           {
             "collection": "docs",
             "singleton": true,
-            "summary": "Check design documents against the `design-doc/*` structural rules"
+            "summary": "Check and number design documents against the `design-doc/*` structural rules"
           },
           {
             "collection": "skills",
@@ -776,6 +776,12 @@
             "on": "collection",
             "operation": "docs.check",
             "summary": "Lint one or more design documents against the `design-doc/*` structural rules"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "docs.number",
+            "summary": "Assign `TBR-NN` tracking IDs to untracked certainty markers and append `{#open-questions}` rows"
           },
           {
             "effect": "write",
@@ -23651,6 +23657,484 @@
                 "type": "string"
               }
             },
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "docs.number"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "PATH",
+              "variadic": true
+            },
+            "help": "Markdown design document path(s) to number",
+            "name": "paths",
+            "repeatable": true,
+            "required": true,
+            "valueType": "path"
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Owner recorded in newly added `{#open-questions}` rows (defaults to YAML frontmatter `owner:`)",
+            "name": "owner",
+            "x-canon": {
+              "option": "--owner"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Resolution due date or condition recorded in newly added `{#open-questions}` rows",
+            "name": "due",
+            "x-canon": {
+              "option": "--due"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "FILE"
+            },
+            "help": "JSON file supplying explicit question text (or `legend`/`answered` classification) for `[미결]` markers",
+            "name": "questions",
+            "valueType": "path",
+            "x-canon": {
+              "option": "--questions"
+            }
+          },
+          {
+            "help": "Validate fully and report what would be written, without writing anything",
+            "name": "dryRun",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--dry-run"
+            }
+          },
+          "as"
+        ],
+        "effect": "write",
+        "errors": [
+          "FILE_INVALID",
+          "FILE_NOT_FOUND",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "ROLE_INVALID",
+          "WRITE_FAILED"
+        ],
+        "examples": [
+          {
+            "dryRun": true,
+            "due": "2027-01-15",
+            "owner": "team",
+            "paths": [
+              "docs/01-design.md"
+            ]
+          }
+        ],
+        "idempotency": "replay-safe",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "docs.number",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/DocsNumberReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchDocsNumberReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Assign `TBR-NN` tracking IDs to untracked certainty markers and append `{#open-questions}` rows",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "docs.number",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "docs.number",
+        "schemas": {
+          "BatchDocsNumberReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "BatchDocsNumberReportDocsNumberReport": {
+            "description": "Aggregate report emitted by `canon docs number`.",
+            "properties": {
+              "assumptionIdsCreated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "assumptionsNumbered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dryRun": {
+                "description": "True when `--dry-run` previewed the numbering without modifying any files.",
+                "type": "boolean"
+              },
+              "files": {
+                "items": {
+                  "$ref": "#/schemas/NumberDocSummary"
+                },
+                "type": "array"
+              },
+              "filesChanged": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "filesProcessed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "openQuestionIdsCreated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "openQuestionsNumbered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "skippedAnswered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "skippedLegend": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tableRowsAdded": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "dryRun",
+              "filesProcessed",
+              "filesChanged",
+              "assumptionsNumbered",
+              "assumptionIdsCreated",
+              "openQuestionsNumbered",
+              "openQuestionIdsCreated",
+              "tableRowsAdded",
+              "skippedLegend",
+              "skippedAnswered",
+              "files"
+            ],
+            "type": "object"
+          },
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BatchDocsNumberReportDocsNumberReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "DocsNumberReport": {
+            "description": "Aggregate report emitted by `canon docs number`.",
+            "properties": {
+              "assumptionIdsCreated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "assumptionsNumbered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dryRun": {
+                "description": "True when `--dry-run` previewed the numbering without modifying any files.",
+                "type": "boolean"
+              },
+              "files": {
+                "items": {
+                  "$ref": "#/schemas/NumberDocSummary"
+                },
+                "type": "array"
+              },
+              "filesChanged": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "filesProcessed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "openQuestionIdsCreated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "openQuestionsNumbered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "skippedAnswered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "skippedLegend": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tableRowsAdded": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "dryRun",
+              "filesProcessed",
+              "filesChanged",
+              "assumptionsNumbered",
+              "assumptionIdsCreated",
+              "openQuestionsNumbered",
+              "openQuestionIdsCreated",
+              "tableRowsAdded",
+              "skippedLegend",
+              "skippedAnswered",
+              "files"
+            ],
+            "title": "DocsNumberReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "dryRun": {
+                "description": "Validate fully and report what would be written, without writing anything",
+                "type": "boolean"
+              },
+              "due": {
+                "description": "Resolution due date or condition recorded in newly added `{#open-questions}` rows",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "owner": {
+                "description": "Owner recorded in newly added `{#open-questions}` rows (defaults to YAML frontmatter `owner:`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "paths": {
+                "description": "Markdown design document path(s) to number",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "questions": {
+                "description": "JSON file supplying explicit question text (or `legend`/`answered` classification) for `[미결]` markers",
+                "type": "string"
+              }
+            },
+            "required": [
+              "paths"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "NumberDocSummary": {
+            "description": "Summary of numbering performed on one design document.",
+            "properties": {
+              "assignedIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "assumptionIdsCreated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "assumptionsNumbered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "changed": {
+                "type": "boolean"
+              },
+              "createdOpenQuestionsSection": {
+                "type": "boolean"
+              },
+              "openQuestionIdsCreated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "openQuestionsNumbered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "type": "string"
+              },
+              "skippedAnswered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "skippedLegend": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tableRowsAdded": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "path",
+              "changed",
+              "assumptionsNumbered",
+              "assumptionIdsCreated",
+              "openQuestionsNumbered",
+              "openQuestionIdsCreated",
+              "tableRowsAdded",
+              "skippedLegend",
+              "skippedAnswered",
+              "createdOpenQuestionsSection"
+            ],
             "type": "object"
           }
         }
@@ -100066,10 +100550,16 @@
             "on": "collection",
             "operation": "docs.check",
             "summary": "Lint one or more design documents against the `design-doc/*` structural rules"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "docs.number",
+            "summary": "Assign `TBR-NN` tracking IDs to untracked certainty markers and append `{#open-questions}` rows"
           }
         ],
         "singleton": true,
-        "summary": "Check design documents against the `design-doc/*` structural rules"
+        "summary": "Check and number design documents against the `design-doc/*` structural rules"
       }
     },
     {

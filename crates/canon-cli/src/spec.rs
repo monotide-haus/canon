@@ -375,6 +375,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         &["scenario", "actor", "reason", "expiry"],
     ),
     ("divergences resolve", &["scenario", "actor"]),
+    ("docs number", &["paths"]),
     ("ci-runs add", &["report"]),
     ("evidence add-all", &["report"]),
     ("evidence approval-payload", &["approver", "approvalAt"]),
