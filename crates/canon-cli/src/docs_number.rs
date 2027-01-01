@@ -20,6 +20,9 @@ use crate::reports::Report;
 pub struct DocsNumberReport {
     /// True when `--dry-run` previewed the numbering without modifying any files.
     pub dry_run: bool,
+    /// True when no document required any change (already numbered or no untracked markers).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unchanged: bool,
     pub files_processed: usize,
     pub files_changed: usize,
     pub assumptions_numbered: usize,
@@ -315,6 +318,7 @@ fn build(args: &DocsNumberArgs) -> Result<DocsNumberReport, CliError> {
 
     Ok(DocsNumberReport {
         dry_run,
+        unchanged: files_changed == 0,
         files_processed: files.len(),
         files_changed,
         assumptions_numbered,

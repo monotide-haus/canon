@@ -132,6 +132,7 @@ const REFUSALS: &[Row] = &[
     example("divergences add", &["--project", "nosuchroot"], "SPEC_ROOT_NOT_FOUND"),
     example("divergences defer", &["--project", "nosuchroot"], "SPEC_ROOT_NOT_FOUND"),
     example("divergences resolve", &["--project", "nosuchroot"], "SPEC_ROOT_NOT_FOUND"),
+    lit("docs number", &["docs", "number", "no-such-design.md"], "FILE_NOT_FOUND"),
     lit("evidence add", &["evidence", "add", "--scenario", "auth.login.01", "--class", "test-run", "--ref", "npm test", "--role", "implementer", "--artifact", "missing.bin"], "EVIDENCE_BINDING_NOT_FOUND"),
     lit("evidence add-all", &["evidence", "add-all", "--report", "junit:missing.xml", "--role", "implementer"], "EVIDENCE_BINDING_NOT_FOUND"),
     lit("evidence audit", &["evidence", "audit", "auth.login.01", "--ref", "audit-report.json", "--evaluator", "eval-1", "--evaluator-version", "2.1", "--evaluator-digest", DIGEST, "--audit-result", "confirmed", "--role", "implementer", "--artifact", "missing.bin"], "EVIDENCE_BINDING_NOT_FOUND"),

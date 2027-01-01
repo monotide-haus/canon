@@ -45,7 +45,6 @@ const NEEDS_STATE: &[(&str, &str)] = &[
         "a scenario whose latest evidence is divergent, attested by another actor and session",
     ),
     ("docs.check", "a design document file at docs/01-design.md"),
-    ("docs.number", "a design document file at docs/01-design.md"),
     (
         "runs.end",
         "a run opened by `dispatch begin`, whose run id this one closes",
