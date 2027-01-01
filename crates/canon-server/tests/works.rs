@@ -1910,6 +1910,40 @@ fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
     );
 }
 
+#[test]
+fn a_read_is_told_the_state_it_reads_which_a_write_and_a_fetch_change_and_a_writer_is_told_none() {
+    let world = World::new();
+    let first = world.open("standing#branches", "k1");
+    let told_of = |command: &str| {
+        let told = world.told();
+        let (_, place) = told.iter().find(|(run, _)| run == command).unwrap();
+        place.state.clone()
+    };
+    assert_eq!(told_of("works open"), None);
+    // the state the list was told, and the works it names
+    let list = || {
+        world.told();
+        let listed = world.ok("works.list", json!({}), Call::default());
+        let works = listed["works"].as_array().unwrap().iter();
+        let ids: BTreeSet<String> = works.map(id_of).collect();
+        (told_of("works list").expect("a state"), ids)
+    };
+    let before = list();
+    assert_eq!(before.1, BTreeSet::from([first.clone()]));
+    assert_eq!(list(), before);
+
+    let second = world.open("standing#issues", "k2");
+    let written = list();
+    assert_ne!(written.0, before.0);
+    assert_eq!(written.1, BTreeSet::from([first, second]));
+
+    push_code(&world, &[("notes.md", "more\n".to_string())]);
+    world.code.refresh(&named(REPOSITORY)).unwrap();
+    let fetched = list();
+    assert_ne!(fetched.0, written.0);
+    assert_eq!(fetched.1, written.1);
+}
+
 /// Commits `files` to the code of the first repository and pushes the commit to its code host.
 fn push_code(world: &World, files: &[(&str, String)]) {
     let checkout = world.fixture.work();

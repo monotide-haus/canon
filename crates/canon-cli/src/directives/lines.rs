@@ -15,7 +15,7 @@ use serde::Deserialize as _;
 
 use crate::brief_approve::sha256_hex;
 use crate::works::db::Db;
-use crate::works::index::{IndexError, ListedFiles, shown};
+use crate::works::index::{IndexError, ListedFiles, forget_state, shown};
 
 /// Begins what is noted when the files cannot be told by their times: the digest of what they said follows.
 const READ_AGAIN: &str = "?";
@@ -90,6 +90,7 @@ pub(crate) fn index(db: &mut Db, repository: i64, tier: &GitTier) -> Result<(), 
         db.write()?
     };
     if !is_known {
+        forget_state(&tx, repository)?;
         tx.execute(
             "DELETE FROM directive_line WHERE repository = ?1",
             [repository],

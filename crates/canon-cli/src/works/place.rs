@@ -57,6 +57,8 @@ pub(crate) struct Place {
     pub(crate) repeat: bool,
     /// The sessions that called the server lately.
     seen: Vec<SeenSession>,
+    /// What the server calls the records and the code of `here` that this run reads.
+    state: Option<String>,
     /// Whether `db` is a copy in memory. The keys of its rows are not those of the file.
     is_copy: bool,
     caller: Option<Caller>,
@@ -214,6 +216,7 @@ impl Place {
                 decision_verifier: env_verifier,
                 repeat: told.repeat,
                 seen: told.seen,
+                state: told.state,
                 is_copy: false,
                 caller: None,
                 told: Vec::new(),
@@ -250,6 +253,7 @@ impl Place {
                 }),
                 repeat: false,
                 seen: Vec::new(),
+                state: None,
                 is_copy: as_copy,
                 caller: None,
                 told: Vec::new(),
@@ -346,8 +350,8 @@ impl Place {
             &place.here,
             repo,
             place.private.as_deref(),
-            items,
-            left_out,
+            (items, left_out),
+            place.state.as_deref(),
         )
         .map_err(index_error)?;
         Ok(place)
@@ -388,8 +392,8 @@ impl Place {
             &self.here,
             &self.repo,
             self.private.as_deref(),
-            items,
-            left_out,
+            (items, left_out),
+            self.state.as_deref(),
         )
         .map_err(index_error)?;
         self.note_seen()?;

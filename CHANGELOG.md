@@ -2,6 +2,19 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.6 (2027-01-02)
+
+Stop every read about works on a server from looking at every work file again. This release also carries everything of 0.85.5, which was never published.
+
+### Fixed
+
+- `canon-server`: `works get`, `works list` and the other reads that judge from works no longer list the names, sizes and times of all work files of the repository when the server knows that its database holds the records and the code as they are. Before, each read paid for the whole repository, so a server with many works and many sessions kept several processors busy. While a write is read into the database, and for a read at another commit, the files are still looked at, so no answer is older than it was.
+- The list of reasons in the test of `DELEGATION_REQUIRED` names `REVIEW_ROUND_CAP`, which 0.85.5 added. The missing line kept 0.85.5 from being published.
+
+### Rollback
+
+- Records and the database keep their form. To roll back `canon-server`, pin the `0.85.4` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.4`.
+
 ## 0.85.5 (2027-01-02)
 
 Honor adopted subject workflow waivers in retrospective gate checks, satisfy older workflow version steps strictly when a completed newer version settles the same step IDs, allow recording over-cap review rounds and findings while blocking progression until escalated or approved by a human, scope `--one-pr` trigger waivers explicitly via `--pull-request` (including in server mode), and support append-only directive detachment on `canon works align`.
