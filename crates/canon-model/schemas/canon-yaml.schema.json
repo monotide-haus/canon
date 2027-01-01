@@ -1056,6 +1056,13 @@
           "description": "Require `--prior-art-receipt <path>` pointing to a readable JSON object file when this profile activates.",
           "type": "boolean"
         },
+        "require_prior_art_receipt_schema": {
+          "description": "Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `canon works open --prior-art-receipt <path>` for works matching this profile (0.84).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "required_fields": {
           "description": "Required `--intake <key>=<value>` keys enforced when this profile activates.",
           "type": "array",

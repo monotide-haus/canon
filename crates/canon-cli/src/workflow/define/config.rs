@@ -193,6 +193,16 @@ pub fn validate_work_stages(
                 ));
             }
         }
+        if let Some(schema) = &profile.require_prior_art_receipt_schema
+            && !crate::workflow::artifact::fits_path(schema)
+        {
+            return Err((
+                format!("{base}/require_prior_art_receipt_schema"),
+                format!(
+                    "`require_prior_art_receipt_schema` path `{schema}` must be a relative path inside the repository without `..`"
+                ),
+            ));
+        }
         if let Some(schema) = &profile.require_close_receipt_schema
             && !crate::workflow::artifact::fits_path(schema)
         {

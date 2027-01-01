@@ -18,9 +18,6 @@ use crate::workflow::define::{Config, Definitions};
 /// Explicit surface value declaring that a work has no configured surface profile.
 pub(crate) const SURFACE_NONE: &str = "none";
 
-/// Maximum accepted size of a `--prior-art-receipt` JSON file (2 MiB).
-const MAX_RECEIPT_BYTES: u64 = 2 * 1024 * 1024;
-
 /// Validated opening stage metadata recorded on `WorkOpening`.
 #[derive(Debug, Default)]
 pub(crate) struct ValidatedStages {
@@ -267,103 +264,6 @@ fn surface_choices(wf_config: &Config) -> Vec<String> {
     choices
 }
 
-fn read_prior_art_receipt(repo: &Path, given: &Path) -> Result<WorkReceipt, CliError> {
-    let resolved = if given.is_file() {
-        given.to_path_buf()
-    } else {
-        repo.join(given)
-    };
-    let meta = std::fs::metadata(&resolved).map_err(|err| {
-        at(
-            refused(
-                "WORK_FILE_INVALID",
-                format!(
-                    "prior-art receipt `{}` could not be read: {err}",
-                    given.display()
-                ),
-            ),
-            "/priorArtReceipt",
-        )
-        .hint(atip::Hint::text(
-            "pass `--prior-art-receipt <path>` pointing to a readable JSON object file",
-        ))
-    })?;
-    if !meta.is_file() {
-        return Err(at(
-            refused(
-                "WORK_FILE_INVALID",
-                format!(
-                    "prior-art receipt `{}` is not a regular file",
-                    given.display()
-                ),
-            ),
-            "/priorArtReceipt",
-        ));
-    }
-    if meta.len() > MAX_RECEIPT_BYTES {
-        return Err(at(
-            refused(
-                "WORK_FILE_INVALID",
-                format!(
-                    "prior-art receipt `{}` exceeds {} bytes",
-                    given.display(),
-                    MAX_RECEIPT_BYTES
-                ),
-            ),
-            "/priorArtReceipt",
-        ));
-    }
-    let bytes = std::fs::read(&resolved).map_err(|err| {
-        at(
-            refused(
-                "WORK_FILE_INVALID",
-                format!(
-                    "prior-art receipt `{}` could not be read: {err}",
-                    given.display()
-                ),
-            ),
-            "/priorArtReceipt",
-        )
-    })?;
-    let parsed: serde_json::Value = serde_json::from_slice(&bytes).map_err(|err| {
-        at(
-            refused(
-                "WORK_FILE_INVALID",
-                format!(
-                    "prior-art receipt `{}` is not valid JSON: {err}",
-                    given.display()
-                ),
-            ),
-            "/priorArtReceipt",
-        )
-        .hint(atip::Hint::text(
-            "generate a valid JSON object prior-art receipt and pass its path with `--prior-art-receipt`",
-        ))
-    })?;
-    if !parsed.is_object() {
-        return Err(at(
-            refused(
-                "WORK_FILE_INVALID",
-                format!(
-                    "prior-art receipt `{}` must be a JSON object",
-                    given.display()
-                ),
-            ),
-            "/priorArtReceipt",
-        )
-        .hint(atip::Hint::text(
-            "generate a JSON object receipt and pass its path with `--prior-art-receipt`",
-        )));
-    }
-    let digest = canon_model::sha256_digest(&bytes);
-    Ok(WorkReceipt {
-        path: given.to_string_lossy().to_string(),
-        sha256: digest,
-        schema: None,
-        schema_sha256: None,
-    })
-}
-
 fn load_defs_if_configured(
     repo: &Path,
     wf_config: &Config,
@@ -439,7 +339,9 @@ pub(crate) fn validate_open(
         let receipt = args
             .prior_art_receipt
             .as_deref()
-            .map(|path| read_prior_art_receipt(&place.repo, path))
+            .map(|path| {
+                super::stage_receipt::read_and_validate_prior_art_receipt(&place.repo, path, &[])
+            })
             .transpose()?;
         let stages = stage_map
             .into_iter()
@@ -559,6 +461,7 @@ pub(crate) fn validate_open(
     let mut missing_fields: Vec<String> = Vec::new();
     let mut allowed_requesters: Vec<String> = Vec::new();
     let mut require_receipt = false;
+    let mut prior_art_schemas: Vec<String> = Vec::new();
     for (_, profile) in &profiles {
         for field in &profile.required_fields {
             if intake.get(field).is_none_or(|v| v.trim().is_empty())
@@ -583,6 +486,12 @@ pub(crate) fn validate_open(
         }
         if profile.require_prior_art_receipt {
             require_receipt = true;
+        }
+        if let Some(schema) = &profile.require_prior_art_receipt_schema {
+            require_receipt = true;
+            if !prior_art_schemas.contains(schema) {
+                prior_art_schemas.push(schema.clone());
+            }
         }
     }
     if !missing_fields.is_empty() {
@@ -660,24 +569,43 @@ pub(crate) fn validate_open(
         }
     }
 
-    // 5. Require and seal `--prior-art-receipt` when configured.
+    // 5. Require, validate (non-empty + optional Draft 2020-12 schema), and seal `--prior-art-receipt`.
     if require_receipt && args.prior_art_receipt.is_none() {
-        return Err(at(
-            refused(
-                "WORK_STAGE_INPUT_REQUIRED",
-                "matched work stage profile requires `--prior-art-receipt <path>`",
+        let (msg, hint) = if prior_art_schemas.is_empty() {
+            (
+                "matched work stage profile requires `--prior-art-receipt <path>`".to_string(),
+                "run prior-art search to generate a JSON receipt and pass `--prior-art-receipt <path>`"
+                    .to_string(),
             )
-            .reason("WORK_STAGE_RECEIPT_MISSING"),
+        } else {
+            (
+                format!(
+                    "matched work stage profile requires `--prior-art-receipt <path>` satisfying `{}`",
+                    prior_art_schemas.join("`, `")
+                ),
+                format!(
+                    "generate a prior-art receipt satisfying `{}` and pass `--prior-art-receipt <path>`",
+                    prior_art_schemas[0]
+                ),
+            )
+        };
+        return Err(at(
+            refused("WORK_STAGE_INPUT_REQUIRED", msg).reason("WORK_STAGE_RECEIPT_MISSING"),
             "/priorArtReceipt",
         )
-        .hint(atip::Hint::text(
-            "run prior-art search to generate a JSON receipt and pass `--prior-art-receipt <path>`",
-        )));
+        .hint(atip::Hint::text(hint)));
     }
+    let schema_refs: Vec<&str> = prior_art_schemas.iter().map(String::as_str).collect();
     let prior_art_receipt = args
         .prior_art_receipt
         .as_deref()
-        .map(|path| read_prior_art_receipt(&place.repo, path))
+        .map(|path| {
+            super::stage_receipt::read_and_validate_prior_art_receipt(
+                &place.repo,
+                path,
+                &schema_refs,
+            )
+        })
         .transpose()?;
 
     // 6. If the caller claims the work on open (no `--no-claim`), verify the caller is allowed to hold stage 0.

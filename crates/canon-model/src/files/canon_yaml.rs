@@ -317,6 +317,9 @@ pub struct WorkStageProfile {
     /// Require `--prior-art-receipt <path>` pointing to a readable JSON object file when this profile activates.
     #[serde(default, skip_serializing_if = "is_false")]
     pub require_prior_art_receipt: bool,
+    /// Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `canon works open --prior-art-receipt <path>` for works matching this profile (0.84).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_prior_art_receipt_schema: Option<String>,
     /// Require `--intake requester=<actor>` and `--intake order=<ref>` when this profile activates.
     #[serde(default, skip_serializing_if = "is_false")]
     pub require_order: bool,
