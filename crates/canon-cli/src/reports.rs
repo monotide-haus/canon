@@ -358,6 +358,7 @@ fn build_rows() -> Vec<ReportRow> {
         ),
         entry::<crate::graph_audit::GraphAuditReport>("graph audit", "GraphAuditReport"),
         entry::<crate::docs_check::DocsCheckReport>("docs check", "DocsCheckReport"),
+        entry::<crate::docs_number::DocsNumberReport>("docs number", "DocsNumberReport"),
         entry::<crate::workflow::write::WorkflowLockReport>("workflows lock", "WorkflowLockReport"),
         entry::<crate::workflow::commands::WorkflowShowReport>(
             "workflows get",
@@ -517,6 +518,7 @@ fn build_rows() -> Vec<ReportRow> {
             "directives migrate-links",
             "BatchDirectiveMigrateLinksReport",
         ),
+        batch_entry::<crate::docs_number::DocsNumberReport>("docs number", "BatchDocsNumberReport"),
         batch_entry::<crate::works::report::WorkOpenReport>("works open", "BatchWorkOpenReport"),
         batch_entry::<crate::works::report::WorkOpenReport>(
             "works describe",

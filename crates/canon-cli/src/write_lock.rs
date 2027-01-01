@@ -141,6 +141,11 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
         "writes one record into the throwaway demo repository `demo-init` made",
     ),
     (
+        "docs number",
+        Holds::Never,
+        "rewrites authored Markdown and optional open-questions JSON outside .canon/, which no plan reads",
+    ),
+    (
         "runs create",
         Holds::Always,
         "writes the run manifest and a Run record",

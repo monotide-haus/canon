@@ -27,7 +27,7 @@ in your ids. Use only the arguments on a line; never guess one. Ask `canon schem
 <operation> --json` only for an operation this block does not list, or after an `INPUT_INVALID` refusal.
 
 <!-- canon:generated commands-implementer begin -->
-Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `docs check`, `login`, `logout`, `schema`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
+Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `docs check`, `docs number`, `login`, `logout`, `schema`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
 A `usage:` line shows the syntax and is not itself a command to run (the runnable example under it is): `<X>` is a value, `[x]` optional, `a | b` a choice, `(a | b)` exactly one is required, `[--x <V>]*` may repeat, `<X>+` is one or more, `[--a --b <V>]` go together. An argument that is not on the line does not exist: it is refused (`INPUT_INVALID`, reason `UNKNOWN_ARGUMENT`).
 
 ```text
@@ -176,6 +176,13 @@ usage: canon docs check [<PATH>]* [--section-only] [--supersedes <FILE>] [--chan
 ```
 ```bash
 canon docs check docs/01-design.md --json
+```
+```text
+# Assign `TBR-NN` tracking IDs to untracked certainty markers and append `{#open-questions}` rows
+usage: canon docs number <PATH>+ [--owner <NAME>] [--due <TEXT>] [--questions <FILE>] [--dry-run]
+```
+```bash
+canon docs number docs/01-design.md --owner team --due 2027-01-15 --dry-run --json
 ```
 ```text
 # Record one attributed EvidenceRecord for a task or scenario

@@ -427,10 +427,10 @@ pub enum Command {
         #[command(subcommand)]
         action: GraphCommand,
     },
-    /// Check design documents against the `design-doc/*` structural rules
+    /// Check and number design documents against the `design-doc/*` structural rules
     #[command(
         name = "docs",
-        after_help = "Examples:\n  canon docs check docs/01-design.md\n  canon docs check docs/01-design.md --json"
+        after_help = "Examples:\n  canon docs check docs/01-design.md\n  canon docs number docs/01-design.md --owner team --due 2027-01-15 --dry-run"
     )]
     Docs {
         #[command(subcommand)]

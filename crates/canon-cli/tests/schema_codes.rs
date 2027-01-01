@@ -1040,6 +1040,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     // `ScopeError::to_cli_error`, emitted by `query`.
     ("docs_check.rs", &["docs check"]),
+    ("docs_number.rs", &["docs number"]),
     ("query.rs", &["query"]),
     ("retention.rs", &["export", "purge"]),
     ("review_brief.rs", &["reviews brief"]),

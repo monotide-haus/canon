@@ -8,6 +8,28 @@ use clap::{Args, Subcommand};
 pub enum DocsCommand {
     /// Lint one or more design documents against the `design-doc/*` structural rules
     Check(DocsCheckArgs),
+    /// Assign `TBR-NN` tracking IDs to untracked certainty markers and append `{#open-questions}` rows
+    Number(DocsNumberArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct DocsNumberArgs {
+    /// Markdown design document path(s) to number
+    #[arg(value_name = "PATH")]
+    pub paths: Vec<PathBuf>,
+    /// Owner recorded in newly added `{#open-questions}` rows (defaults to YAML frontmatter `owner:`)
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub owner: Option<String>,
+    /// Resolution due date or condition recorded in newly added `{#open-questions}` rows
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub due: Option<String>,
+    /// JSON file supplying explicit question text (or `legend`/`answered` classification) for `[미결]` markers
+    #[arg(long, value_name = "FILE")]
+    pub questions: Option<PathBuf>,
+    #[command(flatten)]
+    pub dry_run: crate::cli::DryRunArgs,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]
