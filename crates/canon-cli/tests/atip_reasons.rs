@@ -305,6 +305,11 @@ const AUDIT: &[Row] = &[
     ),
     (
         "DELEGATION_REQUIRED",
+        "REVIEW_ROUND_CAP",
+        "have a human approve the brief or record an escalated plan round",
+    ),
+    (
+        "DELEGATION_REQUIRED",
         "SAME_ACTOR",
         "have an independent reviewer record the plan review",
     ),

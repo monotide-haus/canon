@@ -432,20 +432,18 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
         "the text form shows it too: {policy_text}"
     );
     reviewed(&review(r, CHANGE, "r1", 3, &[]));
-    let before = store(r);
     let over = review(r, CHANGE, "r1", 4, &[]);
-    assert_eq!(
-        refusal(&over),
-        (
-            Some(2),
-            "REVIEW_ROUND_CONFLICT".into(),
-            "OVER_CAP".into(),
-            "/round".into()
-        ),
-        "{}",
-        text(&over)
+    assert!(over.status.success(), "{}", text(&over));
+    let over_body = json_of(&over);
+    assert!(
+        over_body["meta"]["warnings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|w| w["code"] == "REVIEW_ROUND_OVER_CAP" && w["field"] == "/round"),
+        "expected REVIEW_ROUND_OVER_CAP warning: {over_body}"
     );
-    assert_eq!(store(r), before, "a refused round writes nothing");
+    assert_eq!(cap_subjects(r), ["add-login#plan.4"]);
 
     let open = repo();
     let r = open.path();
@@ -726,12 +724,6 @@ fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malform
             text(&out)
         );
     };
-    refused(
-        review(r, CHANGE, "r2", 4, &[]),
-        "REVIEW_ROUND_CONFLICT",
-        "OVER_CAP",
-        "/round",
-    );
     for round in [1, 2] {
         refused(
             review(r, CHANGE, "r2", round, &[]),
@@ -753,7 +745,20 @@ fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malform
         "/escalation",
     );
     assert_eq!(store(r), before, "nothing was written");
+    let over = review(r, CHANGE, "r2", 4, &[]);
+    assert!(over.status.success(), "{}", text(&over));
+    assert!(
+        json_of(&over)["meta"]["warnings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|w| w["code"] == "REVIEW_ROUND_OVER_CAP" && w["field"] == "/round"),
+        "over-cap plan review must warn REVIEW_ROUND_OVER_CAP: {}",
+        text(&over)
+    );
+    assert_eq!(cap_subjects(r), ["add-login#plan.4"]);
 
+    let before_uncap = store(r);
     uncap(r);
     refused(
         review(r, CHANGE, "r2", 3, &["--escalation", "guillotine#1"]),
@@ -761,7 +766,7 @@ fn review_round_cap_04_over_cap_and_backward_plan_rounds_and_unneeded_or_malform
         "ESCALATION_UNNEEDED",
         "/escalation",
     );
-    assert_eq!(store(r), before, "nothing was written");
+    assert_eq!(store(r), before_uncap, "nothing was written");
 }
 
 /// brief.contract.45 (F4): a round canon 0.61 recorded under the whole-file digest is the same round for the same contract, so
@@ -913,15 +918,14 @@ fn review_round_cap_06_backward_and_over_cap_finding_rounds_are_refused_staged_f
         text(&occupied)
     );
     let over = finding(r, CHANGE, 4, 1, &[]);
-    assert_eq!(
-        refusal(&over),
-        (
-            Some(2),
-            "REVIEW_ROUND_CONFLICT".into(),
-            "OVER_CAP".into(),
-            "/round".into()
-        ),
-        "{}",
+    assert!(over.status.success(), "{}", text(&over));
+    assert!(
+        json_of(&over)["meta"]["warnings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|w| w["code"] == "REVIEW_ROUND_OVER_CAP" && w["field"] == "/round"),
+        "over-cap finding must warn REVIEW_ROUND_OVER_CAP: {}",
         text(&over)
     );
 
@@ -1065,19 +1069,11 @@ fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until
         (
             Some(2),
             "REVIEW_ROUND_CONFLICT".into(),
-            "OVER_CAP".into(),
+            "BACKWARD".into(),
             "/round".into()
         ),
         "{}",
         text(&plain)
-    );
-    let hint = json_of(&plain)["error"]["hint"]["text"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string();
-    assert!(
-        hint.contains("round 5 is already recorded") && !hint.contains("record round 4"),
-        "the hint names the recorded round, never the refused one: {hint}"
     );
     let backward = finding(r, CHANGE, 4, 2, &["--escalation", "guillotine#9"]);
     assert_eq!(
@@ -1424,19 +1420,29 @@ fn review_round_cap_13_a_stage_ends_at_the_cap_or_one_past_its_highest_earlier_r
     for (change, limit) in [(CHANGE, 3), ("at-three", 4), ("at-five", 6)] {
         let last = finding(r, change, limit, 1, &[]);
         assert!(last.status.success(), "{change}: {}", text(&last));
-        assert_eq!(
-            refusal(&finding(r, change, limit + 1, 1, &[])).2,
-            "OVER_CAP",
-            "{change}"
+        let over = finding(r, change, limit + 1, 1, &[]);
+        assert!(over.status.success(), "{change}: {}", text(&over));
+        assert!(
+            json_of(&over)["meta"]["warnings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|w| w["code"] == "REVIEW_ROUND_OVER_CAP"),
+            "{change}: expected REVIEW_ROUND_OVER_CAP: {}",
+            text(&over)
         );
     }
-    let escalated = finding(r, "at-five", 7, 1, &["--escalation", "guillotine#7"]);
+    assert_eq!(
+        cap_subjects(r),
+        ["add-login#code.4", "at-five#code.7", "at-three#code.5"]
+    );
+    let escalated = finding(r, "at-five", 7, 2, &["--escalation", "guillotine#7"]);
     assert!(escalated.status.success(), "{}", text(&escalated));
     assert_eq!(
-        committed_finding(r, "at-five", 7, 1)["escalation"]["ref"],
+        committed_finding(r, "at-five", 7, 2)["escalation"]["ref"],
         "guillotine#7"
     );
-    assert!(cap_subjects(r).is_empty());
+    assert_eq!(cap_subjects(r), ["add-login#code.4", "at-three#code.5"]);
 }
 
 /// review.round-cap.14: in a stage that reached round 5 before the start time, round 7 without an escalation is refused naming the limit
@@ -1453,25 +1459,13 @@ fn review_round_cap_14_rounds_past_the_limit_backward_rounds_and_unneeded_escala
     reviewed(&review(r, CHANGE, "r1", 5, &[]));
     cap_since(r, &now());
     let before = store(r);
-    let over = finding(r, CHANGE, 7, 1, &[]);
-    assert_eq!(refusal(&over).2, "OVER_CAP", "{}", text(&over));
-    assert!(
-        json_of(&over)["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("limit of 6 "),
-        "{}",
-        text(&over)
-    );
     assert_eq!(refusal(&finding(r, CHANGE, 4, 1, &[])).2, "BACKWARD");
-    assert_eq!(refusal(&review(r, CHANGE, "r2", 7, &[])).2, "OVER_CAP");
     for out in [
         finding(r, CHANGE, 6, 1, &["--escalation", "guillotine#1"]),
         review(r, CHANGE, "r2", 6, &["--escalation", "guillotine#1"]),
     ] {
         assert_eq!(refusal(&out).2, "ESCALATION_UNNEEDED", "{}", text(&out));
     }
-    assert_eq!(refusal(&finding(r, "fresh", 4, 1, &[])).2, "OVER_CAP");
     assert_eq!(store(r), before, "nothing was written");
 
     ok(
@@ -1486,10 +1480,37 @@ fn review_round_cap_14_rounds_past_the_limit_backward_rounds_and_unneeded_escala
             "reviewer",
         ],
     );
-    assert_eq!(refusal(&finding(r, CHANGE, 7, 1, &[])).2, "OVER_CAP");
     let last = finding(r, CHANGE, 6, 1, &[]);
     assert!(last.status.success(), "{}", text(&last));
     assert!(cap_subjects(r).is_empty());
+
+    let over = finding(r, CHANGE, 7, 1, &[]);
+    assert!(over.status.success(), "{}", text(&over));
+    let over_msg = json_of(&over)["meta"]["warnings"][0]["message"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        over_msg.contains("limit of 6 "),
+        "warning names effective limit: {}",
+        text(&over)
+    );
+    let over_plan = review(r, CHANGE, "r2", 7, &[]);
+    assert!(over_plan.status.success(), "{}", text(&over_plan));
+    assert_eq!(
+        json_of(&over_plan)["meta"]["warnings"][0]["code"],
+        "REVIEW_ROUND_OVER_CAP"
+    );
+    let over_fresh = finding(r, "fresh", 4, 1, &[]);
+    assert!(over_fresh.status.success(), "{}", text(&over_fresh));
+    assert_eq!(
+        json_of(&over_fresh)["meta"]["warnings"][0]["code"],
+        "REVIEW_ROUND_OVER_CAP"
+    );
+    assert_eq!(
+        cap_subjects(r),
+        ["add-login#code.7", "add-login#plan.7", "fresh#code.4"]
+    );
 }
 
 /// review.round-cap.15: the delegation hint of a stage that reached round 5 before the start time asks for no escalation at round 6 and
@@ -1970,4 +1991,121 @@ fn gate_advisory_14_a_round_past_the_cap_is_written_and_a_backward_one_is_not() 
     assert_eq!(capped(repo), 0);
     advisory::set_mode(repo, -1, -10);
     assert_eq!(capped(repo), 2);
+}
+
+/// 0.85.5: over-cap rounds record with `REVIEW_ROUND_OVER_CAP` warning, block delegated brief approval
+/// (`DELEGATION_REQUIRED` / `REVIEW_ROUND_CAP`), `gate check`, and `subjects move --to shipped`; a direct
+/// human brief approval clears plan-stage over-cap violations while code-stage still requires `--escalation`.
+#[test]
+fn review_round_cap_085_over_cap_writes_block_delegation_and_human_approval_clears_plan_stage() {
+    let dir = repo();
+    let r = dir.path();
+    set_policy(r, &format!("{}{DELEGATION}", policy(r)));
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+
+    for round in 1..=3 {
+        reviewed(&review(r, CHANGE, "r1", round, &[]));
+    }
+
+    // 4th plan review (approve) without `--escalation`: writes with `REVIEW_ROUND_OVER_CAP`.
+    let bound = format!("{CHANGE}={}", digest(r, CHANGE));
+    let round4_approve = run(
+        r,
+        &[
+            "reviews",
+            "brief",
+            CHANGE,
+            "--as",
+            "reviewer",
+            "--actor",
+            "r1",
+            "--session",
+            "s-r1",
+            "--round",
+            "4",
+            "--verdict",
+            "approve",
+            "--digest",
+            &bound,
+            "--json",
+        ],
+    );
+    let r4_id = reviewed(&round4_approve);
+    assert_eq!(
+        json_of(&round4_approve)["meta"]["warnings"][0]["code"],
+        "REVIEW_ROUND_OVER_CAP",
+        "{}",
+        text(&round4_approve)
+    );
+    let plan_f4 = finding(r, CHANGE, 4, 1, &["--review", &r4_id]);
+    assert!(plan_f4.status.success(), "{}", text(&plan_f4));
+    assert_eq!(
+        json_of(&plan_f4)["meta"]["warnings"][0]["code"],
+        "REVIEW_ROUND_OVER_CAP",
+        "{}",
+        text(&plan_f4)
+    );
+
+    // Delegated brief approval refuses with DELEGATION_REQUIRED / REVIEW_ROUND_CAP.
+    let delegated = run(
+        r,
+        &[
+            "briefs",
+            "approve",
+            CHANGE,
+            "--as",
+            "orchestrator",
+            "--actor",
+            "orch-1",
+            "--session",
+            "s-orch",
+            "--delegated",
+            "--json",
+        ],
+    );
+    assert_eq!(
+        refusal(&delegated),
+        (
+            Some(2),
+            "DELEGATION_REQUIRED".into(),
+            "REVIEW_ROUND_CAP".into(),
+            String::new()
+        ),
+        "{}",
+        text(&delegated)
+    );
+    assert_eq!(cap_subjects(r), ["add-login#plan.4"]);
+
+    // Direct human brief approval clears plan-stage over-cap violations.
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            CHANGE,
+            "--approver",
+            "Ana",
+            "--note",
+            "reviewed round 4 and approved",
+        ],
+    );
+    assert!(
+        cap_subjects(r).is_empty(),
+        "direct human approval must clear plan-stage review-round-cap: {:?}",
+        violations(r)
+    );
+
+    // Code-stage over-cap finding still writes with warning and still blocks gate check even after brief approval.
+    let code_f4 = finding(r, CHANGE, 4, 2, &[]);
+    assert!(code_f4.status.success(), "{}", text(&code_f4));
+    assert_eq!(
+        json_of(&code_f4)["meta"]["warnings"][0]["code"],
+        "REVIEW_ROUND_OVER_CAP",
+        "{}",
+        text(&code_f4)
+    );
+    assert_eq!(cap_subjects(r), ["add-login#code.4"]);
 }

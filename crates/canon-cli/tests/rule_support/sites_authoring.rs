@@ -161,6 +161,13 @@ pub const SITES: &[Site] = &[
             "which reasons --waive-reason takes, and whether one is asked, is read from the trigger in canon.yaml",
         ),
     ),
+    // `workflows waive` (0.85.5): in server mode, `--one-pr` requires `--pull-request`.
+    site(
+        "workflow/write.rs:write_event:INPUT_INVALID#1",
+        Kind::Precondition(
+            "whether the command is running in server mode is read from the environment, which no catalog example carries",
+        ),
+    ),
     site(
         "brief_approve/check.rs:verify_shown:INPUT_INVALID#1",
         Kind::Precondition(
@@ -226,6 +233,26 @@ pub const SITES: &[Site] = &[
             command: "works align",
             arguments: &["off-roadmap"],
         },
+    ),
+    site(
+        "works/align.rs:check:INPUT_INVALID#2",
+        Kind::Domain {
+            command: "works align",
+            argument: "remove-directive",
+        },
+    ),
+    site(
+        "works/align.rs:check:INPUT_INVALID#3",
+        Kind::Domain {
+            command: "works align",
+            argument: "reason",
+        },
+    ),
+    site(
+        "works/align.rs:align:INPUT_INVALID#1",
+        Kind::Precondition(
+            "whether a directive is currently attached to the work is read from the work's records",
+        ),
     ),
     site(
         "works/list.rs:listed:INPUT_INVALID#1",

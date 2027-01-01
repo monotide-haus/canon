@@ -351,7 +351,26 @@ pub(crate) static TABLES: Tables = Tables {
         ("works settle", &[Rule::at_least_one(&["ref", "note"])]),
         (
             "works align",
-            &[Rule::exactly_one(&["milestone", "off-roadmap"])],
+            &[
+                Rule::at_least_one(&["milestone", "off-roadmap", "remove-directive"]).help(
+                    "Pass `--milestone <id>`, `--off-roadmap <reason>`, or `--remove-directive <id> --reason <text>`.",
+                ),
+                Rule::at_most_one(&["milestone", "off-roadmap"]).help(
+                    "Pass either `--milestone` or `--off-roadmap`, not both.",
+                ),
+                Rule::requires("remove-directive", &["reason"]).help(
+                    "Pass `--reason <text>` explaining why the directive is detached.",
+                ),
+                Rule::requires("reason", &["remove-directive"]).help(
+                    "`--reason` is only used with `--remove-directive`.",
+                ),
+            ],
+        ),
+        (
+            "workflows waive",
+            &[Rule::requires("pull-request", &["one-pr"]).help(
+                "`--pull-request` scopes a `--one-pr` waiver; add `--one-pr` or omit `--pull-request`.",
+            )],
         ),
         (
             "scenarios retire",
@@ -481,6 +500,12 @@ pub(crate) static TABLES: Tables = Tables {
         .outside(&["", "a b", "a/b"]),
         DomainRow::new(
             Scope::Arguments(&["directives list"], "directives"),
+            Domain::matching(DIRECTIVE),
+        )
+        .inside(&["41", "41/2", "dir_2fcc"])
+        .outside(&["", "do it soon", "a\tb"]),
+        DomainRow::new(
+            Scope::Arguments(&["works align"], "remove-directive"),
             Domain::matching(DIRECTIVE),
         )
         .inside(&["41", "41/2", "dir_2fcc"])

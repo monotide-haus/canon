@@ -502,9 +502,21 @@
 {"command":"workflows retire","digest":"b59ea4cc6262769c","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"relayed-via":["text"]}},"goal":"satisfy","rules":[1],"source":"story"}
 {"command":"workflows retire","digest":"b59ea4cc6262769c","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"relay-ref":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[2],"source":"story"}
 {"command":"workflows retire","digest":"b59ea4cc6262769c","found":{"alsoBreaks":[],"assignment":{"delegated":["true"]}},"goal":"satisfy","rules":[3],"source":"story"}
-{"command":"works align","digest":"a8965cbd12db5dac","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"doc"}
-{"command":"works align","digest":"a8965cbd12db5dac","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"story"}
-{"command":"works align","digest":"a8965cbd12db5dac","found":{"alsoBreaks":[],"assignment":{"milestone":["first-release"]}},"goal":"satisfy","rules":[0],"source":"story"}
+{"command":"workflows waive","digest":"4e2004537dffffe3","found":{"alsoBreaks":[],"assignment":{"pull-request":["7"]}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"workflows waive","digest":"4e2004537dffffe3","found":{"alsoBreaks":[],"assignment":{"pull-request":["7"]}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"workflows waive","digest":"4e2004537dffffe3","found":{"alsoBreaks":[],"assignment":{"one-pr":["true"],"pull-request":["7"]}},"goal":"satisfy","rules":[0],"source":"story"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"milestone":["first-release"],"off-roadmap":["text"]}},"goal":"violate","rules":[1],"source":"doc"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"remove-directive":["text"]}},"goal":"violate","rules":[2],"source":"doc"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"milestone":["first-release"],"reason":["text"]}},"goal":"violate","rules":[3],"source":"doc"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"milestone":["first-release"],"off-roadmap":["text"]}},"goal":"violate","rules":[1],"source":"story"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"remove-directive":["text"]}},"goal":"violate","rules":[2],"source":"story"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"milestone":["first-release"],"reason":["text"]}},"goal":"violate","rules":[3],"source":"story"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"milestone":["first-release"]}},"goal":"satisfy","rules":[0],"source":"story"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"milestone":["first-release"]}},"goal":"satisfy","rules":[1],"source":"story"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"reason":["text"],"remove-directive":["text"]}},"goal":"satisfy","rules":[2],"source":"story"}
+{"command":"works align","digest":"bc2c022ef43d904c","found":{"alsoBreaks":[],"assignment":{"reason":["text"],"remove-directive":["text"]}},"goal":"satisfy","rules":[3],"source":"story"}
 {"command":"works ask","digest":"7723076f7f10633d","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"works ask","digest":"7723076f7f10633d","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"story"}
 {"command":"works ask","digest":"7723076f7f10633d","found":{"alsoBreaks":[],"assignment":{"note":["which of the two?"]}},"goal":"satisfy","rules":[0],"source":"story"}

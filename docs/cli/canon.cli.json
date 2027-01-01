@@ -48899,6 +48899,7 @@
                 "verifies",
                 "waive_reason",
                 "waived_once",
+                "waived_pr",
                 "waived_trigger",
                 "withdraws",
                 "words",
@@ -49659,6 +49660,9 @@
                 "description": "a member of the records of: workflow_event"
               },
               "waived_once": {
+                "description": "a member of the records of: workflow_event"
+              },
+              "waived_pr": {
                 "description": "a member of the records of: workflow_event"
               },
               "waived_trigger": {
@@ -71334,6 +71338,13 @@
                   "null"
                 ]
               },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
                 "type": [
@@ -72481,6 +72492,13 @@
               },
               "waived_once": {
                 "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
                 "type": [
                   "string",
                   "null"
@@ -74276,6 +74294,13 @@
                   "null"
                 ]
               },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
                 "type": [
@@ -75711,6 +75736,13 @@
                   "null"
                 ]
               },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
                 "type": [
@@ -76813,6 +76845,13 @@
                   "null"
                 ]
               },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
                 "type": [
@@ -77688,6 +77727,13 @@
                 "description": "Recorded with `--one-pr`.",
                 "type": "boolean"
               },
+              "pullRequest": {
+                "description": "Pull request bound to this `--one-pr` waiver (`--pull-request`), if any.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "rationale": {
                 "type": "string"
               },
@@ -77970,6 +78016,13 @@
               },
               "waived_once": {
                 "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
                 "type": [
                   "string",
                   "null"
@@ -78961,6 +79014,13 @@
               },
               "waived_once": {
                 "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
                 "type": [
                   "string",
                   "null"
@@ -80070,6 +80130,13 @@
                   "null"
                 ]
               },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "waived_trigger": {
                 "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
                 "type": [
@@ -80301,11 +80368,21 @@
             }
           },
           {
-            "help": "Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it",
+            "help": "Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it, or the one named by `--pull-request`",
             "name": "onePr",
             "valueType": "boolean",
             "x-canon": {
               "option": "--one-pr"
+            }
+          },
+          {
+            "domain": {
+              "pattern": "^(([^/#\\p{White_Space}]+/[^/#\\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\\p{White_Space}]+)$"
+            },
+            "help": "Pull request this `--one-pr` waiver applies to (`<owner>/<name>#<number>`, its URL, or a bare number); required with `--one-pr` in server mode",
+            "name": "pullRequest",
+            "x-canon": {
+              "option": "--pull-request"
             }
           },
           {
@@ -80347,6 +80424,18 @@
             }
           },
           "as"
+        ],
+        "constraints": [
+          {
+            "help": "`--pull-request` scopes a `--one-pr` waiver; add `--one-pr` or omit `--pull-request`.",
+            "if": {
+              "name": "pullRequest"
+            },
+            "require": [
+              "onePr"
+            ],
+            "rule": "requires"
+          }
         ],
         "effect": "write",
         "errors": [
@@ -80678,8 +80767,13 @@
                 "type": "boolean"
               },
               "onePr": {
-                "description": "Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it",
+                "description": "Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it, or the one named by `--pull-request`",
                 "type": "boolean"
+              },
+              "pullRequest": {
+                "description": "Pull request this `--one-pr` waiver applies to (`<owner>/<name>#<number>`, its URL, or a bare number); required with `--one-pr` in server mode",
+                "pattern": "^(([^/#\\p{White_Space}]+/[^/#\\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\\p{White_Space}]+)$",
+                "type": "string"
               },
               "rationale": {
                 "description": "Why the trigger is waived for this change (one non-empty line)",
@@ -81228,6 +81322,13 @@
               },
               "waived_once": {
                 "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waived_pr": {
+                "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
                 "type": [
                   "string",
                   "null"
@@ -82438,6 +82539,33 @@
           },
           {
             "cli": {
+              "valueName": "ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
+            },
+            "help": "Directive id to detach from the work (append-only correction; permitted on closed works when not changing milestones). Several times for several",
+            "name": "removeDirective",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--remove-directive"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Why the directives in `--remove-directive` are detached (required with `--remove-directive`)",
+            "name": "reason",
+            "x-canon": {
+              "option": "--reason"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -82483,11 +82611,41 @@
         ],
         "constraints": [
           {
+            "help": "Pass `--milestone <id>`, `--off-roadmap <reason>`, or `--remove-directive <id> --reason <text>`.",
+            "names": [
+              "milestone",
+              "offRoadmap",
+              "removeDirective"
+            ],
+            "rule": "atLeastOne"
+          },
+          {
+            "help": "Pass either `--milestone` or `--off-roadmap`, not both.",
             "names": [
               "milestone",
               "offRoadmap"
             ],
-            "rule": "exactlyOne"
+            "rule": "atMostOne"
+          },
+          {
+            "help": "Pass `--reason <text>` explaining why the directive is detached.",
+            "if": {
+              "name": "removeDirective"
+            },
+            "require": [
+              "reason"
+            ],
+            "rule": "requires"
+          },
+          {
+            "help": "`--reason` is only used with `--remove-directive`.",
+            "if": {
+              "name": "reason"
+            },
+            "require": [
+              "removeDirective"
+            ],
+            "rule": "requires"
           }
         ],
         "effect": "write",
@@ -82720,6 +82878,19 @@
               "offRoadmap": {
                 "description": "Why the work stands outside any roadmap milestone; kept and shown by `works get` and `board`",
                 "type": "string"
+              },
+              "reason": {
+                "description": "Why the directives in `--remove-directive` are detached (required with `--remove-directive`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "removeDirective": {
+                "description": "Directive id to detach from the work (append-only correction; permitted on closed works when not changing milestones). Several times for several",
+                "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
+                  "type": "string"
+                },
+                "type": "array"
               },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
@@ -89487,7 +89658,7 @@
             "type": "string"
           },
           "WorkAlignment": {
-            "description": "`align`: direct milestone bindings or off-roadmap reason recorded on an open work after opening (0.76.2).",
+            "description": "`align`: direct milestone bindings, off-roadmap reason, or append-only directive detachments recorded on a work after opening (0.76.2, 0.85.5).",
             "properties": {
               "milestones": {
                 "description": "Direct milestone bindings (`<id>` or `<owner/name>:<id>`).",
@@ -89498,6 +89669,20 @@
               },
               "off_roadmap": {
                 "description": "Why the work stands outside any roadmap milestone.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "remove_directives": {
+                "description": "Directives detached from this work by append-only correction (0.85.5).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "remove_directives_reason": {
+                "description": "Why the directives in `remove_directives` were detached (0.85.5).",
                 "type": [
                   "string",
                   "null"
@@ -102457,6 +102642,11 @@
                 "reason": "REVIEW_REVISE"
               },
               {
+                "fix": "Have a human approve the brief (`canon briefs approve <change> --approver <name> --note <words>`), or record an escalated plan review/finding with `--escalation <GT-<number>|MEM-<id>|https://…>`.",
+                "meaning": "plan reviews of the change passed the policy's `max_rounds` (`review-rounds`) without an escalation or human brief approval",
+                "reason": "REVIEW_ROUND_CAP"
+              },
+              {
                 "fix": "Have an independent reviewer, another actor in another session, record the plan review.",
                 "meaning": "the reviewer of the latest plan review is the actor approving (`--actor`)",
                 "reason": "SAME_ACTOR"
@@ -105558,6 +105748,11 @@
             "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, or lower than a round already recorded in the stage; nothing was written (the reason, `OVER_CAP` or `BACKWARD`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
           },
           {
+            "code": "REVIEW_ROUND_OVER_CAP",
+            "fix": "Escalate to a human (`canon briefs approve --approver <name>` for plan rounds, or record an escalated round with `--escalation <GT-<number>|MEM-<id>|https://…>`).",
+            "meaning": "`reviews brief` or `findings create` recorded a round past the policy's `max_rounds` (`review-rounds`) without `--escalation`; the record was written so evidence is preserved, while progression (`canon gate check`, `canon briefs approve --delegated`, `canon subjects move --to shipped`) blocks until escalated or approved by a human"
+          },
+          {
             "code": "ROLE_UNKNOWN_RECORDED",
             "fix": "Pass planner, implementer, reviewer, orchestrator or a role the policy names.",
             "meaning": "`--as` or `--role` names a role that is not a known role or one the policy names; the command runs and records the value as given"
@@ -105809,7 +106004,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.85.4"
+    "version": "0.85.5"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

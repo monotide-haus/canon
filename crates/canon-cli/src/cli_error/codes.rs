@@ -672,6 +672,11 @@ pub(crate) const WARNINGS: &[WarningInfo] = &[
         fix: "Send the open findings to the human and record the next round with --escalation; after the mode ends `canon gate check` fails on the round.",
     },
     WarningInfo {
+        code: "REVIEW_ROUND_OVER_CAP",
+        meaning: "`reviews brief` or `findings create` recorded a round past the policy's `max_rounds` (`review-rounds`) without `--escalation`; the record was written so evidence is preserved, while progression (`canon gate check`, `canon briefs approve --delegated`, `canon subjects move --to shipped`) blocks until escalated or approved by a human",
+        fix: "Escalate to a human (`canon briefs approve --approver <name>` for plan rounds, or record an escalated round with `--escalation <GT-<number>|MEM-<id>|https://…>`).",
+    },
+    WarningInfo {
         code: "ROLE_UNKNOWN_RECORDED",
         meaning: "`--as` or `--role` names a role that is not a known role or one the policy names; the command runs and records the value as given",
         fix: "Pass planner, implementer, reviewer, orchestrator or a role the policy names.",

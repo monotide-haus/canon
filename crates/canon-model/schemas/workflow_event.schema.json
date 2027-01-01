@@ -225,6 +225,13 @@
         "null"
       ]
     },
+    "waived_pr": {
+      "description": "`skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request\n(`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "waived_trigger": {
       "description": "`skip` written by `canon workflows waive`: the `workflows.triggers[].id` waived for this change (0.59).",
       "type": [

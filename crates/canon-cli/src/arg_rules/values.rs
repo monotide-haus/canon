@@ -366,6 +366,7 @@ pub(crate) static TABLES: Tables = Tables {
                 "items defer",
                 "items mark",
                 "milestones reschedule",
+                "works align",
                 "works describe",
                 "works open",
                 "works take-over",

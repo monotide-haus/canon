@@ -185,6 +185,7 @@ pub(crate) fn change_completion_violations(
             .lint(RuleId::WORKFLOW_STEP, Level::Error),
         );
     }
+    let mut resolved_progress = Vec::new();
     for workflow in &followed {
         let Some(effective) = ctx.defs.effective.get(workflow) else {
             out.push(canon_gate::Violation::new(
@@ -225,8 +226,34 @@ pub(crate) fn change_completion_violations(
                 }
             }
         };
+        resolved_progress.push((workflow.as_str(), effective, forced, progress));
+    }
+    let completed_newer: Vec<(&str, &super::progress::WorkflowProgress)> = resolved_progress
+        .iter()
+        .filter(|(_, effective, forced, progress)| {
+            let any_settled = progress
+                .steps
+                .iter()
+                .any(|s| matches!(s.status, StepStatus::Done | StepStatus::Skipped));
+            let all_satisfied = progress.steps.iter().all(|s| {
+                if *forced
+                    && s.status == StepStatus::Skipped
+                    && effective.step(&s.step).is_some_and(|d| !d.skippable)
+                {
+                    return false;
+                }
+                s.status.satisfies()
+            });
+            any_settled && all_satisfied
+        })
+        .map(|(workflow, _, _, progress)| (*workflow, progress))
+        .collect();
+    for (workflow, effective, forced, progress) in &resolved_progress {
+        let workflow = *workflow;
+        let effective = *effective;
+        let forced = *forced;
         // A step only a trigger asks for is the trigger's.
-        let selection = (forced && own.contains(workflow))
+        let selection = (forced && own.iter().any(|w| w == workflow))
             .then(|| super::progress::selected(effective, level.as_ref()));
         let rule_of = |step: &String| {
             if !forced || selection.as_ref().is_some_and(|steps| steps.contains(step)) {
@@ -235,7 +262,7 @@ pub(crate) fn change_completion_violations(
                 RuleId::WORKFLOW_TRIGGER
             }
         };
-        for step in progress.steps {
+        for step in &progress.steps {
             if forced
                 && step.status == StepStatus::Skipped
                 && let Some(def_step) = effective.step(&step.step)
@@ -256,6 +283,20 @@ pub(crate) fn change_completion_violations(
                 continue;
             }
             if step.status.satisfies() {
+                continue;
+            }
+            // A completed newer version of the same workflow ID satisfies an older version's incomplete step
+            // only when that newer version actually settled the exact same step ID.
+            let covered_by_newer = completed_newer.iter().any(|(newer_wf, newer_prog)| {
+                super::progress::is_newer(workflow, newer_wf)
+                    && newer_prog.status(&step.step).is_some_and(|newer_step| {
+                        newer_step.status == StepStatus::Done
+                            || newer_step.status == StepStatus::NotNeeded
+                            || (newer_step.status == StepStatus::Skipped
+                                && effective.step(&step.step).is_none_or(|d| d.skippable))
+                    })
+            });
+            if covered_by_newer {
                 continue;
             }
             let or_cover = if super::progress::touched(&events, workflow, &step.step) {
@@ -361,6 +402,31 @@ pub(crate) fn change_completion_violations(
     out
 }
 
+/// Whether `violation` is structurally waived by an active `adopted` subject linked to `change`
+/// (`status_override.to == Adopted` and `status_override.covers(class, subject)`). Used in retrospective
+/// `shipped_judged` and `canon status` checks when an older shared `shipped` subject pulls in a change that
+/// already moved to an `adopted` subject carrying an explicit `status_override.waived`.
+pub(crate) fn waived_in_adopted_subject(
+    gate_ctx: &GateContext,
+    change: &ChangeId,
+    violation: &Violation,
+) -> bool {
+    canon_gate::spec_coverage::latest_subjects(gate_ctx)
+        .into_iter()
+        .filter(|subject| subject.status == canon_model::SubjectStatus::Adopted)
+        .filter(|subject| {
+            subject.subject_id.as_str() == change.as_str()
+                || canon_gate::spec_coverage::subject_change_ids(gate_ctx, subject).contains(change)
+        })
+        .filter_map(|subject| {
+            subject
+                .status_override
+                .as_ref()
+                .filter(|ov| ov.to == canon_model::SubjectStatus::Adopted)
+        })
+        .any(|ov| ov.covers(violation.class.as_str(), &violation.subject))
+}
+
 /// Workflow guard for `verifying → shipped` (`require_unconditional = true`, unwaivable) and for `canon status`
 /// red flags on already-shipped subjects (`require_unconditional = false`). `at` is the time a step that is missing is asked about.
 pub fn ship_violations(
@@ -429,7 +495,7 @@ pub fn ship_violations(
         if gate_ctx.set_aside.is_closed(change) {
             continue;
         }
-        let found = change_completion_violations(
+        let mut found = change_completion_violations(
             repo,
             wf_ctx,
             change,
@@ -437,6 +503,9 @@ pub fn ship_violations(
             require_unconditional,
             &empty_forced,
         );
+        if !require_unconditional {
+            found.retain(|v| !waived_in_adopted_subject(gate_ctx, change, v));
+        }
         out.extend(leveled(gate_ctx, at, found));
     }
     out

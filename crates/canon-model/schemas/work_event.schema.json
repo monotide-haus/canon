@@ -1282,7 +1282,7 @@
       ]
     },
     "WorkAlignment": {
-      "description": "`align`: direct milestone bindings or off-roadmap reason recorded on an open work after opening (0.76.2).",
+      "description": "`align`: direct milestone bindings, off-roadmap reason, or append-only directive detachments recorded on a work after opening (0.76.2, 0.85.5).",
       "type": "object",
       "properties": {
         "milestones": {
@@ -1294,6 +1294,20 @@
         },
         "off_roadmap": {
           "description": "Why the work stands outside any roadmap milestone.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "remove_directives": {
+          "description": "Directives detached from this work by append-only correction (0.85.5).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "remove_directives_reason": {
+          "description": "Why the directives in `remove_directives` were detached (0.85.5).",
           "type": [
             "string",
             "null"

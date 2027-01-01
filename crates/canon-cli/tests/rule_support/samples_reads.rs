@@ -11,4 +11,5 @@ pub const SAMPLES: &[(&str, &str, &str)] = &[
     ("init", "language", "ko"),
     ("gate check", "pull-request", "7"),
     ("changes list", "pull-request", "7"),
+    ("workflows waive", "pull-request", "7"),
 ];

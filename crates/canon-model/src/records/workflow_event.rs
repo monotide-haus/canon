@@ -126,6 +126,10 @@ pub struct WorkflowEvent {
     /// `waived_trigger`, so an older canon counts no waiver.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waived_once: Option<String>,
+    /// `skip` written by `canon workflows waive --one-pr --pull-request <PR>`: the normalized pull request
+    /// (`<owner>/<name>#<number>` or `<number>`) this one-PR waiver applies to (0.85.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waived_pr: Option<String>,
     /// `skip` written by `canon workflows waive` on a trigger that declares `waive_reasons`: the reason the waiver stands
     /// on (0.70).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -195,6 +199,7 @@ impl WorkflowEvent {
             evidence_digest: None,
             waived_trigger: None,
             waived_once: None,
+            waived_pr: None,
             waive_reason: None,
             withdraws: Vec::new(),
             successor: None,

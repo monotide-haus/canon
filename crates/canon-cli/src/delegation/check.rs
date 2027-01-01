@@ -305,6 +305,19 @@ pub fn check(
             ),
         ));
     }
+    let plan_prefix = format!("{}#plan.", change.as_str());
+    if let Some(first) =
+        canon_gate::review_round_cap::change_violations(ctx, std::slice::from_ref(change))
+            .into_iter()
+            .find(|v| {
+                v.class == canon_gate::FailureClass::ReviewRoundCap
+                    && v.blocks()
+                    && (v.subject == canon_gate::review_round_cap::SECTION_SUBJECT
+                        || v.subject.starts_with(&plan_prefix))
+            })
+    {
+        return Err(Unmet::new("REVIEW_ROUND_CAP", None, first.detail));
+    }
     let recorded = plan_reviews(&ctx.reviews, change);
     if grant.requires == Requires::ApproverReading {
         let reviews: Vec<&Review> = recorded

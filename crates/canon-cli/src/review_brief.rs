@@ -416,9 +416,10 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         digest: Some(held.map_or(digest.as_str(), |plan| plan.digest.as_str())),
         ..ask
     };
-    if let Err(error) = crate::round_cap::check(&ask, state.as_ref(), &mut tolerance) {
-        return error.emit(COMMAND, args.json);
-    }
+    let over_cap_warning = match crate::round_cap::check(&ask, state.as_ref(), &mut tolerance) {
+        Ok(warning) => warning,
+        Err(error) => return error.emit(COMMAND, args.json),
+    };
     review.envelope.advisory = tolerance.mark();
     if let Err(error) = ensure_review_dir(ledger_root) {
         return error.emit(COMMAND, args.json);
@@ -432,6 +433,9 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             .emit(COMMAND, args.json),
     };
     tolerance.say(COMMAND);
+    if let Some(warning) = over_cap_warning {
+        warning.emit();
+    }
     let review_id = review.review_id.map(|id| id.to_string());
     crate::say!(
         args.json,

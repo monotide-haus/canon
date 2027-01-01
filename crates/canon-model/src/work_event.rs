@@ -256,7 +256,7 @@ pub struct WorkReceipt {
     pub schema_sha256: Option<String>,
 }
 
-/// `align`: direct milestone bindings or off-roadmap reason recorded on an open work after opening (0.76.2).
+/// `align`: direct milestone bindings, off-roadmap reason, or append-only directive detachments recorded on a work after opening (0.76.2, 0.85.5).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkAlignment {
     /// Direct milestone bindings (`<id>` or `<owner/name>:<id>`).
@@ -265,6 +265,12 @@ pub struct WorkAlignment {
     /// Why the work stands outside any roadmap milestone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_roadmap: Option<String>,
+    /// Directives detached from this work by append-only correction (0.85.5).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub remove_directives: Vec<String>,
+    /// Why the directives in `remove_directives` were detached (0.85.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remove_directives_reason: Option<String>,
 }
 
 /// `import`: one work as another tool kept it. Who holds it, its draft and its brief are those of that tool.

@@ -183,7 +183,7 @@ impl Requires {
 }
 
 /// The reasons of `DELEGATION_REQUIRED`, in the order [`check`] and then [`evaluate`] read them.
-pub const REASONS: [&str; 18] = [
+pub const REASONS: [&str; 19] = [
     "NO_GRANT",
     "PERSON_APPROVED",
     "SCOPE_KINDS",
@@ -193,6 +193,7 @@ pub const REASONS: [&str; 18] = [
     "POLICY_UNAPPROVED",
     "UNATTRIBUTED",
     "SELF_APPROVAL",
+    "REVIEW_ROUND_CAP",
     "NO_REVIEW",
     "REVIEW_REVISE",
     "SAME_ACTOR",

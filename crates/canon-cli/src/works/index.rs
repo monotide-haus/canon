@@ -659,13 +659,15 @@ fn write_work(
     let mut directive = tx.prepare_cached(
         "INSERT INTO directive (work, number) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
     )?;
+    let removed = work.removed_directives();
     let targets = opening
         .into_iter()
         .flat_map(|(_, opening)| &opening.targets);
     let targets = targets.filter(|target| !ItemRef::parse(target, name).is_item());
     let targets = targets
         .filter(|target| target.starts_with(DIRECTIVE))
-        .map(|target| crate::directives::bare(target));
+        .map(|target| crate::directives::bare(target))
+        .filter(|number| !removed.contains(number));
     for number in targets.chain(work.directives()) {
         directive.execute(params![key, number])?;
     }

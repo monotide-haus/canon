@@ -2,6 +2,25 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.5 (2027-01-02)
+
+Honor adopted subject workflow waivers in retrospective gate checks, satisfy older workflow version steps strictly when a completed newer version settles the same step IDs, allow recording over-cap review rounds and findings while blocking progression until escalated or approved by a human, scope `--one-pr` trigger waivers explicitly via `--pull-request` (including in server mode), and support append-only directive detachment on `canon works align`.
+
+### Added
+
+- `canon workflows waive --one-pr --pull-request <PR>`: accept an explicit pull request scope (`waived_pr`) on one-PR trigger waivers so `canon gate check --diff --pull-request` and server-mode GitHub checks match the named pull request strictly without leaking to other pull requests. In server mode, `--one-pr` now requires `--pull-request`.
+- `canon works align <id> --remove-directive <id> --reason <text>`: append-only directive detachment on open and closed works that preserves existing `milestones` and `off_roadmap` bindings and updates `works get`, `works list --directive`, and the SQLite works index.
+
+### Fixed
+
+- Retrospective `canon gate check` (`crates/canon-cli/src/workflow/commands/completion.rs`, `gate.rs`): honor exact `(class, subject)` `status_override.waived` entries on active `adopted` subjects linked to a shared change without relaxing `--change`, `--diff`, or `verifying -> shipped` checks.
+- Workflow version supersession (`crates/canon-cli/src/workflow/commands/completion.rs`): when a change completes a newer version of the same workflow family, clear incomplete steps of an older version only for step IDs actually settled by the completed newer version; any unmapped step remains blocking.
+- Review round cap write vs. progression split (`crates/canon-cli/src/round_cap.rs`, `delegation/check.rs`, `crates/canon-gate/src/review_round_cap.rs`): allow `canon reviews brief` and `canon findings create` to record rounds past `review-rounds.max_rounds` with a `REVIEW_ROUND_OVER_CAP` warning (still refusing backward rounds), while enforcing the cap on `canon gate check`, `canon briefs approve --delegated` (`DELEGATION_REQUIRED` / `REVIEW_ROUND_CAP`), and `canon subjects move --to shipped`. Direct human `canon briefs approve` covers plan-stage over-cap rounds recorded at or before approval; code-stage over-cap rounds still require `--escalation`.
+
+### Rollback
+
+- Ledger records remain append-only and backward-compatible for reads (`waived_pr`, `remove_directives`, and `remove_directives_reason` are additive optional fields). To roll back `canon-server`, pin `0.85.4` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.4`.
+
 ## 0.85.4 (2027-01-02)
 
 Embed estimation calibration directly into `canon board` and `/web/api/board`, automatically measure direct active duration and token actuals from read-only ClickHouse gateway request logs on `works.close`, unify plan-vs-actual burn-up and calibration views into the single tracking dashboard screen, and include `canon docs number` with its `unchanged` idempotency report.

@@ -106,6 +106,17 @@ pub struct PullRequestRef {
     pub number: u64,
 }
 
+impl PullRequestRef {
+    /// Whether two pull request references name the same pull request (bare numbers match any repository with the same number).
+    pub fn matches(&self, other: &Self) -> bool {
+        self.number == other.number
+            && match (&self.repository, &other.repository) {
+                (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                _ => true,
+            }
+    }
+}
+
 impl std::fmt::Display for PullRequestRef {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.repository {

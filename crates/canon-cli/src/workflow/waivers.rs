@@ -148,6 +148,9 @@ pub struct WaiverView {
     pub rationale: String,
     /// Recorded with `--one-pr`.
     pub one_pr: bool,
+    /// Pull request bound to this `--one-pr` waiver (`--pull-request`), if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pull_request: Option<String>,
     pub actor: String,
     pub at: String,
     pub event: String,
@@ -187,6 +190,7 @@ pub fn waiver_views(events: &[WorkflowEvent]) -> Vec<WaiverView> {
                 approval_ref: event.approval_ref.clone(),
                 rationale: event.rationale.clone().unwrap_or_default(),
                 one_pr: event.waived_once.is_some(),
+                pull_request: event.waived_pr.clone(),
                 actor: event.envelope.actor.agent_id.clone(),
                 at: event.envelope.at.to_rfc3339(),
                 event: event.event_id.to_string(),
@@ -218,16 +222,17 @@ pub fn say(defs: &Definitions, waivers: &[WaiverView]) {
             .triggers
             .iter()
             .any(|t| t.id == waiver.trigger && !t.waive_reasons.is_empty());
+        let scope = match (waiver.one_pr, waiver.pull_request.as_deref()) {
+            (true, Some(pr)) => format!(", for pull request {pr}"),
+            (true, None) => ", for one pull request".to_string(),
+            (false, _) => String::new(),
+        };
         println!(
             "    {} by {}{}{} — {} ({}){}",
             waiver.trigger,
             waiver.role,
             reason_words(waiver.reason.as_deref(), asked),
-            if waiver.one_pr {
-                ", for one pull request"
-            } else {
-                ""
-            },
+            scope,
             waiver.rationale,
             waiver.event,
             waiver.withdrawn.as_ref().map_or_default(|w| format!(

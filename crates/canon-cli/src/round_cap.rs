@@ -531,14 +531,32 @@ pub struct Ask<'a> {
     pub digest: Option<&'a str>,
 }
 
-/// The cap and the backward rule, in that order (module doc), after the identical-repeat path so a retried write stays
-/// `unchanged`. `state` is read only when `cap` is set (`None` otherwise). `tolerance` answers a round past the cap
-/// by the level of `review-rounds`, and never a backward one.
+/// Non-blocking warning produced when a review or finding is recorded past the policy's round cap
+/// without `--escalation` (0.85.5): the write succeeds so evidence is never lost, while progression
+/// (`canon gate check`, `canon briefs approve --delegated`, `canon subjects move --to shipped`) blocks
+/// until escalated or approved by a human.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OverCapWarning {
+    pub message: String,
+}
+
+impl OverCapWarning {
+    /// Emit the structured warning after the write succeeds.
+    pub fn emit(self) {
+        crate::json_out::warn_at("REVIEW_ROUND_OVER_CAP", Some("/round"), self.message);
+    }
+}
+
+/// The backward rule and the cap (module doc), after the identical-repeat path so a retried write stays
+/// `unchanged`. `state` is read only when `cap` is set (`None` otherwise). A backward round is always refused
+/// (`BACKWARD`). A round past the cap without `--escalation` is allowed to record (returning an
+/// [`OverCapWarning`], or handled by `tolerance` under advisory mode) so reviewers can always record
+/// round evidence while progression checks enforce human escalation.
 pub fn check(
     ask: &Ask<'_>,
     state: Option<&RoundState>,
     tolerance: &mut Tolerance<'_>,
-) -> Result<(), CliError> {
+) -> Result<Option<OverCapWarning>, CliError> {
     let id = ask.change.as_str();
     let stage = ask.stage.as_str();
     let round = ask.round;
@@ -558,7 +576,7 @@ pub fn check(
             }
             None => round < highest,
         });
-        // The rounds an escalated write of the stage may take: the highest recorded one (a plan review only for a digest
+        // The rounds a write of the stage may take: the highest recorded one (a plan review only for a digest
         // already reviewed at it) or the next.
         let allowed = |highest: u32| {
             let next = highest.saturating_add(1);
@@ -568,36 +586,6 @@ pub fn check(
                 format!("round {highest} or {next}")
             }
         };
-        let over = tolerance
-            .levels()?
-            .judge(RuleId::REVIEW_ROUNDS, At::Now, |_| round > limit.round);
-        if matches!(over, Outcome::Broken(_)) && ask.escalation.is_none() {
-            // Over the cap and backward too: OVER_CAP is reported (F2 Step 3), and its hint names a round the escalated
-            // write can take, never this one, which the next call would refuse as backward.
-            let record = match backward_of {
-                Some(highest) => format!(
-                    "{stage} round {highest} is already recorded, so an escalated write uses round {highest} or above: record {} with `--escalation <ref>`",
-                    allowed(highest)
-                ),
-                None => format!("record round {round} with `--escalation <ref>`"),
-            };
-            let refusal = crate::cli_error::refused(
-                "REVIEW_ROUND_CONFLICT",
-                format!("{stage} round {round} of change `{id}` is past {}; nothing was written", limit.named(" review rounds per stage")),
-            )
-            .reason("OVER_CAP")
-            .field("/round")
-            .hint(atip::Hint::text(format!(
-                "the team rule stops at round {} and sends the open P0/P1 findings to the human: escalate to the human, then {record} naming the decision ({ESCALATION_SHAPES})", limit.round
-            )));
-            // The subject `canon gate check` names the round by.
-            tolerance.judge(
-                RuleId::REVIEW_ROUNDS,
-                At::Now,
-                refusal,
-                &format!("{id}#{stage}.{round}"),
-            )?;
-        }
         if let Some(highest) = backward_of {
             return Err(crate::cli_error::refused(
                 "REVIEW_ROUND_CONFLICT",
@@ -610,8 +598,43 @@ pub fn check(
                 allowed(highest)
             ))));
         }
+        let over = tolerance
+            .levels()?
+            .judge(RuleId::REVIEW_ROUNDS, At::Now, |_| round > limit.round);
+        if matches!(over, Outcome::Broken(_)) && ask.escalation.is_none() {
+            let refusal = crate::cli_error::refused(
+                "REVIEW_ROUND_CONFLICT",
+                format!(
+                    "{stage} round {round} of change `{id}` is past {}; nothing was written",
+                    limit.named(" review rounds per stage")
+                ),
+            )
+            .reason("OVER_CAP")
+            .field("/round")
+            .hint(atip::Hint::text(format!(
+                "the team rule stops at round {} and sends the open P0/P1 findings to the human: escalate to the human, then record round {round} with `--escalation <ref>` naming the decision ({ESCALATION_SHAPES})",
+                limit.round
+            )));
+            match tolerance.judge(
+                RuleId::REVIEW_ROUNDS,
+                At::Now,
+                refusal,
+                &format!("{id}#{stage}.{round}"),
+            ) {
+                Ok(()) => return Ok(None),
+                Err(error) if error.code() == "REVIEW_ROUND_CONFLICT" => {
+                    return Ok(Some(OverCapWarning {
+                        message: format!(
+                            "{stage} round {round} of change `{id}` is past {}; recorded without `--escalation` — progression (`canon gate check`, `canon briefs approve --delegated`, `canon subjects move --to shipped`) will block until escalated with `--escalation <ref>` ({ESCALATION_SHAPES}) or approved by a human",
+                            limit.named(" review rounds per stage")
+                        ),
+                    }));
+                }
+                Err(error) => return Err(error),
+            }
+        }
     }
-    Ok(())
+    Ok(None)
 }
 
 /// `violations` less the `review-round-cap` violations of a change that shipped (the gate's open-change rule, which needs

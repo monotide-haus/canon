@@ -231,6 +231,7 @@ pub struct WaiveCall<'a> {
     pub rationale: &'a str,
     pub approval_ref: Option<&'a str>,
     pub one_pr: bool,
+    pub pull_request: Option<&'a crate::links::PullRequestRef>,
     pub waive_reason: Option<&'a str>,
 }
 
@@ -518,9 +519,10 @@ fn say_event(json: bool, report: &WorkflowEventReport) {
     let waived = event.waived_trigger.as_ref().or(event.waived_once.as_ref());
     let what = match (&event.workflow, &event.step, waived) {
         (Some(workflow), Some(step), _) => format!("{workflow} {step}"),
-        (_, _, Some(trigger)) if event.waived_once.is_some() => {
-            format!("trigger {trigger} for one pull request")
-        }
+        (_, _, Some(trigger)) if event.waived_once.is_some() => match &event.waived_pr {
+            Some(pr) => format!("trigger {trigger} for pull request {pr}"),
+            None => format!("trigger {trigger} for one pull request"),
+        },
         (_, _, Some(trigger)) => format!("trigger {trigger}"),
         _ => format!("scale level {}", event.level.as_deref().unwrap_or_default()),
     };
@@ -859,10 +861,22 @@ fn write_event(
                 trigger,
                 waive.approval_ref,
             )?;
+            if waive.one_pr && waive.pull_request.is_none() && crate::served::served() {
+                return Err(crate::cli_error::refused(
+                    "INPUT_INVALID",
+                    "in server mode, `--one-pr` requires `--pull-request <PR>` because the server cannot infer which pull request added the waiver",
+                )
+                .reason("MISSING_ARGUMENT")
+                .field("/pullRequest")
+                .hint(atip::Hint::text(
+                    "pass `--one-pr --pull-request <owner>/<name>#<number>` (or a PR URL / bare number)",
+                )));
+            }
             let rationale = waive.rationale.trim();
             event.event = WorkflowEventKind::Skip;
             if waive.one_pr {
                 event.waived_once = Some(trigger.id.clone());
+                event.waived_pr = waive.pull_request.map(ToString::to_string);
             } else {
                 event.waived_trigger = Some(trigger.id.clone());
             }
