@@ -1746,7 +1746,7 @@ class TestSplitTests(unittest.TestCase):
         text = workflow(self.NAME)
         self.assertTrue(self.check(with_job_field(text, "suite", "needs", "[" + ", ".join(sorted(CHECKER._needs(CHECKER._job_block(text, "suite")) | {"corpus"})) + "]")))
         self.assertTrue(self.check(swap_steps(text, "corpus", "./target/debug/canon gate check", "name: canon-witness-corpus")))
-        self.assertTrue(self.check(mutate(text, "for leg in 1 2 corpus; do", "for leg in 1 2; do")))
+        self.assertTrue(self.check(mutate(text, "for leg in 1 2 3 4 corpus; do", "for leg in 1 2 3 4; do")))
 
     def test_rejects_pull_request_tests_without_the_release_tags(self) -> None:
         text = workflow(self.NAME)

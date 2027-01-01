@@ -1,0 +1,36 @@
+name: PR Guard Sync
+
+# When `Test` fails transiently and is later re-run to green on the same head SHA,
+# GitHub does not automatically re-run `PR Guard`, leaving `Required checks` red.
+# This workflow runs on the default branch (`workflow_run`), never checks out PR
+# code, and re-runs failed jobs of the newest `PR Guard` run for that head SHA
+# only when `Required checks` was its sole failing job.
+
+on:
+  workflow_run:
+    workflows: ["Test"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: Rerun stale PR Guard Required checks
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rerun failed PR Guard jobs when Required checks is stale
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 scripts/pr-guard-sync.py --repo "$REPO" --sha "$SHA"

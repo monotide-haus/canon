@@ -2100,7 +2100,7 @@ def test_split_errors(text: str, workflow: str) -> list[str]:
         errors.append(f"{workflow}: `{SUITE_JOB}` must not wait for `{CORPUS_JOB}`: that result is of the tree, and publish.yml asks for it by itself")
     corpus_steps = _steps(jobs[CORPUS_JOB])
     order = [next((i for i, step in enumerate(corpus_steps) if needle in step), -1) for needle in ("cargo nextest run", "name: canon-witness-corpus", "./target/debug/canon gate check")]
-    if -1 in order or order != sorted(order) or "for leg in 1 2 corpus; do" not in jobs["witness"]:
+    if -1 in order or order != sorted(order) or "for leg in 1 2 3 4 corpus; do" not in jobs["witness"]:
         errors.append(f"{workflow}: `{CORPUS_JOB}` must run its tests, hand over their record and then check the gate, and `witness` must need that record")
     if "RESULTS: ${{ toJSON(needs) }}" not in suite or 'all(.[]; .result == "success")' not in suite:
         errors.append(f"{workflow}: `{SUITE_JOB}` must check that every job it waits for has the result `success`")
