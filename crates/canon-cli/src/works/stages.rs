@@ -421,6 +421,7 @@ pub(crate) fn validate_open(
 
     // 3. Validate each assigned stage owner against `allowed_actors` and workflow `roles.<role>.actor`.
     let mut assignments: Vec<WorkStageAssignment> = Vec::with_capacity(ordered_rules.len());
+    let mut denied: Vec<(String, String, Vec<String>)> = Vec::new();
     for (profile_name, rule) in &ordered_rules {
         let Some(owner) = stage_map.get(&rule.id) else {
             continue;
@@ -438,23 +439,19 @@ pub(crate) fn validate_open(
                 .role
                 .as_deref()
                 .map_or_default(|r| format!(" (role `{r}`)"));
-            return Err(at(
-                refused(
-                    "WORK_STAGE_ROLE_DENIED",
-                    format!(
-                        "actor `{owner}` is not allowed to own stage `{}`{role_desc} of profile `{profile_name}`",
-                        rule.id
-                    ),
-                )
-                .reason("WORK_STAGE_ROLE_MISMATCH"),
-                "/stageOwner",
-            )
-            .expected(allowed.iter().map(String::as_str))
-            .hint(atip::Hint::text(format!(
-                "assign an actor matching `{}` to `--stage-owner {}=<actor>`",
-                allowed.join(" | "),
-                rule.id
-            ))));
+            denied.push((
+                format!(
+                    "actor `{owner}` is not allowed to own stage `{}`{role_desc} of profile `{profile_name}`",
+                    rule.id
+                ),
+                format!(
+                    "assign an actor matching `{}` to `--stage-owner {}=<actor>`",
+                    allowed.join(" | "),
+                    rule.id
+                ),
+                allowed,
+            ));
+            continue;
         }
         assignments.push(WorkStageAssignment {
             stage: rule.id.clone(),
@@ -462,6 +459,23 @@ pub(crate) fn validate_open(
             workflow: rule.workflow.clone(),
             role: rule.role.clone(),
         });
+    }
+    // every owner that does not fit is named at once, so that one more call is enough
+    if !denied.is_empty() {
+        let join = |part: fn(&(String, String, Vec<String>)) -> &str| {
+            denied.iter().map(part).collect::<Vec<_>>().join("; ")
+        };
+        return Err(at(
+            refused("WORK_STAGE_ROLE_DENIED", join(|(why, _, _)| why))
+                .reason("WORK_STAGE_ROLE_MISMATCH"),
+            "/stageOwner",
+        )
+        .expected(
+            denied
+                .iter()
+                .flat_map(|(_, _, allowed)| allowed.iter().map(String::as_str)),
+        )
+        .hint(atip::Hint::text(join(|(_, hint, _)| hint))));
     }
     // Preserve any additional user-supplied stages after the required ones.
     for (stage, owner) in &stage_map {

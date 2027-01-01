@@ -246,6 +246,38 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         "{body}"
     );
 
+    // Two owners that do not fit are named in one refusal.
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "open",
+            "design#payment",
+            "--work-kind",
+            "fix",
+            "--surface",
+            "screen",
+            "--stage-owner",
+            "mockup=product-owner",
+            "--stage-owner",
+            "implement=nobody-here",
+            "--intake",
+            "requester=product-owner",
+            "--intake",
+            "order=docs/design.md",
+            "--no-claim",
+            "--actor",
+            "product-owner",
+            "--session",
+            "s-1",
+        ],
+    );
+    assert_eq!(code, 2, "{body}");
+    let said = body["error"]["message"].as_str().unwrap();
+    for stage in ["`mockup`", "`implement`"] {
+        assert!(said.contains(stage), "{stage} in {said}");
+    }
+
     // 6. Screen work without order/requester fails with WORK_STAGE_INPUT_REQUIRED.
     let (code, body) = run_json(
         repo.path(),
