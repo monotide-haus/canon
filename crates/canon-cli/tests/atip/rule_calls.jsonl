@@ -484,6 +484,12 @@
 {"command":"workflows close","digest":"b7605832722b3fd3","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"relay-ref":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[2],"source":"story"}
 {"command":"workflows close","digest":"b7605832722b3fd3","found":{"alsoBreaks":[],"assignment":{"delegated":["true"]}},"goal":"satisfy","rules":[3],"source":"story"}
 {"command":"workflows close","digest":"b7605832722b3fd3","found":{"alsoBreaks":[],"assignment":{"allow-unshipped":["true"]}},"goal":"satisfy","rules":[4],"source":"story"}
+{"command":"workflows done","digest":"7ae8b5507cdb58dd","found":{"alsoBreaks":[],"assignment":{"retroactive":["true"]}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"workflows done","digest":"7ae8b5507cdb58dd","found":{"alsoBreaks":[],"assignment":{"rationale":["text"]}},"goal":"violate","rules":[1],"source":"doc"}
+{"command":"workflows done","digest":"7ae8b5507cdb58dd","found":{"alsoBreaks":[],"assignment":{"retroactive":["true"]}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"workflows done","digest":"7ae8b5507cdb58dd","found":{"alsoBreaks":[],"assignment":{"rationale":["text"]}},"goal":"violate","rules":[1],"source":"story"}
+{"command":"workflows done","digest":"7ae8b5507cdb58dd","found":{"alsoBreaks":[],"assignment":{"rationale":["text"],"retroactive":["true"]}},"goal":"satisfy","rules":[0],"source":"story"}
+{"command":"workflows done","digest":"7ae8b5507cdb58dd","found":{"alsoBreaks":[],"assignment":{"rationale":["text"],"retroactive":["true"]}},"goal":"satisfy","rules":[1],"source":"story"}
 {"command":"workflows retire","digest":"b59ea4cc6262769c","found":{"alsoBreaks":[],"assignment":{"plan-digest":["text"]}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"workflows retire","digest":"b59ea4cc6262769c","found":{"alsoBreaks":[],"assignment":{"relayed-via":["text"]}},"goal":"violate","rules":[1],"source":"doc"}
 {"command":"workflows retire","digest":"b59ea4cc6262769c","found":{"alsoBreaks":[],"assignment":{"relay-ref":["text"]}},"goal":"violate","rules":[2],"source":"doc"}

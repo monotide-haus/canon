@@ -477,6 +477,13 @@ struct Child {
 /// The first word of the process a batch runs its elements in ([`serve_batch`]).
 pub const BATCH_WORKER: &str = "--batch-worker";
 
+/// Marker sent by the batch parent after printing the final batch report cleanly, confirming that
+/// pending remote idempotency keys buffered by the worker may now be removed.
+#[derive(serde::Deserialize, serde::Serialize)]
+struct CommitBatch {
+    commit_batch: bool,
+}
+
 /// One line the batch command sends the process that runs its elements.
 #[derive(serde::Deserialize)]
 #[serde(untagged)]
@@ -484,6 +491,8 @@ enum Order {
     Element(Vec<String>),
     /// The pass over the elements that comes, of a batch judged whole before it writes.
     Pass(Pass),
+    /// The batch finished printing cleanly: mark all buffered remote write keys answered.
+    Commit(CommitBatch),
 }
 
 /// The process of a batch: asks the batch command for one command line after another and answers each with `answer`, as a
@@ -505,6 +514,7 @@ pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
     loop {
         before_element();
         if mark().is_err() {
+            crate::remote::pending::abandon_batch();
             return ExitCode::FAILURE;
         }
         let line = loop {
@@ -512,12 +522,22 @@ pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
             // the pipe from the batch command, not a request: nothing to read once that command is gone or has no more
             let ordered = std::io::stdin().read_line(&mut order);
             if !ordered.is_ok_and(|read| read > 0) {
+                crate::remote::pending::abandon_batch();
                 return ExitCode::SUCCESS;
             }
             match serde_json::from_str::<Order>(&order) {
                 Ok(Order::Element(line)) => break line,
                 Ok(Order::Pass(pass)) => crate::scenario_batch::enter(pass),
+                Ok(Order::Commit(commit)) => {
+                    if commit.commit_batch {
+                        crate::remote::pending::complete_batch();
+                    } else {
+                        crate::remote::pending::abandon_batch();
+                    }
+                    return ExitCode::SUCCESS;
+                }
                 Err(_) => {
+                    crate::remote::pending::abandon_batch();
                     eprintln!("canon cannot read the element of the batch");
                     return ExitCode::FAILURE;
                 }
@@ -529,6 +549,7 @@ pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
         let code = answer(argv);
         if code != ExitCode::SUCCESS {
             crate::scenario_batch::abandon();
+            crate::remote::pending::abandon_batch();
             return code;
         }
         // before the mark: the batch command goes on once it reads it, and finds nothing held
@@ -536,6 +557,7 @@ pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
         // what the element said on stderr ends here; a stderr nobody reads costs that, nothing else
         let _ = std::io::stderr().write_all(b"\0");
         if mark().is_err() {
+            crate::remote::pending::abandon_batch();
             return ExitCode::FAILURE;
         }
     }
@@ -659,6 +681,15 @@ impl Worker {
             envelope,
             stderr: String::from_utf8_lossy(last).trim().to_string(),
         }
+    }
+
+    /// Confirms that the batch printed cleanly, allowing the worker to mark buffered remote keys
+    /// answered, then waits for it to exit.
+    fn commit_and_finish(mut self) {
+        if self.read_to_mark().1 {
+            self.send(&CommitBatch { commit_batch: true });
+        }
+        self.finish();
     }
 
     /// Waits for it to end. With no further element to give, its stdin is closed and what it still says is read: the mark
@@ -816,16 +847,19 @@ fn run_batch(
     } else {
         run_elements(&mut worker, &exe, &lines)
     };
-    if let Some(Ok(worker)) = worker {
-        worker.finish();
-    }
     let failure = failure.map(|(index, element)| incomplete(&element, index));
     if wants_json || json {
         let data = BatchReport { items: report };
         let code = if let Some(error) = &failure {
+            if let Some(Ok(worker)) = worker {
+                worker.finish();
+            }
             ExitCode::from(error.emit_with_data(label, true, &data))
         } else {
             crate::json_out::data(label, &data);
+            if let Some(Ok(worker)) = worker {
+                worker.commit_and_finish();
+            }
             ExitCode::SUCCESS
         };
         return code;
@@ -837,12 +871,17 @@ fn run_batch(
             .unwrap_or_default();
         println!("{label}: [{}] {status}", item.index);
     }
-    match failure {
-        Some(error) => {
-            eprintln!("{}", error.human_text());
-            ExitCode::from(error.exit())
+    if let Some(error) = failure {
+        if let Some(Ok(worker)) = worker {
+            worker.finish();
         }
-        None => ExitCode::SUCCESS,
+        eprintln!("{}", error.human_text());
+        ExitCode::from(error.exit())
+    } else {
+        if let Some(Ok(worker)) = worker {
+            worker.commit_and_finish();
+        }
+        ExitCode::SUCCESS
     }
 }
 

@@ -84,6 +84,29 @@ pub struct WorkflowFile {
     pub steps: Vec<StepEntry>,
 }
 
+/// Policy for recording a workflow step retroactively (out-of-order after downstream steps or change evidence).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum RetroactivePolicy {
+    /// Record retroactively with a warning and queue an independent follow-up verification.
+    #[default]
+    FollowUp,
+    /// Require `--retroactive --rationale <why>` and independent verification before the step settles cleanly.
+    RequireApproval,
+    /// Refuse retroactive recording of this step.
+    Disallow,
+}
+
+impl RetroactivePolicy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RetroactivePolicy::FollowUp => "follow-up",
+            RetroactivePolicy::RequireApproval => "require-approval",
+            RetroactivePolicy::Disallow => "disallow",
+        }
+    }
+}
+
 /// One entry of `steps`: a step, or (in a workflow with `extends`) an override or a removal of a parent's step.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -127,6 +150,9 @@ pub struct StepEntry {
     /// The independent verification the step needs before it counts as done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verify: Option<VerifySpec>,
+    /// Policy when this step is recorded retroactively (after a downstream step or change evidence already exists). Default: `follow-up` (0.85).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retroactive: Option<RetroactivePolicy>,
     /// The steps of other workflows this step hands an output to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hands_to: Option<Vec<HandsTo>>,

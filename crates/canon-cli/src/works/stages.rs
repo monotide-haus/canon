@@ -111,6 +111,7 @@ pub(crate) fn check_args(args: &WorkOpenArgs) -> Result<(), CliError> {
             )));
         }
     }
+    super::work_order::check_args(args.commissioned_by.as_deref(), args.order_ref.as_deref())?;
     Ok(())
 }
 

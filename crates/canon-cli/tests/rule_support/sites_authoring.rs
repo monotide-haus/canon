@@ -511,6 +511,20 @@ pub const SITES: &[Site] = &[
             "reads the repository or server: refuses bare whole-directive references when numbered parts exist",
         ),
     ),
+    site(
+        "works/work_order.rs:check_args:INPUT_INVALID#1",
+        Kind::Domain {
+            command: "works open",
+            argument: "commissioned-by",
+        },
+    ),
+    site(
+        "works/work_order.rs:check_args:INPUT_INVALID#2",
+        Kind::Domain {
+            command: "works open",
+            argument: "order-ref",
+        },
+    ),
     // canon docs check
     site(
         "docs_check.rs:build_at:INPUT_INVALID#1",

@@ -421,22 +421,10 @@ pub(crate) fn prose(out: &mut Out, section: &Section, shipped: Shipped, scope: S
     ja_style_findings(out, key, ja_styles);
     // Table cells: the token rules read them, the sentence rules do not.
     for (line, cell) in table_cells(section) {
-        let mut hits: Vec<Hit> = phrase_hits(shipped, &cell)
+        let hits: Vec<Hit> = sentence_hits(shipped, &cell, true, scope)
             .into_iter()
-            .filter(|(rule, _)| *rule == "prose.ai-vocabulary")
-            .map(|(rule, phrase)| Hit {
-                rule,
-                hint: format!(
-                    "matched `{phrase}`; say what the system does or the user sees instead"
-                ),
-                matched: phrase,
-            })
+            .filter(|hit| hit.rule != "prose.ko-ending")
             .collect();
-        hits.extend(
-            sentence_hits(shipped, &cell, true, scope)
-                .into_iter()
-                .filter(|hit| hit.rule != "prose.ko-ending"),
-        );
         for hit in hits {
             out.push_hit(hit, key, line, excerpt(&cell));
         }

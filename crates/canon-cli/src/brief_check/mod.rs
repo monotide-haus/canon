@@ -36,8 +36,7 @@
 //!   names in code; canon's own names and those the one `User names:` line lists pass) and keeps every `##` heading
 //!   inside a contract section (`brief.stray-heading`). No waiver clears either on a draft while its rule blocks.
 //! - **Advisories (prose, `prose.*`)**: closed per-language phrase lists
-//!   (evaluative, connective, contrast, colloquial, degree, and the stock
-//!   AI vocabulary `prose.ai-vocabulary`), sentence and paragraph length,
+//!   (evaluative, connective, contrast, colloquial, degree), sentence and paragraph length,
 //!   a normative section without exactly one `==**key sentence**==`, and
 //!   the 0.26 rules each reading one mechanism:
 //!   `prose.parenthetical` (asides per section above a density),

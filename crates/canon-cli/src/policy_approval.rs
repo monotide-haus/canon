@@ -204,6 +204,24 @@ fn require_sound_lint(policy: &str) -> Result<(), crate::cli_error::CliError> {
     }))
 }
 
+/// Whether `.canon/ledger/kind=preservation_event` already holds a successful `policy assignment`
+/// record, meaning `.canon/policy.approval.json` existed before and is now missing.
+fn has_prior_policy_approval(repo: &Path) -> bool {
+    let ledger = repo.join(canon_store::storage::LEDGER_ROOT);
+    let tier = canon_store::git_tier::GitTier::new(&ledger);
+    let mut found = false;
+    let _ = tier.preservation_events(|res| {
+        if !found
+            && let Ok(event) = res
+            && event.event_type == PreservationEventType::PolicyAssignment
+            && event.outcome == PreservationOutcome::Success
+        {
+            found = true;
+        }
+    });
+    found
+}
+
 /// Read the policy and its approval under an already-resolved repo root.
 pub fn approval_state(repo: &Path) -> ApprovalState {
     let policy = canon_store::git_tier::read_counted(&repo.join(paths::POLICY_FILE)).ok();
@@ -211,7 +229,16 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return if policy.is_some() {
-                ApprovalState::Unapproved
+                if has_prior_policy_approval(repo) {
+                    ApprovalState::Unreadable {
+                        detail: format!(
+                            "{} is missing after an earlier policy approval recorded in the ledger",
+                            paths::POLICY_APPROVAL_FILE
+                        ),
+                    }
+                } else {
+                    ApprovalState::Unapproved
+                }
             } else {
                 ApprovalState::NoPolicy
             };

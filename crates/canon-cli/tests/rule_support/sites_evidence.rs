@@ -605,4 +605,16 @@ pub const SITES: &[Site] = &[
             "the role is the ambient `--as` / CANON_ROLE when `--role` is not given: a check of the environment, not of arguments",
         ),
     ),
+    site(
+        "workflow/approval_verifier.rs:check_waiver_approval:APPROVAL_INVALID#1",
+        Kind::Precondition(
+            "reads canon.yaml: trigger `require_approval_ref: true` requires `--approval-ref`",
+        ),
+    ),
+    site(
+        "workflow/approval_verifier.rs:check_waiver_approval:APPROVAL_INVALID#2",
+        Kind::Precondition(
+            "calls the configured approval verifier to verify `--approval-ref`",
+        ),
+    ),
 ];

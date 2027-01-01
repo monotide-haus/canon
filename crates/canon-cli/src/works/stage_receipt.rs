@@ -18,7 +18,7 @@ const MAX_RECEIPT_BYTES: u64 = 2 * 1024 * 1024;
 
 /// Whether a JSON value carries no substantive content: `null`, blank string, empty array/object,
 /// or an array/object whose entries are all recursively empty.
-fn is_json_value_empty(value: &serde_json::Value) -> bool {
+pub(crate) fn is_json_value_empty(value: &serde_json::Value) -> bool {
     match value {
         serde_json::Value::Null => true,
         serde_json::Value::String(s) => s.trim().is_empty(),
@@ -31,7 +31,7 @@ fn is_json_value_empty(value: &serde_json::Value) -> bool {
 }
 
 /// Read a receipt file and parse it as a JSON object, returning raw bytes and the parsed value.
-fn read_receipt_json(
+pub(crate) fn read_receipt_json(
     repo: &Path,
     given: &Path,
     field: &str,
@@ -207,14 +207,15 @@ pub(crate) fn read_and_validate_prior_art_receipt(
     })
 }
 
-/// Read, validate (`workId` cross-check + optional Draft 2020-12 schema), and SHA-256 seal a JSON receipt file.
-pub(crate) fn read_and_validate_receipt(
+/// Read, validate (`workId` cross-check + optional Draft 2020-12 schema), and SHA-256 seal a JSON receipt file,
+/// returning both the sealed summary and the parsed JSON document.
+fn read_and_validate_receipt_parsed(
     repo: &Path,
     work_id: &str,
     given: &Path,
     schema_paths: &[&str],
     field: &str,
-) -> Result<WorkReceipt, CliError> {
+) -> Result<(WorkReceipt, serde_json::Value), CliError> {
     let (bytes, parsed) = read_receipt_json(repo, given, field, "--receipt", "receipt")?;
 
     // Cross-check `workId` when present to prevent replaying another work's receipt.
@@ -256,16 +257,38 @@ pub(crate) fn read_and_validate_receipt(
     )?;
 
     let digest = canon_model::sha256_digest(&bytes);
-    Ok(WorkReceipt {
-        path: given.to_string_lossy().to_string(),
-        sha256: digest,
-        schema: primary_schema,
-        schema_sha256: primary_schema_sha256,
-    })
+    Ok((
+        WorkReceipt {
+            path: given.to_string_lossy().to_string(),
+            sha256: digest,
+            schema: primary_schema,
+            schema_sha256: primary_schema_sha256,
+        },
+        parsed,
+    ))
+}
+
+/// Read, validate (`workId` cross-check + optional Draft 2020-12 schema), and SHA-256 seal a JSON receipt file.
+pub(crate) fn read_and_validate_receipt(
+    repo: &Path,
+    work_id: &str,
+    given: &Path,
+    schema_paths: &[&str],
+    field: &str,
+) -> Result<WorkReceipt, CliError> {
+    read_and_validate_receipt_parsed(repo, work_id, given, schema_paths, field).map(|(r, _)| r)
+}
+
+/// Stage-receipt approval check deferred to `works hand` so error attribution stays on `works hand`.
+pub(crate) struct PendingStageApproval {
+    pub(crate) repo: std::path::PathBuf,
+    pub(crate) stage_id: String,
+    pub(crate) verifier_spec: String,
+    pub(crate) parsed: serde_json::Value,
 }
 
 /// Validate and seal `--receipt` for `canon works hand` when the target stage declares
-/// `require_receipt_schema` or a matching `require_receipt_schema_by_actor` rule
+/// `require_receipt_schema`, a matching `require_receipt_schema_by_actor` rule, or `approval_verifier`
 /// (or when `--receipt` was explicitly provided).
 pub(crate) fn validate_hand_stage_receipt(
     place: &Place,
@@ -273,53 +296,71 @@ pub(crate) fn validate_hand_stage_receipt(
     target_stage: Option<&str>,
     receiver: &str,
     receipt_path: Option<&Path>,
-) -> Result<Option<WorkReceipt>, CliError> {
+) -> Result<(Option<WorkReceipt>, Option<PendingStageApproval>), CliError> {
     let repo_dir = stages::work_repo_path(place, found);
     let wf_config = crate::workflow::define::config(repo_dir)?;
-    let required_schemas: Vec<String> = found
-        .work
-        .opening()
-        .and_then(|(_, opening)| {
-            let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
-            stages::find_rule(&wf_config, opening, stage_id)
-                .map(|rule| stages::required_receipt_schemas_for_actor(rule, receiver))
-        })
-        .unwrap_or_default();
+    let matched_rule = found.work.opening().and_then(|(_, opening)| {
+        let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
+        stages::find_rule(&wf_config, opening, stage_id).map(|rule| (stage_id.to_string(), rule))
+    });
+    let required_schemas: Vec<String> = matched_rule
+        .as_ref()
+        .map_or_default(|(_, rule)| stages::required_receipt_schemas_for_actor(rule, receiver));
+    let stage_verifier: Option<&str> = matched_rule
+        .as_ref()
+        .and_then(|(_, rule)| rule.approval_verifier.as_deref());
 
-    if !required_schemas.is_empty() {
-        let stage_name = target_stage.unwrap_or("active");
+    if !required_schemas.is_empty() || stage_verifier.is_some() {
+        let stage_name = matched_rule
+            .as_ref()
+            .map(|(id, _)| id.as_str())
+            .or(target_stage)
+            .unwrap_or("active");
         let Some(path) = receipt_path else {
+            let requirement = if required_schemas.is_empty() {
+                "carrying an externally verifiable approval reference".to_string()
+            } else {
+                format!("satisfying `{}`", required_schemas.join("`, `"))
+            };
             return Err(at(
                 refused(
                     "WORK_STAGE_INPUT_REQUIRED",
                     format!(
-                        "stage `{stage_name}` of work {} for `{receiver}` requires `--receipt <path>` satisfying `{}`",
+                        "stage `{stage_name}` of work {} for `{receiver}` requires `--receipt <path>` {requirement}",
                         found.id,
-                        required_schemas.join("`, `")
                     ),
                 )
                 .reason("WORK_STAGE_RECEIPT_MISSING"),
                 "/receipt",
             )
-            .hint(atip::Hint::text(format!(
-                "generate a JSON receipt satisfying `{}` and pass `--receipt <path>` to `canon works hand`",
-                required_schemas[0]
-            ))));
+            .hint(atip::Hint::text(
+                "generate a JSON receipt for this stage and pass `--receipt <path>` to `canon works hand`",
+            )));
         };
         let refs: Vec<&str> = required_schemas.iter().map(String::as_str).collect();
-        let sealed = read_and_validate_receipt(repo_dir, &found.id, path, &refs, "/receipt")?;
-        return Ok(Some(sealed));
+        let (sealed, parsed) =
+            read_and_validate_receipt_parsed(repo_dir, &found.id, path, &refs, "/receipt")?;
+        let pending = stage_verifier.map(|verifier_spec| PendingStageApproval {
+            repo: repo_dir.to_path_buf(),
+            stage_id: stage_name.to_string(),
+            verifier_spec: verifier_spec.to_string(),
+            parsed,
+        });
+        return Ok((Some(sealed), pending));
     }
 
     match receipt_path {
-        Some(path) => Ok(Some(read_and_validate_receipt(
-            repo_dir,
-            &found.id,
-            path,
-            &[],
-            "/receipt",
-        )?)),
-        None => Ok(None),
+        Some(path) => Ok((
+            Some(read_and_validate_receipt(
+                repo_dir,
+                &found.id,
+                path,
+                &[],
+                "/receipt",
+            )?),
+            None,
+        )),
+        None => Ok((None, None)),
     }
 }
 

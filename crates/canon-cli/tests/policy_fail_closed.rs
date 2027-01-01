@@ -155,10 +155,15 @@ fn a_broken_approval_refuses_the_ship_with_exit_2_the_way_a_stale_one_does() {
 
 #[test]
 fn a_policy_never_approved_stays_advisory() {
-    let dir = approved_repo(POLICY_WITH_REVIEW);
+    let dir = TempDir::new().unwrap();
     let repo = dir.path();
-    std::fs::remove_file(repo.join(".canon/policy.approval.json")).unwrap();
+    copy_dir(
+        &Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../conformance/cases/subject-ship-allowed/repo"),
+        repo,
+    );
     std::fs::write(repo.join(".canon/policy.yaml"), POLICY_WEAKENED).unwrap();
+    let _ = std::fs::remove_file(repo.join(".canon/policy.approval.json"));
     let gate = canon(repo, &["gate", "check"]);
     assert_eq!(
         gate.status.code(),
@@ -209,10 +214,23 @@ fn policy_show_reads_back_the_approval() {
 
     std::fs::remove_file(repo.join(".canon/policy.approval.json")).unwrap();
     let data = show(repo);
+    assert_eq!(data["state"], "unreadable");
+    assert!(data["approvedBy"].is_null() && data["approvedDigest"].is_null());
+
+    // A repository whose policy was genuinely never approved reports `unapproved`.
+    let fresh = TempDir::new().unwrap();
+    copy_dir(
+        &Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../conformance/cases/subject-ship-allowed/repo"),
+        fresh.path(),
+    );
+    std::fs::write(fresh.path().join(".canon/policy.yaml"), POLICY_WITH_REVIEW).unwrap();
+    let _ = std::fs::remove_file(fresh.path().join(".canon/policy.approval.json"));
+    let data = show(fresh.path());
     assert_eq!(data["state"], "unapproved");
     assert!(data["approvedBy"].is_null() && data["approvedDigest"].is_null());
     assert!(
-        String::from_utf8_lossy(&canon(repo, &["policy", "get"]).stdout)
+        String::from_utf8_lossy(&canon(fresh.path(), &["policy", "get"]).stdout)
             .contains("approval: unapproved")
     );
 }

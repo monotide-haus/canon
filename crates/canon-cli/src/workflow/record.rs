@@ -15,8 +15,8 @@ use canon_gate::lint::{At, RuleId};
 use canon_model::files::canon_yaml::WorkflowTrigger;
 use canon_model::files::workflow::ScaleLevel;
 use canon_model::{
-    ChangeId, ChangeState, ProjectId, RawRecord, RecordKind, Review, ScenarioId, WorkflowEvent,
-    WorkflowEventKind,
+    ChangeId, ChangeState, ProjectId, RawRecord, RecordKind, Review, ScenarioId, Subject,
+    SubjectStatus, WorkflowEvent, WorkflowEventKind,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::snapshot::Snapshot;
@@ -314,6 +314,35 @@ impl<'a> Context<'a> {
         Ok(out)
     }
 
+    /// Whether the ledger already holds any `evidence` record belonging to `change` (either by
+    /// `task_id` `<change>#...` or by a scenario whose `@flow:` tag names `change`).
+    pub(crate) fn has_change_evidence(&self, change: &ChangeId) -> Result<bool, CliError> {
+        let read = self
+            .records
+            .ledger(RecordKind::Evidence)
+            .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
+        for raw in &read.records {
+            let text = |key: &str| raw.0.get(key).and_then(serde_json::Value::as_str);
+            if let Some(task) = text("task_id") {
+                let task_change = task.split_once('#').map_or(task, |(c, _)| c);
+                if task_change == change.as_str() {
+                    return Ok(true);
+                }
+            }
+            if let (Some(project), Some(scenario)) = (
+                text("project_id").and_then(|p| ProjectId::parse(p).ok()),
+                text("scenario_id").and_then(|s| ScenarioId::parse(s).ok()),
+            ) && self
+                .flows
+                .changes_of(&self.repo, &project, &scenario)
+                .contains(change)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// The events of `change`, in `seq` order.
     pub fn change_events(&self, change: &ChangeId) -> Vec<WorkflowEvent> {
         let mut events: Vec<WorkflowEvent> = self
@@ -409,8 +438,61 @@ impl<'a> Context<'a> {
         tolerance.judge(RuleId::WORKFLOW_SCALE, At::Now, crate::cli_error::refused("WORKFLOW_SCALE_REQUIRED", format!("change `{}` has no scale judgement yet, and canon.yaml sets `workflows.required: true` with a scale file", change.as_str())).hint(atip::Hint::text(format!("judge the change first: `canon workflows judge {} --level <id> --answer <criterion>=<value>` once per criterion", change.as_str()))), change.as_str())
     }
 
+    /// Workflow steps of `(change, workflow)` structurally waived in an active `adopted` or `shipped`
+    /// subject's `status_override.waived`. Used when checking `--workflow`/`--step` tags (e.g. refreshing
+    /// `stale-evidence` via `canon evidence add` on an already-adopted subject) so waived prerequisite steps
+    /// do not trigger `WORKFLOW_STEP_OUT_OF_ORDER`.
+    fn waived_steps_in_settled_subject(
+        &self,
+        change: &ChangeId,
+        workflow: &str,
+    ) -> BTreeSet<String> {
+        let Ok(read) = self.records.ledger(RecordKind::Subject) else {
+            return BTreeSet::new();
+        };
+        let mut latest: std::collections::BTreeMap<String, Subject> =
+            std::collections::BTreeMap::new();
+        for raw in &read.records {
+            let Ok(subject) = Subject::deserialize(&raw.0) else {
+                continue;
+            };
+            let key = subject.subject_id.as_str().to_string();
+            let replace = latest
+                .get(&key)
+                .is_none_or(|prev| subject.envelope.at >= prev.envelope.at);
+            if replace {
+                latest.insert(key, subject);
+            }
+        }
+        let prefix = format!("workflow {}:{workflow}:", change.as_str());
+        let mut waived = BTreeSet::new();
+        for subject in latest.values() {
+            if !matches!(
+                subject.status,
+                SubjectStatus::Adopted | SubjectStatus::Shipped
+            ) {
+                continue;
+            }
+            let Some(ov) = &subject.status_override else {
+                continue;
+            };
+            if ov.to != subject.status {
+                continue;
+            }
+            for item in &ov.waived {
+                if let Some(step_id) = item.subject.strip_prefix(&prefix)
+                    && !step_id.is_empty()
+                {
+                    waived.insert(step_id.to_string());
+                }
+            }
+        }
+        waived
+    }
+
     /// `WORKFLOW_STEP_OUT_OF_ORDER` when a step `step` requires is pending in `change`. `tolerance` answers by the level
-    /// of `workflow-step`.
+    /// of `workflow-step`. When `honor_subject_waived` is true (tagged commands such as `evidence add`), prerequisite
+    /// steps already waived in an active `adopted`/`shipped` subject's `status_override.waived` count as satisfied.
     pub fn check_order(
         &self,
         change: &ChangeId,
@@ -418,14 +500,31 @@ impl<'a> Context<'a> {
         step: &Step,
         tolerance: &mut Tolerance<'_>,
     ) -> Result<(), CliError> {
+        self.check_order_inner(change, effective, step, tolerance, false)
+    }
+
+    fn check_order_inner(
+        &self,
+        change: &ChangeId,
+        effective: &Effective,
+        step: &Step,
+        tolerance: &mut Tolerance<'_>,
+        honor_subject_waived: bool,
+    ) -> Result<(), CliError> {
         let progress = self.progress(change, effective)?;
+        let waived = if honor_subject_waived {
+            self.waived_steps_in_settled_subject(change, &effective.workflow)
+        } else {
+            BTreeSet::new()
+        };
         let pending: Vec<String> = step
             .requires
             .iter()
             .filter(|id| {
-                progress
-                    .status(id)
-                    .is_none_or(|status| !status.status.satisfies())
+                !waived.contains(id.as_str())
+                    && progress
+                        .status(id)
+                        .is_none_or(|status| !status.status.satisfies())
             })
             .cloned()
             .collect();
@@ -482,7 +581,7 @@ impl<'a> Context<'a> {
         for change in changes {
             self.check_not_retired(change, workflow)?;
             self.check_judged(change, tolerance)?;
-            self.check_order(change, effective, found, tolerance)?;
+            self.check_order_inner(change, effective, found, tolerance, true)?;
         }
         Ok(Some((workflow.clone(), step.clone())))
     }

@@ -184,8 +184,9 @@ pub struct WorkflowEventReport {
 
 impl crate::reports::Report for WorkflowEventReport {
     /// 1.1 (0.62): the optional `reopened` and `conflicts`. 1.2 (0.69): `session_origin` on the event's actor. 1.3
-    /// (0.70): the optional `waive_reason` and `withdraws` on the event.
-    const SCHEMA_VERSION: &'static str = "1.3";
+    /// (0.70): the optional `waive_reason` and `withdraws` on the event. 1.4 (0.85): optional `retroactive` and
+    /// `approval_ref` on the event.
+    const SCHEMA_VERSION: &'static str = "1.4";
 }
 
 /// What `canon workflows done` was called with.
@@ -197,6 +198,8 @@ pub struct DoneCall<'a> {
     pub evidence: Option<&'a str>,
     pub workflow_role: Option<&'a str>,
     pub from: Option<&'a str>,
+    pub retroactive: bool,
+    pub rationale: Option<&'a str>,
 }
 
 /// What `canon workflows skip` was called with.
@@ -226,6 +229,7 @@ pub struct WaiveCall<'a> {
     pub trigger: &'a str,
     pub workflow_role: &'a str,
     pub rationale: &'a str,
+    pub approval_ref: Option<&'a str>,
     pub one_pr: bool,
     pub waive_reason: Option<&'a str>,
 }
@@ -588,11 +592,22 @@ fn write_event(
     let mut event = new_event(repo, &ctx, change, &writer);
     let mut effective_of: Option<&Effective> = None;
     let mut tolerance = Tolerance::of(repo);
+    let mut retroactive_notice: Option<(&'static str, String)> = None;
     match call {
         EventCall::Done(done) => {
             let (effective, step) =
                 resolve_step(&ctx, change, done.workflow, done.step, &mut tolerance)?;
             ctx.check_order(change, effective, step, &mut tolerance)?;
+            let detection =
+                super::retroactive::detect(&ctx, change, effective, step, done.retroactive)?;
+            retroactive_notice = super::retroactive::enforce_policy(
+                change,
+                effective,
+                step,
+                done.retroactive,
+                done.rationale,
+                &detection,
+            )?;
             let digest = check_evidence(
                 repo,
                 &ctx,
@@ -625,6 +640,10 @@ fn write_event(
             event.evidence_digest = digest;
             event.workflow_role = done.workflow_role.map(str::to_string);
             event.from = done.from.and_then(|f| WorkflowEventId::parse(f).ok());
+            event.retroactive = detection.retroactive;
+            if done.retroactive {
+                event.rationale = done.rationale.map(|r| r.trim().to_string());
+            }
             effective_of = Some(effective);
         }
         EventCall::Skip(skip) => {
@@ -834,6 +853,12 @@ fn write_event(
                 ))));
             }
             event.waive_reason = check_reason(trigger, waive.waive_reason)?;
+            event.approval_ref = super::approval_verifier::check_waiver_approval(
+                repo,
+                &ctx.defs.config,
+                trigger,
+                waive.approval_ref,
+            )?;
             let rationale = waive.rationale.trim();
             event.event = WorkflowEventKind::Skip;
             if waive.one_pr {
@@ -848,7 +873,10 @@ fn write_event(
     event.envelope.advisory = tolerance.mark();
     let mut events = ctx.change_events(change);
     // What the writer is told the record will not do, asked before the record is written so that a failure writes nothing.
-    let notices = notices(repo, &ctx, &events, call)?;
+    let mut notices = notices(repo, &ctx, &events, call)?;
+    if let Some(notice) = retroactive_notice {
+        notices.push(notice);
+    }
     events.push(event.clone());
     let released = super::commands::released_of(&ctx, change, &events);
     let judged = Judged::of(&ctx.defs, &events, &released);

@@ -47944,6 +47944,7 @@
                 "answers",
                 "approval",
                 "approval_carried",
+                "approval_ref",
                 "approver",
                 "artifacts",
                 "at",
@@ -48046,6 +48047,7 @@
                 "resolution_code_tree",
                 "resolution_sha",
                 "resolution_worktree_dirty",
+                "retroactive",
                 "review_id",
                 "reviewed_sha",
                 "reviewer",
@@ -48394,6 +48396,9 @@
               "approval_carried": {
                 "description": "a member of the records of: evidence, subject"
               },
+              "approval_ref": {
+                "description": "a member of the records of: workflow_event"
+              },
               "approver": {
                 "description": "a member of the records of: change_state, workflow_event, scenario_state, finding_settlement"
               },
@@ -48699,6 +48704,9 @@
               },
               "resolution_worktree_dirty": {
                 "description": "a member of the records of: finding"
+              },
+              "retroactive": {
+                "description": "a member of the records of: workflow_event"
               },
               "review_id": {
                 "description": "a member of the records of: review, finding, change_state"
@@ -70337,6 +70345,13 @@
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
               },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
                 "type": [
@@ -70445,6 +70460,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -70647,6 +70666,27 @@
             }
           },
           {
+            "help": "Record this step retroactively after a downstream step or change evidence already exists (requires --rationale)",
+            "name": "retroactive",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--retroactive"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
+            },
+            "help": "Why this step is recorded retroactively (one non-empty line; required with --retroactive)",
+            "name": "rationale",
+            "x-canon": {
+              "option": "--rationale"
+            }
+          },
+          {
             "cli": {
               "env": "CANON_ACTOR",
               "valueName": "ACTOR_ID"
@@ -70685,6 +70725,28 @@
             }
           },
           "as"
+        ],
+        "constraints": [
+          {
+            "help": "Recording a step retroactively requires --rationale explaining why.",
+            "if": {
+              "name": "retroactive"
+            },
+            "require": [
+              "rationale"
+            ],
+            "rule": "requires"
+          },
+          {
+            "help": "--rationale on `workflows done` is only allowed with --retroactive.",
+            "if": {
+              "name": "rationale"
+            },
+            "require": [
+              "retroactive"
+            ],
+            "rule": "requires"
+          }
         ],
         "effect": "write",
         "errors": [
@@ -70761,7 +70823,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowDoneReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           },
           {
             "batch": true,
@@ -71014,9 +71076,18 @@
                 "description": "The handing step's `done` event, for the first `done` of a step that receives a handoff (`handsTo`); its id, or 8 or more digits of its short number",
                 "type": "string"
               },
+              "rationale": {
+                "description": "Why this step is recorded retroactively (one non-empty line; required with --retroactive)",
+                "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
+                "type": "string"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
+              },
+              "retroactive": {
+                "description": "Record this step retroactively after a downstream step or change evidence already exists (requires --rationale)",
+                "type": "boolean"
               },
               "session": {
                 "description": "The writer's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A verification is refused to the session that recorded the step done",
@@ -71426,6 +71497,13 @@
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
               },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
                 "type": [
@@ -71534,6 +71612,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -71944,6 +72026,26 @@
             ],
             "type": "object"
           },
+          "RetroactivePolicy": {
+            "description": "Policy for recording a workflow step retroactively (out-of-order after downstream steps or change evidence).",
+            "oneOf": [
+              {
+                "const": "follow-up",
+                "description": "Record retroactively with a warning and queue an independent follow-up verification.",
+                "type": "string"
+              },
+              {
+                "const": "require-approval",
+                "description": "Require `--retroactive --rationale <why>` and independent verification before the step settles cleanly.",
+                "type": "string"
+              },
+              {
+                "const": "disallow",
+                "description": "Refuse retroactive recording of this step.",
+                "type": "string"
+              }
+            ]
+          },
           "RoleName": {
             "description": "One workflow role name in a list.",
             "minLength": 1,
@@ -72077,6 +72179,10 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "retroactive": {
+                "$ref": "#/schemas/RetroactivePolicy",
+                "description": "Policy when this step is recorded retroactively (0.85)."
               },
               "role": {
                 "description": "The workflow roles that do the step; empty: any.",
@@ -72238,6 +72344,17 @@
                   "array",
                   "null"
                 ]
+              },
+              "retroactive": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/RetroactivePolicy"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Policy when this step is recorded retroactively (after a downstream step or change evidence already exists). Default: `follow-up` (0.85)."
               },
               "role": {
                 "anyOf": [
@@ -72567,7 +72684,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowJudgeReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           },
           {
             "batch": true,
@@ -73170,6 +73287,13 @@
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
               },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
                 "type": [
@@ -73278,6 +73402,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -74594,6 +74722,13 @@
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
               },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
                 "type": [
@@ -74702,6 +74837,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -75081,7 +75220,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowSkipReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           },
           {
             "batch": true,
@@ -75685,6 +75824,13 @@
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
               },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
                 "type": [
@@ -75793,6 +75939,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -76101,7 +76251,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowStatusReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           }
         ],
         "summary": "Show where a change stands in its workflows: its scale judgement, each step (done, skipped, not selected, pending, reopened) with the event that settled it, and its tagged records",
@@ -76534,6 +76684,50 @@
             ],
             "type": "object"
           },
+          "RetroactiveFollowUpView": {
+            "description": "One retroactive `done` event still awaiting independent follow-up verification on `canon workflows status`.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "policy": {
+                "type": "string"
+              },
+              "rationale": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "session": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "step": {
+                "type": "string"
+              },
+              "workflow": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "workflow",
+              "step",
+              "policy",
+              "event",
+              "actor",
+              "at"
+            ],
+            "type": "object"
+          },
           "RoleId": {
             "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
             "type": "string"
@@ -76677,6 +76871,13 @@
               "actor": {
                 "type": "string"
               },
+              "approvalRef": {
+                "description": "External approval reference recorded on the waiver, if any.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "at": {
                 "type": "string"
               },
@@ -76784,6 +76985,13 @@
                 },
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
+              },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
@@ -76893,6 +77101,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -77074,6 +77286,13 @@
                 "description": "The retired versions, beside the old events and tags that still name them.",
                 "items": {
                   "$ref": "#/schemas/RetirementView"
+                },
+                "type": "array"
+              },
+              "retroactiveFollowUps": {
+                "description": "Retroactive `done` events still awaiting independent follow-up verification (`canon workflows verify --result pass`) (0.85).",
+                "items": {
+                  "$ref": "#/schemas/RetroactiveFollowUpView"
                 },
                 "type": "array"
               },
@@ -77758,6 +77977,13 @@
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
               },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
                 "type": [
@@ -77866,6 +78092,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -78233,7 +78463,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowVerifyReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           },
           {
             "batch": true,
@@ -78851,6 +79081,13 @@
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
               },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
                 "type": [
@@ -78959,6 +79196,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -79247,6 +79488,19 @@
             }
           },
           {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "External approval reference authorizing the waiver; required when the trigger sets `require_approval_ref: true`",
+            "name": "approvalRef",
+            "x-canon": {
+              "option": "--approval-ref"
+            }
+          },
+          {
             "help": "Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it",
             "name": "onePr",
             "valueType": "boolean",
@@ -79297,6 +79551,7 @@
         "effect": "write",
         "errors": [
           "ACTOR_DENIED",
+          "APPROVAL_INVALID",
           "CANON_TIMEOUT",
           "CHANGE_NOT_FOUND",
           "COMMIT_NOT_FOUND",
@@ -79369,7 +79624,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowWaiveReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           },
           {
             "batch": true,
@@ -79595,6 +79850,11 @@
             "properties": {
               "actor": {
                 "description": "The writer's actor id (default: the CANON_ACTOR environment variable); one word. A verification is refused to the actor that recorded the step done",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "approvalRef": {
+                "description": "External approval reference authorizing the waiver; required when the trigger sets `require_approval_ref: true`",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
@@ -79984,6 +80244,13 @@
                 "description": "`judge`: one answer per criterion id (`yes`, `no` or a number).",
                 "type": "object"
               },
+              "approval_ref": {
+                "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "approver": {
                 "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
                 "type": [
@@ -80092,6 +80359,10 @@
                   }
                 ],
                 "description": "`retire`: set when an agent recorded the person's relayed answer."
+              },
+              "retroactive": {
+                "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+                "type": "boolean"
               },
               "scale": {
                 "description": "`judge`: the version of the scale file judged against.",
@@ -85643,6 +85914,32 @@
           },
           {
             "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Actor who commissioned this work; required when a matched `workflows.work_stages` profile sets `require_work_order`",
+            "name": "commissionedBy",
+            "x-canon": {
+              "option": "--commissioned-by"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Commissioning work-order reference (ticket, message id, URL, or JSON document path when `require_work_order.require_schema` is set)",
+            "name": "orderRef",
+            "x-canon": {
+              "option": "--order-ref"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -85707,6 +86004,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "DIRECTIVE_NOT_FOUND",
+          "DIRECTIVE_PART_NOT_FOUND",
           "DIRECTIVE_PART_REQUIRED",
           "ITEM_NOT_FOUND",
           "ITEM_SOURCE_INVALID",
@@ -85745,6 +86044,8 @@
           "WORK_MILESTONE_REQUIRED",
           "WORK_NOT_FOUND",
           "WORK_OPEN_CONFLICT",
+          "WORK_ORDER_INVALID",
+          "WORK_ORDER_REQUIRED",
           "WORK_PERFORMER_CONFLICT",
           "WORK_PERFORMER_REQUIRED",
           "WORK_RECORD_CONFLICT",
@@ -86115,6 +86416,11 @@
                 },
                 "type": "array"
               },
+              "commissionedBy": {
+                "description": "Actor who commissioned this work; required when a matched `workflows.work_stages` profile sets `require_work_order`",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "deliver": {
                 "description": "Who delivers a row, `<row>=<actor>`; `<row>=none` for one the work does not need",
                 "items": {
@@ -86180,6 +86486,11 @@
               },
               "offRoadmap": {
                 "description": "Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`",
+                "type": "string"
+              },
+              "orderRef": {
+                "description": "Commissioning work-order reference (ticket, message id, URL, or JSON document path when `require_work_order.require_schema` is set)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
               "priorArtReceipt": {
@@ -89310,6 +89621,20 @@
             ],
             "description": "`hand_over`: who holds the work from here on.",
             "properties": {
+              "commissioned_by": {
+                "description": "Actor who commissioned this stage hand-over (`--commissioned-by`), enforced when the stage sets `require_work_order` (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "order_ref": {
+                "description": "Work-order reference (`--order-ref`) for this stage hand-over (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "receipt": {
                 "anyOf": [
                   {
@@ -89539,6 +89864,13 @@
                 },
                 "type": "array"
               },
+              "commissioned_by": {
+                "description": "Actor who commissioned this work (`--commissioned-by`), enforced when `require_work_order` applies (0.85).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "deliverables": {
                 "items": {
                   "$ref": "#/schemas/Assignment"
@@ -89600,6 +89932,13 @@
               },
               "off_roadmap": {
                 "description": "Why it was opened although no milestone applied (0.68).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "order_ref": {
+                "description": "Work-order reference (`--order-ref`), enforced when `require_work_order.require_ref` applies (0.85).",
                 "type": [
                   "string",
                   "null"
@@ -90188,6 +90527,32 @@
           },
           {
             "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Actor who commissioned this stage hand-over; required when the target stage sets `require_work_order`",
+            "name": "commissionedBy",
+            "x-canon": {
+              "option": "--commissioned-by"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Commissioning work-order reference for this stage hand-over",
+            "name": "orderRef",
+            "x-canon": {
+              "option": "--order-ref"
+            }
+          },
+          {
+            "cli": {
               "valueName": "PATH"
             },
             "help": "The brief for them: a text file",
@@ -90316,6 +90681,8 @@
           "WORK_HOLD_REQUIRED",
           "WORK_HOLD_STALE",
           "WORK_NOT_FOUND",
+          "WORK_ORDER_INVALID",
+          "WORK_ORDER_REQUIRED",
           "WORK_PERFORMER_CONFLICT",
           "WORK_RECORD_CONFLICT",
           "WORK_STAGE_INPUT_REQUIRED",
@@ -90477,6 +90844,11 @@
                 ],
                 "type": "string"
               },
+              "commissionedBy": {
+                "description": "Actor who commissioned this stage hand-over; required when the target stage sets `require_work_order`",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "file": {
                 "description": "The brief for them: a text file",
                 "type": "string"
@@ -90500,6 +90872,11 @@
                 "maximum": 4294967295,
                 "minimum": 0,
                 "type": "integer"
+              },
+              "orderRef": {
+                "description": "Commissioning work-order reference for this stage hand-over",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
               },
               "receipt": {
                 "description": "Path to a JSON receipt verified against the target stage's `require_receipt_schema` and sealed with SHA-256",
@@ -92410,6 +92787,32 @@
           },
           {
             "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Actor who commissioned this work; required when a matched `workflows.work_stages` profile sets `require_work_order`",
+            "name": "commissionedBy",
+            "x-canon": {
+              "option": "--commissioned-by"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Commissioning work-order reference (ticket, message id, URL, or JSON document path when `require_work_order.require_schema` is set)",
+            "name": "orderRef",
+            "x-canon": {
+              "option": "--order-ref"
+            }
+          },
+          {
+            "cli": {
               "valueName": "PATH"
             },
             "help": "Optional initial brief text file saved as the opening draft (works with or without `--no-claim`)",
@@ -92515,6 +92918,8 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "DIRECTIVE_NOT_FOUND",
+          "DIRECTIVE_PART_NOT_FOUND",
           "DIRECTIVE_PART_REQUIRED",
           "ITEM_NOT_FOUND",
           "ITEM_SOURCE_INVALID",
@@ -92551,6 +92956,8 @@
           "WORK_FILE_INVALID",
           "WORK_MILESTONE_REQUIRED",
           "WORK_OPEN_CONFLICT",
+          "WORK_ORDER_INVALID",
+          "WORK_ORDER_REQUIRED",
           "WORK_PERFORMER_CONFLICT",
           "WORK_PERFORMER_REQUIRED",
           "WORK_PRIVATE_DENIED",
@@ -93056,6 +93463,11 @@
                 },
                 "type": "array"
               },
+              "commissionedBy": {
+                "description": "Actor who commissioned this work; required when a matched `workflows.work_stages` profile sets `require_work_order`",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "deliver": {
                 "description": "Who delivers a row, `<row>=<actor>`; `<row>=none` for one the work does not need",
                 "items": {
@@ -93136,6 +93548,11 @@
               },
               "offRoadmap": {
                 "description": "Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`",
+                "type": "string"
+              },
+              "orderRef": {
+                "description": "Commissioning work-order reference (ticket, message id, URL, or JSON document path when `require_work_order.require_schema` is set)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
               "priorArtReceipt": {
@@ -101281,6 +101698,13 @@
             "retryable": false
           },
           {
+            "code": "DIRECTIVE_PART_NOT_FOUND",
+            "fix": "Check the directive's valid part numbers and pass an existing `<id>/<part>` in `--directive`.",
+            "meaning": "the directive exists, but the requested numbered sub-part (`<id>/<part>`) does not exist in the configured directive verifier or registry; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
             "code": "DIRECTIVE_PART_REQUIRED",
             "fix": "Name the specific numbered sub-part (`<id>/<part>`) in `--directive` instead of the bare parent directive.",
             "meaning": "the parent directive already has numbered sub-parts on record, so opening a work against the bare parent id is refused; nothing was recorded",
@@ -103636,6 +104060,16 @@
                 "fix": "Settle the step the message names first (`canon workflows done` or `canon workflows skip`), then run the command again.",
                 "meaning": "a `done` or `skip` event, or a tag, names a step while a step it `requires` is still pending in the same change, or a `verify` names a step with no `done` to verify",
                 "reason": "WORKFLOW_STEP_OUT_OF_ORDER"
+              },
+              {
+                "fix": "Re-run with `--retroactive --rationale <why>`, then have another session run `canon workflows verify <change> --workflow <wf> --step <step> --result pass`.",
+                "meaning": "`workflows done` detected a retroactive step whose definition sets `retroactive: require-approval`, and the caller did not pass `--retroactive --rationale <why>`",
+                "reason": "WORKFLOW_STEP_RETROACTIVE_APPROVAL_REQUIRED"
+              },
+              {
+                "fix": "Record steps with `retroactive: disallow` in order before settling downstream steps or recording change evidence.",
+                "meaning": "`workflows done` attempted a retroactive recording on a step whose definition sets `retroactive: disallow`",
+                "reason": "WORKFLOW_STEP_RETROACTIVE_DISALLOWED"
               }
             ],
             "refused": true,
@@ -103772,6 +104206,20 @@
             "code": "WORK_OPEN_CONFLICT",
             "fix": "Run the same command again after the time the error gives: by then the other work is there to be answered.",
             "meaning": "another work on the same thing is being opened at this moment; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "WORK_ORDER_INVALID",
+            "fix": "Check the configured `allowed_commissioners`, `forbid_self_commission`, and `require_schema` rules in `canon.yaml`, then run the command again.",
+            "meaning": "a `--commissioned-by` actor or `--order-ref` reference breaks the matched `require_work_order` rule; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "WORK_ORDER_REQUIRED",
+            "fix": "Pass `--commissioned-by <actor>` and `--order-ref <ref>` as required by `canon.yaml`, then run the command again.",
+            "meaning": "the matched `workflows.work_stages` profile or stage sets `require_work_order` and `--commissioned-by` or `--order-ref` was omitted; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -104422,6 +104870,11 @@
             "meaning": "the change's progress does not allow the event or tag: a step it `requires` is still pending (reason `WORKFLOW_STEP_OUT_OF_ORDER`, also a `verify` of a step with no `done`), or `workflows skip` named a selected step that is not skippable (reason `WORKFLOW_STEP_NOT_SKIPPABLE`); the message names the step; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
           },
           {
+            "code": "WORKFLOW_STEP_RETROACTIVE",
+            "fix": "Have another session run `canon workflows verify <change> --workflow <wf> --step <step> --result pass` to clear the retroactive follow-up.",
+            "meaning": "`workflows done` recorded a step retroactively (explicit `--retroactive`, after a downstream step was already settled, or on a non-terminal step after change evidence already exists); the step is queued in `retroactiveFollowUps` on `canon workflows status` until independently verified"
+          },
+          {
             "code": "WORKFLOW_SUBJECT_SHIPPED",
             "fix": "Open a new change under the subject (`canon changes create`) and record there, or reopen the subject (`canon subjects move <id> --to verifying --reason <why>`).",
             "meaning": "`workflows waive` or `workflows judge` wrote its record on a change of a shipped subject: `gate check --diff` counts it only in the pull request that adds the change"
@@ -104503,7 +104956,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.84.0"
+    "version": "0.85.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",
@@ -104513,8 +104966,16 @@
       "name": "CANON_ACTOR"
     },
     {
+      "about": "External verifier for `--approval-ref` in `workflows waive` and approval references in staged `works hand` receipts: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `workflows.approval_verifier` and stage `approval_verifier` in `canon.yaml`",
+      "name": "CANON_APPROVAL_VERIFIER"
+    },
+    {
       "about": "External verifier for `decision:<ref>` deliverables in `works close`: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `works.decision_verifier` in `canon.yaml`",
       "name": "CANON_DECISION_VERIFIER"
+    },
+    {
+      "about": "External verifier for directive and part numbers in `works open` and `works describe`: `registry`, an `http(s)://` URL (`{ref}`, `{part}`, `{number}`), `file:<path>` allowlist, or local command; overrides `directives.verifier` in `canon.yaml`",
+      "name": "CANON_DIRECTIVE_VERIFIER"
     },
     {
       "about": "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it",

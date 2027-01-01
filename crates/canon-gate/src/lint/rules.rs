@@ -112,7 +112,7 @@ const fn brief_rule(name: &'static str, default: Level) -> RuleSpec {
 
 /// Every rule that takes a level: the process rules first, then those of a brief. Where two rules are equally strict on one
 /// record, the earlier one names it.
-pub const RULES: [RuleSpec; 59] = [
+pub const RULES: [RuleSpec; 58] = [
     RuleSpec {
         reads: &[RecordKind::Finding, RecordKind::Review],
         ..rule(RuleId::REVIEW_ROUNDS, Level::Off)
@@ -188,7 +188,6 @@ pub const RULES: [RuleSpec; 59] = [
     brief_rule("prose.key-sentence", Level::Warn),
     brief_rule("prose.parenthetical", Level::Warn),
     brief_rule("prose.decision-history", Level::Warn),
-    brief_rule("prose.ai-vocabulary", Level::Warn),
     brief_rule("prose.ko-ending", Level::Warn),
     brief_rule("prose.ja-ending", Level::Warn),
     brief_rule("prose.ja-wording", Level::Warn),

@@ -3,7 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_model::files::canon_yaml::{WorkStageProfile, WorkflowTrigger, WorkflowsSection};
+use canon_model::files::canon_yaml::{
+    WorkOrderRule, WorkStageProfile, WorkflowTrigger, WorkflowsSection,
+};
 use canon_model::files::workflow::{ID_MAX_LENGTH, ID_PATTERN, REF_PATTERN};
 
 use crate::cli_error::CliError;
@@ -31,6 +33,36 @@ pub struct Config {
     pub unique_directive_work: bool,
     /// `workflows.single_assignee` (0.82): refuse assigning more than one distinct non-review performer across `--deliver` rows.
     pub single_assignee: bool,
+    /// `workflows.approval_verifier` (0.85): optional external approval verifier for `workflows waive`, `gate check`, and `works hand`.
+    pub approval_verifier: Option<String>,
+}
+
+fn validate_work_order_rule(base: &str, rule: &WorkOrderRule) -> Result<(), (String, String)> {
+    for (j, pat) in rule.allowed_commissioners.iter().enumerate() {
+        if pat.trim().is_empty() {
+            return Err((
+                format!("{base}/allowed_commissioners/{j}"),
+                "`allowed_commissioners` pattern must not be empty".to_string(),
+            ));
+        }
+        if let Err(err) = regex::Regex::new(&format!("^(?:{pat})$")) {
+            return Err((
+                format!("{base}/allowed_commissioners/{j}"),
+                format!("invalid regex `{pat}` in `allowed_commissioners`: {err}"),
+            ));
+        }
+    }
+    if let Some(schema) = &rule.require_schema
+        && !crate::workflow::artifact::fits_path(schema)
+    {
+        return Err((
+            format!("{base}/require_schema"),
+            format!(
+                "`require_schema` path `{schema}` must be a relative path inside the repository without `..`"
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// Validate one repository-relative path glob for `workflows.triggers` or `briefs.require_refs.conditional`.
@@ -219,6 +251,21 @@ pub fn validate_work_stages(
                     "stage `max_rounds` must be at least 1".to_string(),
                 ));
             }
+            if let Some(order) = &stage.require_work_order {
+                validate_work_order_rule(&format!("{sbase}/require_work_order"), order)?;
+            }
+            if let Some(verifier) = &stage.approval_verifier
+                && (verifier.trim().is_empty() || verifier.trim() != verifier)
+            {
+                return Err((
+                    format!("{sbase}/approval_verifier"),
+                    "stage `approval_verifier` must be non-empty without surrounding whitespace"
+                        .to_string(),
+                ));
+            }
+        }
+        if let Some(order) = &profile.require_work_order {
+            validate_work_order_rule(&format!("{base}/require_work_order"), order)?;
         }
         if let Some(schema) = &profile.require_prior_art_receipt_schema
             && !crate::workflow::artifact::fits_path(schema)
@@ -461,6 +508,13 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
             "canon.yaml `{pointer}`: {msg}"
         )));
     }
+    if let Some(verifier) = &section.approval_verifier
+        && (verifier.trim().is_empty() || verifier.trim() != verifier)
+    {
+        return Err(crate::read_cause::config_error(
+            "canon.yaml `/workflows/approval_verifier`: must be non-empty without surrounding whitespace",
+        ));
+    }
     Ok(Config {
         root: section.root.map(|p| slash(&p)),
         required: section.required.unwrap_or(false),
@@ -473,6 +527,7 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
         require_surface: section.require_surface,
         unique_directive_work: section.unique_directive_work,
         single_assignee: section.single_assignee,
+        approval_verifier: section.approval_verifier,
     })
 }
 

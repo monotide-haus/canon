@@ -544,7 +544,13 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitC
             }
         }
     }
-    print(&once(&sending, key_of(&sending).as_ref()).map_err(NoAnswer::into_error)?)
+    let key = key_of(&sending);
+    let run = once(&sending, key.as_ref()).map_err(NoAnswer::into_error)?;
+    let exit = print(&run)?;
+    if let Some(key) = key {
+        super::pending::finish(key);
+    }
+    Ok(exit)
 }
 
 /// The key `call` is sent with; `None` for a read.
@@ -556,15 +562,15 @@ pub(crate) fn key_of(call: &Sending<'_>) -> Option<Key> {
 }
 
 /// Sends a call nothing is kept of but its `key`.
+///
+/// On `Ok(run)` the caller keeps `key` until the output is printed ([`super::pending::finish`]), so
+/// a failed stdout write or a partial batch run preserves the key for retry.
 pub(crate) fn once(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswer> {
     let run = post(call, key);
-    let is_answered = match &run {
-        Ok(_) => true,
-        Err(NoAnswer::Refused(error)) => error.code() != "REMOTE_SERVER_UNSUPPORTED",
-        Err(NoAnswer::Away { .. }) => false,
-    };
-    // without an answer the same command asks again with the same key
-    if let Some(key) = key.filter(|_| is_answered) {
+    if let Err(NoAnswer::Refused(error)) = &run
+        && error.code() != "REMOTE_SERVER_UNSUPPORTED"
+        && let Some(key) = key
+    {
         key.answered();
     }
     run

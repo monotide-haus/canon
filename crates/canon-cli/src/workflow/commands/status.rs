@@ -102,13 +102,16 @@ pub struct WorkflowStatusReport {
     /// other or may rest on it, and verifications of a `done` that does not count, each with the call that settles it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub concurrent: Vec<String>,
+    /// Retroactive `done` events still awaiting independent follow-up verification (`canon workflows verify --result pass`) (0.85).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub retroactive_follow_ups: Vec<super::super::retroactive::RetroactiveFollowUpView>,
 }
 
 impl crate::reports::Report for WorkflowStatusReport {
     /// 1.1 (0.62): the optional `retired`. 1.2 (0.63.1): the optional `concurrent`. 1.3 (0.69): how a session was
     /// known (`session_origin` on an event's actor, `sessionOrigin` on the judgement and a retirement). 1.4 (0.70): the
-    /// optional `waivers`.
-    const SCHEMA_VERSION: &'static str = "1.4";
+    /// optional `waivers`. 1.5 (0.85): the optional `retroactiveFollowUps`.
+    const SCHEMA_VERSION: &'static str = "1.5";
 }
 
 /// The tagged records of `change`: its findings and change reviews, the evidence of its tasks, and the evidence and
@@ -244,9 +247,13 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
         }
     }
     let mut workflows = Vec::new();
+    let mut retroactive_follow_ups = Vec::new();
     for workflow in followed {
         if let Some(effective) = ctx.defs.effective.get(&workflow) {
             workflows.push(ctx.progress(change, effective)?);
+            retroactive_follow_ups.extend(super::super::retroactive::follow_ups(
+                effective, &events,
+            ));
         }
     }
     let judgement = judge.map(|j| JudgementView {
@@ -274,6 +281,7 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
         tags,
         retired,
         concurrent,
+        retroactive_follow_ups,
     })
 }
 
@@ -355,6 +363,21 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
     }
     for note in &report.concurrent {
         println!("  concurrent: {note}");
+    }
+    for follow_up in &report.retroactive_follow_ups {
+        println!(
+            "  retroactive follow-up: {} {} (policy {}, event {}, by {} at {}){}",
+            follow_up.workflow,
+            follow_up.step,
+            follow_up.policy,
+            follow_up.event,
+            follow_up.actor,
+            follow_up.at,
+            follow_up
+                .rationale
+                .as_deref()
+                .map_or_default(|r| format!(" — {r}"))
+        );
     }
     0
 }

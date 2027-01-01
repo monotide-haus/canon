@@ -14,7 +14,7 @@
 {"id": "approval", "valueName": "FILE", "concept": "approval document with the detached signature"}
 {"id": "approval-at", "valueName": "TIMESTAMP", "concept": "when the approval was given"}
 {"id": "approval-meaning", "valueName": "MEANING", "concept": "signing meaning verified inside an evidence approval's DSSE statement"}
-{"id": "approval-ref", "valueName": "REF", "concept": "approval reference authorizing a temporary migration window"}
+{"id": "approval-ref", "valueName": "REF", "concept": "approval reference authorizing a temporary migration window or a workflow trigger waiver"}
 {"id": "approval-role", "valueName": "ROLE", "concept": "role the approval was given in"}
 {"id": "approver", "valueName": "NAME", "concept": "the human who approved"}
 {"id": "area", "valueName": "NAME", "concept": "spec area segment"}
@@ -61,6 +61,7 @@
 {"id": "collection", "valueName": "COLLECTION", "concept": "collection of canon operations"}
 {"id": "command", "valueName": "TEXT", "concept": "command line a hook runs"}
 {"id": "command-result", "valueName": "TEXT", "concept": "captured output backing a summary"}
+{"id": "commissioned-by", "valueName": "NAME", "concept": "actor who commissioned a work or stage hand-over"}
 {"id": "commit", "concept": "mode: act on the previewed plan"}
 {"id": "content", "valueName": "TEXT", "concept": "whole new text to save"}
 {"id": "contradicting-trajectory", "valueName": "TRAJECTORY_ID", "concept": "trajectory that contradicts a strategy"}
@@ -177,6 +178,7 @@
 {"id": "on", "valueName": "NAME", "concept": "what a work waits for, or the work it keeps from going on"}
 {"id": "one-pr", "concept": "mode: the waiver counts for one pull request only"}
 {"id": "open", "concept": "mode: only open findings"}
+{"id": "order-ref", "valueName": "TEXT", "concept": "commissioning work-order reference or JSON document path"}
 {"id": "original-spec-ref", "valueName": "TEXT", "concept": "reference to the original spec"}
 {"id": "output", "valueName": "FILE", "concept": "file to write instead of stdout"}
 {"id": "override-reason", "valueName": "TEXT", "concept": "reason for proceeding although refused"}
@@ -225,6 +227,7 @@
 {"id": "response", "valueName": "FILE", "concept": "adapter response document"}
 {"id": "restore-progress", "concept": "mode: restore the pre-migration progress rows"}
 {"id": "result", "valueName": "STATE", "concept": "verdict of a workflow step's verification: pass or fail"}
+{"id": "retroactive", "concept": "mode: record a workflow step retroactively after downstream progress"}
 {"id": "rev", "valueName": "REV", "concept": "commit a record is about"}
 {"id": "review", "valueName": "REVIEW_ID", "concept": "the review a finding came out of"}
 {"id": "review-outcome", "valueName": "REVIEW_OUTCOME", "concept": "outcome of a review"}

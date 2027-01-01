@@ -976,11 +976,12 @@ fn a_policy_that_is_no_document_is_approved_with_a_warning() {
     assert!(warned(&ok(r, &approve)));
     assert_eq!(approval(r)["policy_digest"], policy_digest(r).as_str());
 
-    create_change(r, "a");
     // a brief's approval approves a policy only while the policy was never approved
-    std::fs::remove_file(r.join(APPROVAL)).unwrap();
-    std::fs::write(r.join(".canon/policy.yaml"), "advisory: [\n").unwrap();
-    let out = direct(r, "a", "journey", "Go.", true);
+    let fresh = repo(false);
+    let r2 = fresh.path();
+    create_change(r2, "a");
+    std::fs::write(r2.join(".canon/policy.yaml"), "advisory: [\n").unwrap();
+    let out = direct(r2, "a", "journey", "Go.", true);
     assert!(out.status.success(), "{}", text(&out));
     assert!(warned(&out), "{}", text(&out));
 }

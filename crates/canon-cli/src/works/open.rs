@@ -874,6 +874,8 @@ fn asked_for(
     if let Some(receipt) = &args.prior_art_receipt {
         asked["priorArtReceipt"] = receipt.to_string_lossy().as_ref().into();
     }
+    if let Some(c) = &args.commissioned_by { asked["commissionedBy"] = c.as_str().into(); }
+    if let Some(r) = &args.order_ref { asked["orderRef"] = r.as_str().into(); }
     asked
 }
 
@@ -1044,11 +1046,8 @@ pub(crate) fn open(
     };
     let deliverables = assignments(kind, &args.deliver, &caller.actor)?;
     if !repeat {
-        super::directive_guard::validate_single_assignee(
-            &wf_config,
-            &deliverables,
-            &args.stage_owner,
-        )?;
+        super::directive_guard::validate_single_assignee(&wf_config, &deliverables, &args.stage_owner)?;
+        super::work_order::validate_open(&place.repo, &wf_config, args.surface.as_deref(), kind, &caller.actor, &validated_stages.stages, &deliverables, args.commissioned_by.as_deref(), args.order_ref.as_deref())?;
     }
     let search = if there.is_some() {
         // the work is under way, so what there was before it is not asked
@@ -1276,6 +1275,8 @@ pub(crate) fn open(
         stages: validated_stages.stages,
         intake: validated_stages.intake,
         prior_art_receipt: validated_stages.prior_art_receipt,
+        commissioned_by: args.commissioned_by.clone(),
+        order_ref: args.order_ref.clone(),
     });
     let content = if there.is_some() {
         WorkContent::Describe(opening)

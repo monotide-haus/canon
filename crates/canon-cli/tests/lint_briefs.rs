@@ -305,7 +305,6 @@ fn breaking(rule: &str) -> Draft {
             detail,
             "The server has issued it since 2026-09-14.",
         ),
-        "prose.ai-vocabulary" => swapped(FEATURE, detail, "The server issues a robust session."),
         "prose.ko-ending" => swapped(
             FEATURE,
             "None.\n",

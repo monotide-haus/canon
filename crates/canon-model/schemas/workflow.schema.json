@@ -173,6 +173,26 @@
         "step"
       ]
     },
+    "RetroactivePolicy": {
+      "description": "Policy for recording a workflow step retroactively (out-of-order after downstream steps or change evidence).",
+      "oneOf": [
+        {
+          "description": "Record retroactively with a warning and queue an independent follow-up verification.",
+          "type": "string",
+          "const": "follow-up"
+        },
+        {
+          "description": "Require `--retroactive --rationale <why>` and independent verification before the step settles cleanly.",
+          "type": "string",
+          "const": "require-approval"
+        },
+        {
+          "description": "Refuse retroactive recording of this step.",
+          "type": "string",
+          "const": "disallow"
+        }
+      ]
+    },
     "RoleGroup": {
       "description": "Two or more workflow roles kept apart in a change.",
       "type": "array",
@@ -324,6 +344,17 @@
           "items": {
             "type": "string"
           }
+        },
+        "retroactive": {
+          "description": "Policy when this step is recorded retroactively (after a downstream step or change evidence already exists). Default: `follow-up` (0.85).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetroactivePolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "role": {
           "description": "The workflow role (one name or a list) that does the step: the `--workflow-role` of `canon workflows done` must name it.",

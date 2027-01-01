@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_model::files::workflow::{
-    ScaleFile, ScaleLevel, StepSelection, StepSelector, VerifyMode,
+    RetroactivePolicy, ScaleFile, ScaleLevel, StepSelection, StepSelector, VerifyMode,
 };
 use canon_model::{VerifyVerdict, WorkflowEvent, WorkflowEventId, WorkflowEventKind};
 use chrono::{DateTime, Utc};
@@ -622,7 +622,11 @@ pub fn progress(
             let (status, event) = match track.settled {
                 Some(done) if done.event == WorkflowEventKind::Done => {
                     let verified = match step.verify.as_ref().map(|verify| verify.mode) {
-                        None => true,
+                        None => {
+                            !(done.retroactive
+                                && step.retroactive == RetroactivePolicy::RequireApproval)
+                                || track.verified.is_some()
+                        }
                         Some(VerifyMode::Any) => track.verified.is_some(),
                         Some(VerifyMode::All) => {
                             let mut seen = BTreeSet::new();

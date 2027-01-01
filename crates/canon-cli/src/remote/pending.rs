@@ -6,8 +6,41 @@
 //! An answered write forgets its key, so the same command given later on purpose is a write of its own. Only the key is
 //! kept, no record and no argument.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+thread_local! {
+    /// Keys of remote writes answered inside a `--batch-worker` run, held on disk until the parent
+    /// batch finishes printing its report and confirms completion so a partial batch failure
+    /// preserves idempotency keys for already-applied elements on retry.
+    static BATCH_KEYS: RefCell<Vec<Key>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Complete a key once its output has been delivered to the caller: inside a batch worker, keep the
+/// key file on disk until [`complete_batch`] is called; outside a batch worker, remove it now.
+pub fn finish(key: Key) {
+    if std::env::var_os(crate::next::BATCH_CHILD_ENV).is_some() {
+        BATCH_KEYS.with(|keys| keys.borrow_mut().push(key));
+    } else {
+        key.answered();
+    }
+}
+
+/// Mark every pending key recorded during a batch worker run as answered.
+pub fn complete_batch() {
+    BATCH_KEYS.with(|keys| {
+        for key in keys.borrow_mut().drain(..) {
+            key.answered();
+        }
+    });
+}
+
+/// Drop in-memory batch key handles without removing their files on disk, so a retried batch reuses
+/// the same idempotency keys for elements that ran before the failure.
+pub fn abandon_batch() {
+    BATCH_KEYS.with(|keys| keys.borrow_mut().clear());
+}
 
 /// How long a key without an answer is used again.
 const KEPT_FOR: Duration = Duration::from_hours(24);
@@ -114,5 +147,24 @@ mod tests {
         assert_ne!(first.text, Key::in_directory(dir.path(), "b").text);
         again.answered();
         assert_ne!(first.text, Key::in_directory(dir.path(), "a").text);
+    }
+
+    #[test]
+    fn batch_keys_survive_abandon_and_clear_on_complete() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let first = Key::in_directory(dir.path(), "item1");
+        let first_text = first.text.clone();
+        BATCH_KEYS.with(|keys| keys.borrow_mut().push(first));
+
+        // Abandoning on partial batch failure keeps the key file on disk for retry.
+        abandon_batch();
+        let retried = Key::in_directory(dir.path(), "item1");
+        assert_eq!(retried.text, first_text);
+
+        // Completing the batch removes the key file from disk.
+        BATCH_KEYS.with(|keys| keys.borrow_mut().push(retried));
+        complete_batch();
+        let fresh = Key::in_directory(dir.path(), "item1");
+        assert_ne!(fresh.text, first_text);
     }
 }

@@ -252,7 +252,7 @@ pub fn run_move(
     let adopted = changes.len();
     let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
     let (judged, pending_drafts) = match &gate_context {
-        Some(ctx) if ships || reopens => {
+        Some(ctx) if ships || reopens || adopts => {
             let governing = crate::brief::governing(&repo, ctx, &flow_changes, &subject, &changes);
             (governing.judged(), governing.drafts)
         }

@@ -691,6 +691,14 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("works/list.rs", &["works list"]),
     ("works/machine.rs", &["works-backup"]),
     ("works/directive_parts.rs", &["works open", "works close"]),
+    (
+        "works/directive_verifier.rs",
+        &["works open", "works describe"],
+    ),
+    (
+        "works/work_order.rs",
+        &["works open", "works describe", "works hand"],
+    ),
     ("works/open.rs", &["works open", "works describe"]),
     (
         "works/open_state.rs",
@@ -1222,6 +1230,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "workflow/commands/violations.rs",
         &["workflows check", "workflows get", "workflows status"],
     ),
+    ("workflow/approval_verifier.rs", &["workflows waive"]),
+    ("workflow/retroactive.rs", &["workflows done"]),
     ("workflow/retire.rs", &["workflows retire"]),
     ("workflow/close.rs", &["workflows close"]),
     ("workflow/roles.rs", &["workflows done", "workflows verify"]),

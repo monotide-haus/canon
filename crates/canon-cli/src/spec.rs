@@ -47,42 +47,26 @@ struct EnvVar {
     about: &'static str,
 }
 
+impl EnvVar {
+    const fn of(name: &'static str, about: &'static str) -> Self {
+        Self { name, about }
+    }
+}
+
 /// The user-facing variables, sorted by name. A variable read under
 /// `crates/` that is neither here nor in [`INTERNAL_ENV`] fails
 /// `tests/cli_spec.rs`.
 const ENV_VARS: &[EnvVar] = &[
-    EnvVar {
-        name: "CANON_ACTOR",
-        about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`",
-    },
-    EnvVar {
-        name: "CANON_DECISION_VERIFIER",
-        about: "External verifier for `decision:<ref>` deliverables in `works close`: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `works.decision_verifier` in `canon.yaml`",
-    },
-    EnvVar {
-        name: "CANON_REPOSITORY",
-        about: "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it",
-    },
-    EnvVar {
-        name: "CANON_ROLE",
-        about: "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it",
-    },
-    EnvVar {
-        name: "CANON_SERVER",
-        about: "The URL of the canon server commands work on instead of the files here; `--server` overrides it, and the `remote:` block of canon.yaml stands behind it. Also the server of `login` and `logout`",
-    },
-    EnvVar {
-        name: "CANON_SESSION",
-        about: "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief",
-    },
-    EnvVar {
-        name: "CANON_SKILLS_SOURCE",
-        about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)",
-    },
-    EnvVar {
-        name: "CANON_TOKEN_FILE",
-        about: "An absolute path to a file with the identity token a platform gives the machine. When set, a canon server is sent the token of this file, read for each request, and no kept one: only over https (or to this machine), and only a token whose audience is that server",
-    },
+    EnvVar::of("CANON_ACTOR", "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`"),
+    EnvVar::of("CANON_APPROVAL_VERIFIER", "External verifier for `--approval-ref` in `workflows waive` and approval references in staged `works hand` receipts: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `workflows.approval_verifier` and stage `approval_verifier` in `canon.yaml`"),
+    EnvVar::of("CANON_DECISION_VERIFIER", "External verifier for `decision:<ref>` deliverables in `works close`: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `works.decision_verifier` in `canon.yaml`"),
+    EnvVar::of("CANON_DIRECTIVE_VERIFIER", "External verifier for directive and part numbers in `works open` and `works describe`: `registry`, an `http(s)://` URL (`{ref}`, `{part}`, `{number}`), `file:<path>` allowlist, or local command; overrides `directives.verifier` in `canon.yaml`"),
+    EnvVar::of("CANON_REPOSITORY", "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it"),
+    EnvVar::of("CANON_ROLE", "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it"),
+    EnvVar::of("CANON_SERVER", "The URL of the canon server commands work on instead of the files here; `--server` overrides it, and the `remote:` block of canon.yaml stands behind it. Also the server of `login` and `logout`"),
+    EnvVar::of("CANON_SESSION", "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief"),
+    EnvVar::of("CANON_SKILLS_SOURCE", "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)"),
+    EnvVar::of("CANON_TOKEN_FILE", "An absolute path to a file with the identity token a platform gives the machine. When set, a canon server is sent the token of this file, read for each request, and no kept one: only over https (or to this machine), and only a token whose audience is that server"),
 ];
 
 /// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the

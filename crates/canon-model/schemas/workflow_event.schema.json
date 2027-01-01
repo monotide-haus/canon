@@ -36,6 +36,13 @@
         "type": "string"
       }
     },
+    "approval_ref": {
+      "description": "`skip` written by `canon workflows waive`: external approval reference verified when the trigger sets `require_approval_ref: true` (0.85).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "approver": {
       "description": "`retire`: the person who decided: `--approver`, or the `approver` of the delegation.",
       "type": [
@@ -144,6 +151,10 @@
           "type": "null"
         }
       ]
+    },
+    "retroactive": {
+      "description": "`done`: true when the step was recorded retroactively (`--retroactive` or automatically detected after a downstream step or change evidence) (0.85).",
+      "type": "boolean"
     },
     "scale": {
       "description": "`judge`: the version of the scale file judged against.",
