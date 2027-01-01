@@ -2,6 +2,26 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.84.0 (2027-01-01)
+
+Add the `fix` change kind (`--change-kind fix` and `.canon/policy.yaml` `delegation.kinds: [fix]`), automatic pull-request diff resolution with fail-closed `workflows.triggers` evaluation on `canon gate check --pull-request`, resilient batch `canon directives list <id>...` reporting unregistered IDs in `notFound`, and non-empty plus optional Draft 2020-12 JSON Schema validation for prior-art receipts (`require_prior_art_receipt_schema`).
+
+### Added
+
+- `canon changes create --change-kind fix`: create a concise bugfix brief skeleton (`Problem`, `Fix`, `Verification`, `Touches`) without mandatory feature user-flow (`F1`/`F2`) boilerplate, validated by `canon briefs check` (`brief.fix-empty`) and supported across evidence, review, gate, and ship lifecycles.
+- `.canon/policy.yaml` `delegation.kinds`: accept `fix` alongside `feature` and `chore`, enabling policies to delegate bugfix changes (`kinds: [chore, fix]` or `kinds: [fix]`) independently of features.
+- `canon.yaml` `workflows.work_stages.<profile>.require_prior_art_receipt_schema`: validate `--prior-art-receipt <path>` on `canon works open` and `canon works describe` against a repository-relative self-contained Draft 2020-12 JSON Schema and seal `schema` and `schema_sha256` on the recorded `WorkReceipt`.
+
+### Changed
+
+- `canon gate check --pull-request <ref>` without `--diff`: when `canon.yaml` defines `workflows.triggers`, automatically resolve the pull-request commit range from git refs (`origin/HEAD`, `main`, `master`) against `--rev` (or `HEAD`) and evaluate file-based triggers on both linked and unlinked PRs; fail closed (`UNVERIFIABLE`, exit `1`) when the diff range cannot be determined, and fail closed when `canon.yaml` is malformed.
+- `canon directives list <id>...`: when a repository registers directives and a batch mixes registered and unregistered IDs, return known directives in `data.directives` and list unregistered IDs in `data.notFound` instead of aborting the batch; single-ID `canon directives get <id>` continues to refuse unregistered IDs with `DIRECTIVE_NOT_FOUND`.
+- `canon works open --prior-art-receipt <path>` and `canon works describe --prior-art-receipt <path>`: always reject empty JSON objects (`{}`) and empty-shell objects whose values are all empty strings, empty arrays/objects, or `null` with `WORK_STAGE_RECEIPT_INVALID` at `/priorArtReceipt`.
+
+### Rollback
+
+- Ledger records remain append-only and backward-compatible for reads. To roll back `canon-server`, pin `0.83.0` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.83.0`.
+
 ## 0.83.0 (2027-01-01)
 
 Add explicit directive completion verification (`needs_verification`, `done`, `standing`, `exclude-work`, `link-work`, `directives migrate-links`, non-implementing work exclusion, `~` sub-part ID canonicalization, and resilient batch directive text assembly), `canon workflows close` with pre-cutoff adoption waiver (`workflows.works_since`), append-only scenario state amendment (`canon scenarios amend`), cross-role supersede verification, cross-repo `canon works close --change <owner>/<repo>:<slug>` and `works get` config resolution, unclaimed `--brief <PATH>` work opening, and `without_code` hub roadmap enforcement.

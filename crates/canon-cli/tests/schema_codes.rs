@@ -188,6 +188,12 @@ const CALL_SITES: &[(&str, &[&str], &[&str])] = &[
         &["DEPENDENCY_CYCLE_CONFLICT"],
         &["works wait", "works block"],
     ),
+    // `directives/list.rs`: single-id `directives get` refuses unregistered ids; batch `directives list` reports them in `notFound`.
+    (
+        "refused(\"DIRECTIVE_NOT_FOUND\",",
+        &["DIRECTIVE_NOT_FOUND"],
+        &["directives get"],
+    ),
     (
         "dispatch::validate_task_binding(",
         &[

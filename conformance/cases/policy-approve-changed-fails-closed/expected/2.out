@@ -1,4 +1,4 @@
-canon 0.83.0
+canon 0.84.0
 policy: .canon/policy.yaml
   evidence-missing: error (scope: []), from the beginning
   level: custom
