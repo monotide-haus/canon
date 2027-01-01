@@ -49,6 +49,40 @@ pub struct RetroactiveFollowUpView {
     pub rationale: Option<String>,
 }
 
+/// Steps strictly downstream of `from`: reachable via forward `next` edges (skipping revise-loop
+/// back-edges to earlier steps in `effective.steps`) or via explicit `requires` dependencies.
+fn forward_downstream(effective: &Effective, from: &str) -> BTreeSet<String> {
+    let pos: std::collections::BTreeMap<&str, usize> = effective
+        .steps
+        .iter()
+        .enumerate()
+        .map(|(idx, s)| (s.id.as_str(), idx))
+        .collect();
+    let mut seen = BTreeSet::new();
+    let mut todo: Vec<&str> = vec![from];
+    while let Some(cur) = todo.pop() {
+        let Some(&cur_idx) = pos.get(cur) else {
+            continue;
+        };
+        if let Some(step) = effective.step(cur) {
+            for next in &step.next {
+                if pos.get(next.as_str()).is_some_and(|&idx| idx > cur_idx)
+                    && seen.insert(next.clone())
+                {
+                    todo.push(next.as_str());
+                }
+            }
+        }
+        for other in &effective.steps {
+            if other.requires.iter().any(|req| req == cur) && seen.insert(other.id.clone()) {
+                todo.push(other.id.as_str());
+            }
+        }
+    }
+    seen.remove(from);
+    seen
+}
+
 /// Detect whether recording `step` done in `effective` for `change` is retroactive.
 pub fn detect(
     ctx: &Context<'_>,
@@ -69,11 +103,11 @@ pub fn detect(
         )
     });
     if !already_settled {
-        let reachable: BTreeSet<String> = effective.reachable_from(&step.id);
+        let downstream: BTreeSet<String> = forward_downstream(effective, &step.id);
         let settled_downstream: Vec<String> = effective
             .steps
             .iter()
-            .filter(|other| other.id != step.id && reachable.contains(&other.id))
+            .filter(|other| other.id != step.id && downstream.contains(&other.id))
             .filter(|other| {
                 own.status(&other.id).is_some_and(|s| {
                     matches!(

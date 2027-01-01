@@ -1069,6 +1069,16 @@ const AUDIT: &[Row] = &[
         "settle the step it requires first",
     ),
     (
+        "WORKFLOW_STEP_CONFLICT",
+        "WORKFLOW_STEP_RETROACTIVE_APPROVAL_REQUIRED",
+        "re-run with --retroactive --rationale and have another session verify the step",
+    ),
+    (
+        "WORKFLOW_STEP_CONFLICT",
+        "WORKFLOW_STEP_RETROACTIVE_DISALLOWED",
+        "record steps with retroactive: disallow in order before downstream steps or evidence",
+    ),
+    (
         "WORKFLOW_STEP_NOT_FOUND",
         "WORKFLOW_STEP_UNKNOWN",
         "name a step of the workflow version",
