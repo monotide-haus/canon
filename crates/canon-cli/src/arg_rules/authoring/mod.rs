@@ -1,6 +1,7 @@
 //! Rows of the commands that author and approve: briefs, subjects, scenarios, policy, strategies, prompts, context packs.
 
 mod validators;
+mod validators_extra;
 
 use super::{DomainRow, KEBAB, Rule, Scope, Tables};
 use atip::domain::Domain;
@@ -523,4 +524,10 @@ pub(crate) static TABLES: Tables = Tables {
             "",
         ]),
     ],
+};
+
+pub(crate) static EXTRA_TABLES: Tables = Tables {
+    rules: &[],
+    validators: validators_extra::VALIDATORS,
+    domains: &[],
 };

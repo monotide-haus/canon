@@ -1668,7 +1668,7 @@ fn directives_083_migrate_links_imports_skips_duplicates_and_missing_works() {
         &[
             "directives",
             "migrate-links",
-            "--from",
+            "--file",
             links_file.to_str().unwrap(),
             "--dry-run",
         ],
@@ -1685,7 +1685,7 @@ fn directives_083_migrate_links_imports_skips_duplicates_and_missing_works() {
         &[
             "directives",
             "migrate-links",
-            "--from",
+            "--file",
             links_file.to_str().unwrap(),
         ],
     );
@@ -1700,7 +1700,7 @@ fn directives_083_migrate_links_imports_skips_duplicates_and_missing_works() {
         &[
             "directives",
             "migrate-links",
-            "--from",
+            "--file",
             links_file.to_str().unwrap(),
         ],
     );

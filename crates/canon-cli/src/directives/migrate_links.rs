@@ -20,7 +20,7 @@ use crate::works::db::DbError;
 use crate::works::place::Place;
 use crate::works::record;
 
-/// One entry in the JSON input passed to `canon directives migrate-links --from <FILE>`.
+/// One entry in the JSON input passed to `canon directives migrate-links --file <PATH>`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct LinkEntry {
@@ -78,7 +78,7 @@ fn load_entries(path: &Path) -> Result<Vec<LinkEntry>, CliError> {
             "WORK_FILE_INVALID",
             format!("cannot read `{}`: {e}", path.display()),
         )
-        .field("/from")
+        .field("/file")
         .hint(atip::Hint::text(
             "pass a readable JSON file containing `[{\"directive\": \"...\", \"work\": \"...\"}]` or `{\"links\": [...]}`",
         ))
@@ -88,7 +88,7 @@ fn load_entries(path: &Path) -> Result<Vec<LinkEntry>, CliError> {
             "WORK_FILE_INVALID",
             format!("`{}` is not valid link migration JSON: {e}", path.display()),
         )
-        .field("/from")
+        .field("/file")
         .hint(atip::Hint::text(
             "expected a JSON array of `{directive, work, repository?, reason?}` objects or `{\"links\": [...]}`",
         ))
@@ -133,10 +133,10 @@ fn existing_direct_links(place: &Place) -> Result<HashSet<(String, String, Strin
 }
 
 fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksReport, CliError> {
-    let entries = load_entries(&args.from)?;
+    let entries = load_entries(&args.file)?;
     let asked = serde_json::json!({
         "call": "directives migrate-links",
-        "from": args.from.display().to_string(),
+        "file": args.file.display().to_string(),
         "count": entries.len(),
     });
     let mut call = Call::begin(&args.repo, &args.author, &args.key, asked)?;

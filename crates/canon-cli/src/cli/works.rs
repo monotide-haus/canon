@@ -826,7 +826,7 @@ pub struct WorkCloseArgs {
     #[arg(long, value_enum, value_name = "NAME")]
     pub variance_reason: Option<VarianceReasonArg>,
     /// The change whose started workflow covers this work (`<slug>`, or `<owner>/<repo>:<slug>` for a change in another covered repository; also resolved from linked pull requests, evidence, or `changes#` targets)
-    #[arg(long, value_name = "CHANGE_REF", value_parser = crate::works::close::parse_change_ref)]
+    #[arg(long, value_name = "CHANGE_ID", value_parser = crate::works::close::parse_change_ref)]
     pub change: Option<crate::works::close::WorkChangeRef>,
     #[command(flatten)]
     pub key: KeyArgs,

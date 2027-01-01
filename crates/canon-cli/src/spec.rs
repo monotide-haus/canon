@@ -157,7 +157,6 @@ pub const LEVEL: Level = Level::L2;
 pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("ACTOR_ID", ValueType::String),
     ("CHANGE_ID", ValueType::String),
-    ("CHANGE_REF", ValueType::String),
     ("FORMAT:PATH", ValueType::String),
     ("ID", ValueType::String),
     ("ITEM_ID", ValueType::String),
@@ -183,7 +182,6 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("TEXT", ValueType::String),
     ("TIMESTAMP", ValueType::String),
     ("WORD", ValueType::String),
-    ("WORK_ID", ValueType::String),
 ];
 
 /// How a default that clap does not hold is found, for the arguments whose help promises one: `(command or "*", argument
@@ -503,7 +501,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("directives register", &["id", "sourceRef", "actor"]),
     ("directives get", &["id"]),
     ("directives mark", &["directive", "mark", "actor"]),
-    ("directives migrate-links", &["from", "actor"]),
+    ("directives migrate-links", &["file", "actor"]),
     ("milestones get", &["id"]),
     (
         "milestones reschedule",

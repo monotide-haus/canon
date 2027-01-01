@@ -1573,7 +1573,9 @@ mod tests {
         let summary = run["output"]["summary"].as_str().unwrap_or("");
         assert!(!summary.contains("private"), "{summary}");
         assert!(
-            summary.contains("Workflow steps with a problem:\n- `add-cart: cold-review@1.1.0 / cold-review`"),
+            summary.contains(
+                "Workflow steps with a problem:\n- `add-cart: cold-review@1.1.0 / cold-review`"
+            ),
             "{summary}"
         );
         assert!(

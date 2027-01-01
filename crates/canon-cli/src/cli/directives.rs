@@ -32,7 +32,7 @@ pub enum DirectiveCommand {
     /// Bulk-import directive-to-work links from a JSON file without mutating closed works (skips duplicates and missing works, reports counts)
     #[command(
         name = "migrate-links",
-        after_help = "Examples:\n  canon directives migrate-links --from links.json --dry-run --actor bot --session s-1 --json\n  canon directives migrate-links --from links.json --actor bot --session s-1 --json"
+        after_help = "Examples:\n  canon directives migrate-links --file links.json --dry-run --actor bot --session s-1 --json\n  canon directives migrate-links --file links.json --actor bot --session s-1 --json"
     )]
     MigrateLinks(DirectiveMigrateLinksArgs),
 }
@@ -40,8 +40,8 @@ pub enum DirectiveCommand {
 #[derive(Debug, Args)]
 pub struct DirectiveMigrateLinksArgs {
     /// Path to a JSON file containing `[{\"directive\": \"...\", \"work\": \"...\", \"repository\"?: \"...\", \"reason\"?: \"...\"}]` or `{\"links\": [...]}`
-    #[arg(long, value_name = "FILE")]
-    pub from: std::path::PathBuf,
+    #[arg(long, value_name = "PATH")]
+    pub file: std::path::PathBuf,
     #[command(flatten)]
     pub dry: crate::cli::DryRunArgs,
     #[command(flatten)]
@@ -162,7 +162,7 @@ pub struct DirectiveMarkArgs {
     #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
     pub decision: Option<String>,
     /// Verifiable completion proof for `done` (PR, commit, URL, file path, or decision reference)
-    #[arg(long, value_name = "REF", value_parser = crate::cli::trimmed)]
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub evidence: Option<String>,
     /// Rule, lint, policy, or document enforcing a `standing` directive
     #[arg(long = "enforced-by", value_name = "REF", value_parser = crate::cli::trimmed)]

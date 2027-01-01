@@ -426,7 +426,7 @@ What became of the directives a team was given.
 | `canon directives get` | `<id>` | none | 읽기: Show one directive with everything its state stands on | `canon directives get 41 --json` |
 | `canon directives list` | `<n>` (optional) (repeatable) | none | 읽기: Say of each directive what became of it | `canon directives list 41 42/1 --left --json` |
 | `canon directives mark` | `<n>`, `<mark>` | `--actor <ACTOR_ID>` | 쓰기: Say of a directive what no work can say | `canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json` |
-| `canon directives migrate-links` | none | `--from <FILE>`, `--actor <ACTOR_ID>` | 쓰기: Bulk-import directive-to-work links from a JSON file without mutating closed works (skips duplicates and missing works, reports counts) | `canon directives migrate-links --from links.json --actor ada --session s-1 --json` |
+| `canon directives migrate-links` | none | `--file <PATH>`, `--actor <ACTOR_ID>` | 쓰기: Bulk-import directive-to-work links from a JSON file without mutating closed works (skips duplicates and missing works, reports counts) | `canon directives migrate-links --file links.json --actor ada --session s-1 --json` |
 | `canon directives register` | none | `--id <ID>`, `--source-ref <REF>`, `--actor <ACTOR_ID>` | 쓰기: Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text) | `canon directives register --id 41 --source-ref chat:msg-1 --actor ada --session s-1 --json` |
 {/* canon:generated cli-directives end */}
 

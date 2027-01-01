@@ -10,6 +10,7 @@ pub(crate) mod closing_query;
 pub(crate) mod closing_report;
 pub mod compare;
 pub mod db;
+pub(crate) mod decision_verifier;
 pub(crate) mod describe;
 mod described;
 pub(crate) mod directive_guard;

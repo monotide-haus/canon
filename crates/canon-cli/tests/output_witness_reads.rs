@@ -243,6 +243,13 @@ fn every_batch_leaf_answers_a_one_element_batch_with_its_batch_report() {
                     ],
                 );
             }
+            "directives migrate-links" => {
+                std::fs::write(
+                    built.dir.join("links.json"),
+                    r#"[{"directive":"41","work":"5ad569a6"}]"#,
+                )
+                .unwrap();
+            }
             "divergences accept" => {
                 record_scenario_divergence(&built.dir, home.path());
                 request["scenarios"][0] = "auth.login.02".into();
@@ -261,6 +268,21 @@ fn every_batch_leaf_answers_a_one_element_batch_with_its_batch_report() {
             }
             "reviews change" => request["change"] = "tidy".into(),
             "runs end" => request["id"] = built.argv[2].clone().into(),
+            "scenarios amend" => {
+                ok(
+                    &built.dir,
+                    home.path(),
+                    &[
+                        "scenarios",
+                        "retire",
+                        "auth.login.01",
+                        "--reason",
+                        "retired before amend",
+                        "--approver",
+                        "bob",
+                    ],
+                );
+            }
             "scenarios create" => request["id"] = "auth.login.03".into(),
             "texts put" => {
                 let text = std::fs::read_to_string(built.dir.join("canon.yaml")).unwrap();

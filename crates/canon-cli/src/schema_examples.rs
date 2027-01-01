@@ -83,7 +83,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ),
     (
         "directives migrate-links",
-        "canon directives migrate-links --from links.json --actor ada --session s-1",
+        "canon directives migrate-links --file links.json --actor ada --session s-1",
     ),
     ("works search", "canon works search login"),
     (

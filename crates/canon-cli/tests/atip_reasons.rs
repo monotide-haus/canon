@@ -994,6 +994,16 @@ const AUDIT: &[Row] = &[
         "name a defined, well-formed workflow version or scale level",
     ),
     (
+        "WORKFLOW_CLOSE_CONFLICT",
+        "CHANGE_NOT_SHIPPED",
+        "finish or retire the workflow, or ship/adopt the governing subject first",
+    ),
+    (
+        "WORKFLOW_CLOSE_CONFLICT",
+        "WORKFLOW_CLOSE_NOT_FOLLOWED",
+        "list only changes that follow the version",
+    ),
+    (
         "WORKFLOW_RETIRE_CONFLICT",
         "WORKFLOW_RETIRED",
         "record it under the version the change follows now",

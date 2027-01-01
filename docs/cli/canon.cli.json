@@ -18981,7 +18981,7 @@
           },
           {
             "cli": {
-              "valueName": "REF"
+              "valueName": "TEXT"
             },
             "domain": {
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
@@ -19973,14 +19973,14 @@
         "arguments": [
           {
             "cli": {
-              "valueName": "FILE"
+              "valueName": "PATH"
             },
             "help": "Path to a JSON file containing `[{\\\"directive\\\": \\\"...\\\", \\\"work\\\": \\\"...\\\", \\\"repository\\\"?: \\\"...\\\", \\\"reason\\\"?: \\\"...\\\"}]` or `{\\\"links\\\": [...]}`",
-            "name": "from",
+            "name": "file",
             "required": true,
             "valueType": "path",
             "x-canon": {
-              "option": "--from"
+              "option": "--file"
             }
           },
           {
@@ -20082,7 +20082,7 @@
         "examples": [
           {
             "actor": "ada",
-            "from": "links.json",
+            "file": "links.json",
             "session": "s-1"
           }
         ],
@@ -20142,14 +20142,14 @@
           [
             {
               "actor": "a b",
-              "from": "links.json",
+              "file": "links.json",
               "session": "s1"
             }
           ],
           [
             {
               "actor": "ada",
-              "from": "links.json"
+              "file": "links.json"
             }
           ]
         ],
@@ -20340,7 +20340,7 @@
                 "description": "Validate fully and report what would be written, without writing anything",
                 "type": "boolean"
               },
-              "from": {
+              "file": {
                 "description": "Path to a JSON file containing `[{\\\"directive\\\": \\\"...\\\", \\\"work\\\": \\\"...\\\", \\\"repository\\\"?: \\\"...\\\", \\\"reason\\\"?: \\\"...\\\"}]` or `{\\\"links\\\": [...]}`",
                 "type": "string"
               },
@@ -20360,7 +20360,7 @@
               }
             },
             "required": [
-              "from",
+              "file",
               "actor"
             ],
             "type": "object"
@@ -84631,7 +84631,7 @@
           },
           {
             "cli": {
-              "valueName": "CHANGE_REF"
+              "valueName": "CHANGE_ID"
             },
             "defaultNote": "the repo's only live change",
             "domain": {

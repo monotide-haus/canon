@@ -102,7 +102,7 @@
       "sh",
       "-eu",
       "-c",
-      "printf '%s\\n' '{\"links\":[]}' > fixture-links.json && mkdir -p close-seed/workflows/closed close-seed/.canon/ledger/kind=subject && cd close-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: closed' 'version: 1.0.0' 'title: Closed' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [ship]}' '  - {id: ship, title: Ship, requires: [], evidence: {required: false, kind: command}, next: []}' > workflows/closed/1.0.0.yaml && printf '%s' '{\"actor\":{\"agent_id\":\"fixture\",\"role\":\"implementer\"},\"at\":\"2026-12-31T00:00:00Z\",\"domain\":\"core\",\"kind\":\"subject\",\"owner_role\":\"implementer\",\"schema\":1,\"status\":\"shipped\",\"subject_id\":\"alpha\",\"summary\":\"\",\"title\":\"Alpha\"}' > .canon/ledger/kind=subject/alpha_11111111.json && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
+      "printf '%s\\n' '{\"links\":[]}' > fixture-links.json && mkdir -p close-seed/workflows/closed && cd close-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: closed' 'version: 1.0.0' 'title: Closed' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [ship]}' '  - {id: ship, title: Ship, requires: [], evidence: {required: false, kind: command}, next: []}' > workflows/closed/1.0.0.yaml && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
     ]
   ],
   "env": {},
@@ -243,6 +243,9 @@
     {"operation": "changes.create", "arguments": {"repo": "retire-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "workflows.done", "arguments": {"repo": "retire-seed", "change": "add-login", "workflow": "retired@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}},
     {"operation": "workflows.lock", "arguments": {"repo": "close-seed"}},
+    {"operation": "subjects.create", "arguments": {"repo": "close-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
+    {"operation": "reviews.surface", "arguments": {"repo": "close-seed", "surface": "close-surface", "subjects": ["alpha"], "verdict": "pass", "fidelity": "shown", "actor": "fixture-reviewer"}},
+    {"operation": "subjects.move", "arguments": {"repo": "close-seed", "id": "alpha", "to": "adopted", "reason": "Fixture adopted for workflow close"}},
     {"operation": "changes.create", "arguments": {"repo": "close-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
     {"operation": "workflows.done", "arguments": {"repo": "close-seed", "change": "add-login", "workflow": "closed@1.0.0", "step": "build", "actor": "fixture-implementer", "session": "fixture-implementer-session"}},
     {"operation": "scenarios.retire", "arguments": {"repo": "closing-seed", "id": "auth.login.03", "reason": "Fixture retirement for amend", "ref": ["fixture decision"], "approver": "Fixture owner"}}
@@ -1338,12 +1341,12 @@
         {
           "input": [
             {
-              "from": "fixture-links.json",
+              "file": "fixture-links.json",
               "actor": "fixture-worker",
               "session": "fixture-worker-session"
             },
             {
-              "from": "fixture-links.json",
+              "file": "fixture-links.json",
               "actor": "fixture-worker",
               "session": "fixture-worker-session",
               "repo": "fixture-doc.md"
@@ -1355,7 +1358,7 @@
       "keyedBatches": [
         [
           {
-            "from": "fixture-links.json",
+            "file": "fixture-links.json",
             "actor": "fixture-worker",
             "session": "fixture-worker-session",
             "idempotencyKey": "fixture-keyed-directives-migrate-links"
@@ -1366,7 +1369,7 @@
         {
           "operation": "directives.migrate-links",
           "arguments": {
-            "from": "fixture-links.json",
+            "file": "fixture-links.json",
             "actor": "fixture-worker",
             "session": "fixture-worker-session"
           }
