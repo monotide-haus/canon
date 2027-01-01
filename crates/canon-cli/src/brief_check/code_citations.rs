@@ -10,7 +10,7 @@ use canon_ingest::brief::Brief;
 use canon_ingest::contract;
 use canon_ingest::contract::Layout;
 use canon_ingest::markdown::fence_of;
-use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS};
+use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, FIX_SECTIONS, MATERIALS};
 use canon_model::paths;
 
 use crate::brief_check::prose::{is_list_item, listed};
@@ -143,6 +143,7 @@ fn section_key(name: &str) -> Option<&str> {
         FEATURE_SECTIONS
             .iter()
             .chain(CHORE_SECTIONS.iter())
+            .chain(FIX_SECTIONS.iter())
             .find(|def| def.heading == name)
             .map_or(name, |def| def.key),
     )

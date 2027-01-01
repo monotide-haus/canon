@@ -235,11 +235,13 @@ Among the changes a trigger asks:
 - After an answer, or where it is not asked, another change is still asked for what it started (a recorded step or scale
   judgement, a workflow its brief or records name) and for the files its own brief's `touches` lists. A waiver is not a
   start.
-- `--pull-request <n> --diff <range>` asks a pull request that has no open change linked too: each trigger the range raises
+- `--pull-request <n>` (with `--diff <range>`, or without `--diff` when `workflows.triggers` is configured and git can resolve `<merge-base>..<head>` against the default branch) asks a pull request that has no open change linked too: each trigger the range raises
   is a violation that names the trigger, a few of the files and `canon changes link <change> --url <address>`. Leaving the
   link out, or linking a dropped or deferred change, goes around no workflow. Where the linked changes are all closed and
   the range edits the brief or the workflow records of an open change, that change is asked. A range that raises no trigger
-  leaves an unlinked pull request at `none`, exit `0`.
+  leaves an unlinked pull request at `none`, exit `0`. When `workflows.triggers` is configured, `--diff` is omitted, and git
+  cannot determine a non-empty PR diff range, the check fails closed with `verdict: unverifiable` (exit `1`) rather than
+  passing unchecked triggers; pass `--diff <base>..<head>` explicitly.
 - On a canon server the records are not in the pull request's files, so nobody can tell which it recorded. There each linked
   change answers for itself, one change's answer serves no other, and a `--one-pr` waiver answers nothing the files raise:
   record one without `--one-pr`. The check the server posts on GitHub is judged so.
@@ -423,6 +425,20 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
   the version it was judged against. A `judge` event names no workflow and no step.
 - `--from` names the `done` of any step whose `handsTo` names the receiving step (several senders may hand to one step),
   of this change or another.
+
+## Prior-art receipt validation (`workflows.work_stages`)
+
+A `workflows.work_stages` profile in `canon.yaml` can enforce a prior-art receipt on `canon works open` (and
+`canon works describe`) via two fields:
+
+- `require_prior_art_receipt: true` requires `--prior-art-receipt <path>` when the profile matches; omitting it is
+  refused with `WORK_STAGE_INPUT_REQUIRED` (`WORK_STAGE_RECEIPT_MISSING`).
+- `require_prior_art_receipt_schema: <repo-relative-path>` implies a required prior-art receipt and validates the JSON
+  file against the named self-contained Draft 2020-12 JSON Schema, sealing `schema` and `schema_sha256` on the recorded
+  receipt (mirroring `require_close_receipt_schema`).
+- Every `--prior-art-receipt` must be a non-empty JSON object containing at least one substantive value (not `{}` and
+  not an object whose values are all empty strings, empty arrays/objects, or `null`); empty-shell receipts and schema
+  violations are refused with `WORK_STAGE_RECEIPT_INVALID` at `/priorArtReceipt`.
 
 ## workflow/1
 

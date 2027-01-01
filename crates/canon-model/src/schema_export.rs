@@ -294,7 +294,7 @@ mod tests {
     /// the section set of the brief tables.
     #[test]
     fn format_files_02_policy_keys_and_brief_sections_come_from_one_source() {
-        use crate::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS};
+        use crate::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, FIX_SECTIONS};
         use crate::files::policy_yaml::KNOWN_TOP_LEVEL_KEYS;
         let schemas: std::collections::HashMap<_, _> = file_schemas()
             .into_iter()
@@ -322,6 +322,7 @@ mod tests {
             sections["chore"],
             serde_json::json!(headings(&CHORE_SECTIONS))
         );
+        assert_eq!(sections["fix"], serde_json::json!(headings(&FIX_SECTIONS)));
         assert_eq!(sections["optional"], serde_json::json!(["Materials"]));
     }
 }

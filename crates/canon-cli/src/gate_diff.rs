@@ -317,3 +317,133 @@ fn begins(repo: &Path, range: &str) -> Begins {
     }
     Begins::AtFork((fork, right.map(|_| head)))
 }
+
+/// Candidate refs for the repository's default branch tip, in priority order.
+const DEFAULT_BRANCH_REFS: [&str; 5] = [
+    "refs/remotes/origin/HEAD",
+    "refs/remotes/origin/main",
+    "refs/remotes/origin/master",
+    "refs/heads/main",
+    "refs/heads/master",
+];
+
+/// Automatically resolve a pull request diff range (`<base>..<head>`) from git refs when `--diff` was omitted.
+///
+/// Resolves `head` (or the commit named via `--rev` / `CANON_CODE_COMMIT`, defaulting to `HEAD`) and computes
+/// `merge-base` against the first resolvable default branch ref (`origin/HEAD`, `origin/main`, `origin/master`,
+/// `main`, `master`). Fails closed when the head commit or default branch ref cannot be resolved, when no common
+/// ancestor exists, or when `head` is on or behind the default branch tip (so `base == head` would silently hide
+/// changes).
+pub fn resolve_pull_request_diff(repo: &Path, head: Option<&str>) -> Result<String, String> {
+    let git = |args: &[&str]| {
+        GitCall::new(repo)
+            .args(args)
+            .no_lazy_fetch()
+            .run()
+            .ok()
+            .map(|out| out.stdout_trimmed())
+    };
+    let commit = |name: &str| {
+        git(&[
+            "rev-parse",
+            "--verify",
+            "-q",
+            "--end-of-options",
+            &format!("{name}^{{commit}}"),
+        ])
+    };
+    let named_commit = canon_store::code_commit::named();
+    let head_ref = head.or(named_commit).unwrap_or("HEAD");
+    let Some(head_sha) = commit(head_ref) else {
+        return Err(format!(
+            "head commit `{head_ref}` could not be resolved in git"
+        ));
+    };
+    let Some((base_ref, tip_sha)) = DEFAULT_BRANCH_REFS
+        .iter()
+        .find_map(|candidate| commit(candidate).map(|sha| (*candidate, sha)))
+    else {
+        return Err(
+            "no default branch ref (`origin/HEAD`, `origin/main`, `origin/master`, `main`, or `master`) exists in git"
+                .to_string(),
+        );
+    };
+    let Some(base_sha) = git(&["merge-base", &tip_sha, &head_sha]) else {
+        return Err(format!(
+            "git found no common ancestor between `{base_ref}` and `{head_ref}`"
+        ));
+    };
+    if base_sha == head_sha {
+        return Err(format!(
+            "head commit `{head_ref}` is on or behind `{base_ref}`, so the pull request base cannot be inferred"
+        ));
+    }
+    Ok(format!("{base_sha}..{head_sha}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run_git_ok(repo: &Path, args: &[&str]) -> String {
+        GitCall::new(repo)
+            .args(args)
+            .run()
+            .unwrap_or_else(|e| panic!("git {args:?} failed: {e}"))
+            .stdout_trimmed()
+    }
+
+    fn init_repo() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        run_git_ok(r, &["init", "-b", "main"]);
+        run_git_ok(r, &["config", "user.email", "test@example.com"]);
+        run_git_ok(r, &["config", "user.name", "Test"]);
+        std::fs::write(r.join("README.md"), "base\n").unwrap();
+        run_git_ok(r, &["add", "-A"]);
+        run_git_ok(r, &["commit", "-m", "base"]);
+        dir
+    }
+
+    #[test]
+    fn resolve_pull_request_diff_finds_fork_from_local_main() {
+        let dir = init_repo();
+        let r = dir.path();
+        let base = run_git_ok(r, &["rev-parse", "HEAD"]);
+        run_git_ok(r, &["checkout", "-b", "feat/bugfix"]);
+        std::fs::write(r.join("app.rs"), "fn main() {}\n").unwrap();
+        run_git_ok(r, &["add", "-A"]);
+        run_git_ok(r, &["commit", "-m", "add app"]);
+        let head = run_git_ok(r, &["rev-parse", "HEAD"]);
+
+        let range = resolve_pull_request_diff(r, Some(&head)).unwrap();
+        assert_eq!(range, format!("{base}..{head}"));
+        let diff = read(r, &range).unwrap();
+        assert_eq!(diff.paths, vec!["app.rs"]);
+    }
+
+    #[test]
+    fn resolve_pull_request_diff_fails_closed_when_head_is_on_default_branch() {
+        let dir = init_repo();
+        let r = dir.path();
+        let head = run_git_ok(r, &["rev-parse", "HEAD"]);
+
+        let err = resolve_pull_request_diff(r, Some(&head)).unwrap_err();
+        assert!(err.contains("on or behind"), "{err}");
+    }
+
+    #[test]
+    fn resolve_pull_request_diff_fails_closed_when_no_default_branch_ref_exists() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        run_git_ok(r, &["init", "-b", "custom-trunk"]);
+        run_git_ok(r, &["config", "user.email", "test@example.com"]);
+        run_git_ok(r, &["config", "user.name", "Test"]);
+        std::fs::write(r.join("README.md"), "base\n").unwrap();
+        run_git_ok(r, &["add", "-A"]);
+        run_git_ok(r, &["commit", "-m", "base"]);
+
+        let err = resolve_pull_request_diff(r, None).unwrap_err();
+        assert!(err.contains("no default branch ref"), "{err}");
+    }
+}

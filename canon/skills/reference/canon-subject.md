@@ -666,7 +666,14 @@ is the subject's suite run again at the chore commit with
 supersedes the old evidence; the pinned reviews stay current while the
 verdicts and checks are the same, so the chore itself is reviewed once with
 `canon reviews change <slug>` before it ships. Work that changes
-behavior is a feature change, never a chore.
+behavior is a feature or fix change, never a chore.
+
+A **fix** (`canon changes create --change-kind fix`) repairs broken behavior
+without requiring a full feature PRD or user-flow sections (`F1`/`F2`). Its
+brief is `## Problem`, `## Fix`, and `## Verification`. Like a chore, its
+evidence is the subject's suite (plus any regression scenario) run again at
+the fix commit, and it ships after either one change-level review
+(`canon reviews change <slug>`) or fresh per-scenario reviews.
 
 #### The citation setting: `briefs.require_refs` (0.56)
 
@@ -684,7 +691,7 @@ briefs:
       required: true                          # default true
 ```
 
-Absent, nothing changes. Present, `canon briefs check` and `canon briefs approve` hold every `kind: feature` brief (a chore is exempt) to the parts set. The section is checked when it is read: an unknown key, an empty `paths`, a flag that is not `true` or `false`, a `pin` other than `default-branch`, or a `map` whose file, anchor or fenced `yaml` block does not exist refuses the command with `CONFIG_INVALID`, reason `BRIEFS`, naming the key, so a typo fails closed. A conditional rule's `design` takes the same keys.
+Absent, nothing changes. Present, `canon briefs check` and `canon briefs approve` hold every `kind: feature` brief (chores and fixes are exempt) to the parts set. The section is checked when it is read: an unknown key, an empty `paths`, a flag that is not `true` or `false`, a `pin` other than `default-branch`, or a `map` whose file, anchor or fenced `yaml` block does not exist refuses the command with `CONFIG_INVALID`, reason `BRIEFS`, naming the key, so a typo fails closed. A conditional rule's `design` takes the same keys.
 
 | Rule | The brief must | Where |
 | --- | --- | --- |

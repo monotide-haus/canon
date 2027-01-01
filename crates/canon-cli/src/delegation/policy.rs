@@ -298,7 +298,7 @@ fn entry_of(index: usize, entry: &serde_yaml::Value) -> ParsedEntry {
 fn scope_of(map: &serde_yaml::Mapping) -> Result<Scope, String> {
     let kinds = map
         .get("kinds")
-        .map(|value| closed_list(value, "kinds", Kind::parse, &["feature", "chore"]))
+        .map(|value| closed_list(value, "kinds", Kind::parse, &["feature", "chore", "fix"]))
         .transpose()?;
     let untouched = map
         .get("untouched")

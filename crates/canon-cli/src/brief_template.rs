@@ -18,37 +18,40 @@
 use crate::language::{Language, Shipped};
 
 pub use canon_ingest::brief::canonical_role;
-use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS};
+use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, FIX_SECTIONS, MATERIALS};
 pub use canon_model::files::brief::{Role, SectionDef};
 
 /// The PRD sections, in the order a brief carries them.
 pub const PRD_SECTIONS: &[SectionDef] = &FEATURE_SECTIONS;
 
-/// `--kind` for clap, with `feature` and `chore` known to it.
+/// `--kind` for clap, with `feature`, `chore`, and `fix` known to it.
 pub fn kind_parser() -> impl clap::builder::TypedValueParser<Value = ChangeKind> {
-    crate::cli_error::closed_set(["feature", "chore"], parse_kind)
+    crate::cli_error::closed_set(["feature", "chore", "fix"], parse_kind)
 }
 
-/// `--kind` named neither `feature` nor `chore`.
+/// `--kind` named none of `feature`, `chore`, or `fix`.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ChangeKindError {
-    #[error("unknown change kind `{0}`; expected `feature` or `chore`")]
+    #[error("unknown change kind `{0}`; expected `feature`, `chore`, or `fix`")]
     Unknown(String),
 }
 
-/// `--kind` for clap: `feature` (the default) or `chore`.
+/// `--kind` for clap: `feature` (the default), `chore`, or `fix`.
 pub fn parse_kind(raw: &str) -> Result<ChangeKind, ChangeKindError> {
     ChangeKind::parse(raw).ok_or_else(|| ChangeKindError::Unknown(raw.to_string()))
 }
 
-/// What a change is (0.19 D5). A `chore` changes how the subject is
-/// built or kept, never what it does; its brief is the short one below.
+/// What a change is (0.19 D5, 0.84): a `chore` changes how the subject is
+/// built or kept, never what it does; a `fix` corrects broken behavior without
+/// introducing a new feature flow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChangeKind {
     /// The PRD brief.
     Feature,
     /// The chore brief.
     Chore,
+    /// The fix brief.
+    Fix,
 }
 
 impl ChangeKind {
@@ -56,6 +59,7 @@ impl ChangeKind {
         match raw {
             "feature" => Some(ChangeKind::Feature),
             "chore" => Some(ChangeKind::Chore),
+            "fix" => Some(ChangeKind::Fix),
             _ => None,
         }
     }
@@ -65,6 +69,7 @@ impl ChangeKind {
         match self {
             ChangeKind::Feature => &FEATURE_SECTIONS,
             ChangeKind::Chore => &CHORE_SECTIONS,
+            ChangeKind::Fix => &FIX_SECTIONS,
         }
     }
 }
@@ -79,6 +84,10 @@ pub const FEATURE_FRONTMATTER: &str = "---\ntouches:\n---\n\n";
 /// The frontmatter a chore brief starts with, so a reader knows the change is
 /// a chore without reading its sections.
 pub const CHORE_FRONTMATTER: &str = "---\nkind: chore\ntouches:\n---\n\n";
+
+/// The frontmatter a fix brief starts with, so a reader knows the change is a
+/// bug fix without reading its sections.
+pub const FIX_FRONTMATTER: &str = "---\nkind: fix\ntouches:\n---\n\n";
 
 /// What goes in section `key`, in `language`: shown by `canon briefs get`
 /// and in the hint of the empty-section blocker; empty for a key canon does
@@ -124,6 +133,15 @@ pub fn guidance(language: &Language, key: &str) -> &'static str {
         (Shipped::En, "checks") => {
             "How you show the invariants held: the suite that is run again at the chore commit, and anything else you compare."
         }
+        (Shipped::En, "problem") => {
+            "What broke, how to reproduce it, and what the user or caller observes instead of the expected behavior."
+        }
+        (Shipped::En, "fix") => {
+            "Root cause and what changes to fix it. Keep scope to the defect; new user flows belong in a feature change."
+        }
+        (Shipped::En, "verification") => {
+            "How the fix is verified: regression or reproduction tests, failure paths checked, and checks re-run."
+        }
         (Shipped::Ko, "category") => {
             "`refactor`, `dependency`, `build`, `ci`, `infra` 중 정확히 하나."
         }
@@ -132,6 +150,15 @@ pub fn guidance(language: &Language, key: &str) -> &'static str {
         }
         (Shipped::Ko, "checks") => {
             "불변 조건이 지켜졌음을 보이는 방법: chore 커밋에서 다시 돌리는 스위트와 그 밖에 비교하는 것."
+        }
+        (Shipped::Ko, "problem") => {
+            "무엇이 깨졌는지, 어떻게 재현하는지, 기대 동작 대신 무엇이 관찰되는지."
+        }
+        (Shipped::Ko, "fix") => {
+            "원인과 고치는 내용. 결함 수정으로 범위를 한정하고, 새 사용자 흐름은 feature 변경으로 낸다."
+        }
+        (Shipped::Ko, "verification") => {
+            "수정을 검증하는 방법: 재현·회귀 테스트, 다루는 실패 경로, 다시 돌리는 검사."
         }
         (Shipped::Ko, "intent") => "어떤 문제를, 누구를 위해, 왜 지금 푸는지. 한 문장에서 세 문장.",
         (Shipped::Ko, "outcome") => "출시되면 사용자 입장에서 눈에 보이는 상태.",
@@ -159,6 +186,13 @@ pub fn guidance(language: &Language, key: &str) -> &'static str {
         (Shipped::Ja, "checks") => {
             "不変条件が守られたことを示す方法: chore コミットで再実行するスイートと、そのほかに比較するもの。"
         }
+        (Shipped::Ja, "problem") => "何が壊れたか、再現手順、期待動作の代わりに何が観察されるか。",
+        (Shipped::Ja, "fix") => {
+            "原因と修正内容。不具合の修正に範囲を絞り、新しいユーザーフローは feature 変更で扱う。"
+        }
+        (Shipped::Ja, "verification") => {
+            "修正を検証する方法: 再現・回帰テスト、確認する失敗経路、再実行するチェック。"
+        }
         (Shipped::Ja, "intent") => "どんな問題を、誰のために、なぜ今解くのか。一文から三文で書く。",
         (Shipped::Ja, "outcome") => "出荷後に、ユーザーの側から観察できる状態。",
         (Shipped::Ja, "flow") => {
@@ -178,17 +212,18 @@ pub fn guidance(language: &Language, key: &str) -> &'static str {
     }
 }
 
-/// The brief `canon changes create` writes for `title`: the PRD brief (0.19 D1)
-/// or the chore brief (0.19 D5), as an empty `touches` and empty sections (module doc).
+/// The brief `canon changes create` writes for `title`: the PRD brief (0.19 D1),
+/// the chore brief (0.19 D5), or the fix brief (0.84), as an empty `touches` and empty sections (module doc).
 pub fn brief(kind: ChangeKind, title: &str) -> String {
     let mut out = String::from(match kind {
         ChangeKind::Feature => FEATURE_FRONTMATTER,
         ChangeKind::Chore => CHORE_FRONTMATTER,
+        ChangeKind::Fix => FIX_FRONTMATTER,
     });
     out.push_str(&format!("# {title}\n"));
     for section in kind.sections() {
         out.push_str(&format!("\n## {}\n", section.heading));
-        if section.key == "intent" {
+        if matches!(section.key, "intent" | "problem") {
             out.push_str(&format!("\n{title}\n"));
         }
     }
@@ -200,6 +235,7 @@ pub fn heading_of(key: &str) -> &'static str {
     FEATURE_SECTIONS
         .iter()
         .chain(CHORE_SECTIONS.iter())
+        .chain(FIX_SECTIONS.iter())
         .chain(std::iter::once(&MATERIALS))
         .find(|s| s.key == key)
         .map_or("", |s| s.heading)
@@ -213,6 +249,7 @@ mod tests {
     fn an_unknown_change_kind_is_refused_in_its_old_words() {
         parse_kind("epic").unwrap_err();
         assert_eq!(parse_kind("chore").unwrap(), ChangeKind::Chore);
+        assert_eq!(parse_kind("fix").unwrap(), ChangeKind::Fix);
     }
 
     #[test]
@@ -229,15 +266,24 @@ mod tests {
             ),
             "{chore}"
         );
-        assert!(!feature.contains("<!--") && !chore.contains("<!--"));
+        let fix = brief(ChangeKind::Fix, "Fix nil panic");
+        assert_eq!(
+            fix,
+            "---\nkind: fix\ntouches:\n---\n\n# Fix nil panic\n\n## Problem\n\nFix nil panic\n\n## Fix\n\n## Verification\n"
+        );
+        assert!(!feature.contains("<!--") && !chore.contains("<!--") && !fix.contains("<!--"));
     }
 
     #[test]
-    fn every_section_of_both_kinds_has_guidance_in_every_shipped_language() {
+    fn every_section_of_all_kinds_has_guidance_in_every_shipped_language() {
         for language in ["en", "ko", "ja"].map(|tag| Language {
             tag: tag.to_string(),
         }) {
-            for def in FEATURE_SECTIONS.iter().chain(CHORE_SECTIONS.iter()) {
+            for def in FEATURE_SECTIONS
+                .iter()
+                .chain(CHORE_SECTIONS.iter())
+                .chain(FIX_SECTIONS.iter())
+            {
                 assert!(
                     !guidance(&language, def.key).is_empty(),
                     "{} in {}",

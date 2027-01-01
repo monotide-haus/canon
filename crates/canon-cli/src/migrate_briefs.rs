@@ -713,8 +713,8 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
                 })
                 .collect();
         }
-        // The chore reviews that pin the old brief digest.
-        if brief.kind == Kind::Chore {
+        // The chore and fix reviews that pin the old brief digest.
+        if matches!(brief.kind, Kind::Chore | Kind::Fix) {
             let change = ChangeId::parse(&found.change).map_err(|e| e.to_string())?;
             let judge = crate::brief_bind::Judge::with_required(repo, &change, required.clone());
             let new_pin = SpecDigest::of(contract::canonical(&new_read.contract).as_bytes());

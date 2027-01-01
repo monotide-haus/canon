@@ -184,6 +184,9 @@ pub struct DirectiveLine {
 pub struct DirectiveListReport {
     /// In the order they were asked for, each once.
     pub directives: Vec<DirectiveLine>,
+    /// Requested directive ids that are not registered in the repository, in the order asked.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_found: Vec<String>,
     /// What could not be read, each thing once, whichever of the lines it concerns.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_read: Vec<Unread>,
@@ -438,7 +441,7 @@ fn list(args: &DirectiveListArgs) -> Result<(DirectiveListReport, PageMeta), Cli
     crate::paging::resume("directives list", &page)?;
     let repo = resolve_repo_root(&args.repo);
     let wanted_kind: Option<DirectiveKind> = args.directive_kind.map(Into::into);
-    let (read, owned_numbers, meta) = if args.directives.is_empty() {
+    let (read, owned_numbers, not_found, meta) = if args.directives.is_empty() {
         let initial = read(&repo, std::iter::empty())?;
         let all = initial.known.all_known_numbers();
         let filtered: Vec<String> = all
@@ -464,7 +467,7 @@ fn list(args: &DirectiveListArgs) -> Result<(DirectiveListReport, PageMeta), Cli
             crate::paging::paginate("directives list", filtered, |n: &String| n.clone(), &page)?;
         // Refresh item notes for settled directives on this page
         let loaded = read(&repo, paged.iter().map(String::as_str))?;
-        (loaded, paged, meta)
+        (loaded, paged, Vec::new(), meta)
     } else {
         let mut seen = HashSet::new();
         let asked: Vec<String> = args
@@ -474,23 +477,16 @@ fn list(args: &DirectiveListArgs) -> Result<(DirectiveListReport, PageMeta), Cli
             .cloned()
             .collect();
         let read = read(&repo, asked.iter().map(String::as_str))?;
-        if read.known.has_registered() {
-            for number in &asked {
-                if !read.known.is_named(number) {
-                    return Err(refused(
-                        "DIRECTIVE_NOT_FOUND",
-                        format!("directive `{number}` is not registered"),
-                    )
-                    .field("/directives")
-                    .hint(atip::Hint::text(
-                        "register the directive with `canon directives register` or run `canon directives list` with no ids",
-                    )));
-                }
-            }
-        }
+        let (known_asked, not_found): (Vec<String>, Vec<String>) = if read.known.has_registered() {
+            asked
+                .into_iter()
+                .partition(|number| read.known.is_named(number))
+        } else {
+            (asked, Vec::new())
+        };
         let filtered: Vec<String> =
             if args.left || args.directive_state.is_some() || wanted_kind.is_some() {
-                asked
+                known_asked
                     .into_iter()
                     .filter(|number| {
                         let actual = read
@@ -510,16 +506,17 @@ fn list(args: &DirectiveListArgs) -> Result<(DirectiveListReport, PageMeta), Cli
                     })
                     .collect()
             } else {
-                asked
+                known_asked
             };
         let (paged, meta) =
             crate::paging::paginate("directives list", filtered, |n: &String| n.clone(), &page)?;
-        (read, paged, meta)
+        (read, paged, not_found, meta)
     };
     let refs: Vec<&str> = owned_numbers.iter().map(String::as_str).collect();
     let (directives, not_read) = lines(&read, &refs, false);
     let report = DirectiveListReport {
         directives,
+        not_found,
         not_read,
         private_not_counted: Some(read.private_not_counted).filter(|count| *count > 0),
         only_repository: read.alone.then_some(read.here),
@@ -637,7 +634,10 @@ fn say(line: &DirectiveLine) {
 }
 
 /// What is said once, below all lines.
-fn say_once(not_read: &[Unread], private: Option<usize>, only: Option<&str>) {
+fn say_once(not_found: &[String], not_read: &[Unread], private: Option<usize>, only: Option<&str>) {
+    if !not_found.is_empty() {
+        println!("not found: {}", not_found.join(", "));
+    }
     for unread in not_read {
         println!("not read: {}: {}", unread.name, unread.reason);
     }
@@ -666,6 +666,7 @@ pub(crate) fn run_list(args: &DirectiveListArgs) -> u8 {
                 println!("{line}");
             }
             say_once(
+                &report.not_found,
                 &report.not_read,
                 report.private_not_counted,
                 report.only_repository.as_deref(),
@@ -685,6 +686,7 @@ pub(crate) fn run_get(args: &DirectiveGetArgs) -> u8 {
             }
             say(&report.directive);
             say_once(
+                &[],
                 &report.not_read,
                 report.private_not_counted,
                 report.only_repository.as_deref(),

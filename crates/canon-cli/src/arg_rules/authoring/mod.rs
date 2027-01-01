@@ -142,6 +142,9 @@ pub(crate) static TABLES: Tables = Tables {
                 Rule::requires("relayed-via", &["commit"]),
                 Rule::requires("relay-ref", &["relayed-via"]),
                 Rule::forbids("delegated", &["approver", "relayed-via", "relay-ref"]),
+                Rule::forbids("allow-unshipped", &["delegated"]).help(
+                    "Closing an unshipped change's workflow requires a person's `--approver` and forbids `--delegated`.",
+                ),
             ],
         ),
         (

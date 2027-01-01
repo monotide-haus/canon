@@ -1056,7 +1056,7 @@
             "effect": "write",
             "on": "collection",
             "operation": "reviews.change",
-            "summary": "Write one attributed Review record for a chore change directly to the ledger (exactly one provenance ref required). The review signs the chore's invariants and checks against the diff and pins the change's brief; an edit to the brief stales it. A chore needs exactly this one review before `subjects move --to shipped`"
+            "summary": "Write one attributed Review record for a chore or fix change directly to the ledger (exactly one provenance ref required). The review signs the change against the diff and pins its brief; an edit to the brief stales it. A chore or fix change needs this review (or fresh per-scenario reviews) before `subjects move --to shipped`"
           },
           {
             "effect": "write",
@@ -8704,11 +8704,12 @@
           },
           {
             "default": "feature",
-            "help": "`feature` (default): the PRD brief. `chore`: a short brief for work that changes how the subject is built or kept, never what it does",
+            "help": "`feature` (default): the PRD brief. `chore`: a short brief for work that changes how the subject is built or kept, never what it does. `fix`: a short brief for bug fixes (Problem, Fix, Verification) with no user-flow boilerplate",
             "name": "changeKind",
             "possibleValues": [
               "feature",
-              "chore"
+              "chore",
+              "fix"
             ],
             "valueType": "enum",
             "x-canon": {
@@ -9037,10 +9038,11 @@
               },
               "changeKind": {
                 "default": "feature",
-                "description": "`feature` (default): the PRD brief. `chore`: a short brief for work that changes how the subject is built or kept, never what it does",
+                "description": "`feature` (default): the PRD brief. `chore`: a short brief for work that changes how the subject is built or kept, never what it does. `fix`: a short brief for bug fixes (Problem, Fix, Verification) with no user-flow boilerplate",
                 "enum": [
                   "feature",
-                  "chore"
+                  "chore",
+                  "fix"
                 ],
                 "type": "string"
               },
@@ -18260,7 +18262,6 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
-          "DIRECTIVE_NOT_FOUND",
           "IDEMPOTENCY_KEY_CONFLICT",
           "ITEM_SOURCE_INVALID",
           "MIGRATION_CONFLICT",
@@ -18575,6 +18576,13 @@
                 "description": "In the order they were asked for, each once.",
                 "items": {
                   "$ref": "#/schemas/DirectiveLine"
+                },
+                "type": "array"
+              },
+              "notFound": {
+                "description": "Requested directive ids that are not registered in the repository, in the order asked.",
+                "items": {
+                  "type": "string"
                 },
                 "type": "array"
               },
@@ -33459,7 +33467,7 @@
             "domain": {
               "pattern": "^(([^/#\\p{White_Space}]+/[^/#\\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\\p{White_Space}]+)$"
             },
-            "help": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0). With `--diff`, a range that raises a workflow trigger while no change is linked is `fail`",
+            "help": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit, a linked change, or the pull request diff range for active `workflows.triggers` cannot be read; exit 1) or `none` (no change is linked and no workflow trigger is raised; exit 0). When `--diff` is omitted in a repository with active `workflows.triggers`, the pull request diff range is resolved automatically from git refs or fails closed as `unverifiable`",
             "name": "pullRequest",
             "x-canon": {
               "option": "--pull-request"
@@ -34191,7 +34199,7 @@
                 "type": "boolean"
               },
               "pullRequest": {
-                "description": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0). With `--diff`, a range that raises a workflow trigger while no change is linked is `fail`",
+                "description": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit, a linked change, or the pull request diff range for active `workflows.triggers` cannot be read; exit 1) or `none` (no change is linked and no workflow trigger is raised; exit 0). When `--diff` is omitted in a repository with active `workflows.triggers`, the pull request diff range is resolved automatically from git refs or fails closed as `unverifiable`",
                 "pattern": "^(([^/#\\p{White_Space}]+/[^/#\\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\\p{White_Space}]+)$",
                 "type": "string"
               },
@@ -51141,7 +51149,7 @@
             "domain": {
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
             },
-            "help": "The chore change to review",
+            "help": "The chore or fix change to review",
             "name": "change",
             "required": true
           },
@@ -51378,7 +51386,7 @@
             "when": "--input is an array or NDJSON"
           }
         ],
-        "summary": "Write one attributed Review record for a chore change directly to the ledger (exactly one provenance ref required). The review signs the chore's invariants and checks against the diff and pins the change's brief; an edit to the brief stales it. A chore needs exactly this one review before `subjects move --to shipped`",
+        "summary": "Write one attributed Review record for a chore or fix change directly to the ledger (exactly one provenance ref required). The review signs the change against the diff and pins its brief; an edit to the brief stales it. A chore or fix change needs this review (or fresh per-scenario reviews) before `subjects move --to shipped`",
         "x-canon": {
           "roles": [
             "reviewer"
@@ -51471,7 +51479,7 @@
                 "type": "string"
               },
               "change": {
-                "description": "The chore change to review",
+                "description": "The chore or fix change to review",
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -60156,6 +60164,11 @@
               {
                 "const": "chore",
                 "description": "The change is a chore: it has no scenario to tag, so it governs from\nthe moment it is adopted.",
+                "type": "string"
+              },
+              {
+                "const": "fix",
+                "description": "The change is a fix: it has no feature flow to tag, so it governs from\nthe moment it is adopted.",
                 "type": "string"
               }
             ]
@@ -69492,10 +69505,18 @@
             "domain": {
               "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
             },
-            "help": "Why the workflow is closed on these already-shipped/adopted changes (one non-empty line); required with --commit",
+            "help": "Why the workflow is closed on these changes (one non-empty line); required with --commit",
             "name": "rationale",
             "x-canon": {
               "option": "--rationale"
+            }
+          },
+          {
+            "help": "Also allow closing on changes whose governing subjects are not yet `shipped` or `adopted` (or have no adopting subject); `--commit` then requires a person (`--approver`) and refuses `--delegated`",
+            "name": "allowUnshipped",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--allow-unshipped"
             }
           },
           {
@@ -69614,6 +69635,16 @@
             ],
             "if": {
               "name": "delegated"
+            },
+            "rule": "forbids"
+          },
+          {
+            "forbid": [
+              "delegated"
+            ],
+            "help": "Closing an unshipped change's workflow requires a person's `--approver` and forbids `--delegated`.",
+            "if": {
+              "name": "allowUnshipped"
             },
             "rule": "forbids"
           }
@@ -69959,8 +69990,19 @@
               "change": {
                 "type": "string"
               },
+              "noAdoptingSubject": {
+                "description": "`true` when no subject currently adopts the change (only set under `--allow-unshipped`).",
+                "type": "boolean"
+              },
               "openSteps": {
                 "description": "The open steps of the closed version the gate stops asking for.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unshippedSubjects": {
+                "description": "Governing subjects not yet `shipped` or `adopted`, populated when `--allow-unshipped` is set.",
                 "items": {
                   "type": "string"
                 },
@@ -69980,6 +70022,10 @@
                 "description": "With --relayed-via or --delegated, the agent's actor id (default: the CANON_ACTOR environment variable)",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
+              },
+              "allowUnshipped": {
+                "description": "Also allow closing on changes whose governing subjects are not yet `shipped` or `adopted` (or have no adopting subject); `--commit` then requires a person (`--approver`) and refuses `--delegated`",
+                "type": "boolean"
               },
               "approver": {
                 "description": "Who decided (the human, not the agent); with --commit, required unless --delegated",
@@ -70018,7 +70064,7 @@
                 "type": "string"
               },
               "rationale": {
-                "description": "Why the workflow is closed on these already-shipped/adopted changes (one non-empty line); required with --commit",
+                "description": "Why the workflow is closed on these changes (one non-empty line); required with --commit",
                 "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
                 "type": "string"
               },
@@ -85588,7 +85634,7 @@
             "cli": {
               "valueName": "PATH"
             },
-            "help": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+            "help": "Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile",
             "name": "priorArtReceipt",
             "valueType": "path",
             "x-canon": {
@@ -85704,6 +85750,7 @@
           "WORK_RECORD_CONFLICT",
           "WORK_REOPEN_REASON_REQUIRED",
           "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_RECEIPT_INVALID",
           "WORK_STAGE_REQUIRED",
           "WORK_STAGE_ROLE_DENIED",
           "WORK_STATE_CONFLICT",
@@ -86136,7 +86183,7 @@
                 "type": "string"
               },
               "priorArtReceipt": {
-                "description": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+                "description": "Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile",
                 "type": "string"
               },
               "reason": {
@@ -92354,7 +92401,7 @@
             "cli": {
               "valueName": "PATH"
             },
-            "help": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+            "help": "Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile",
             "name": "priorArtReceipt",
             "valueType": "path",
             "x-canon": {
@@ -92512,6 +92559,7 @@
           "WORK_REPOSITORY_REQUIRED",
           "WORK_SEARCH_REQUIRED",
           "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_RECEIPT_INVALID",
           "WORK_STAGE_REQUIRED",
           "WORK_STAGE_ROLE_DENIED",
           "WORK_TRIAL_REQUIRED",
@@ -93091,7 +93139,7 @@
                 "type": "string"
               },
               "priorArtReceipt": {
-                "description": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+                "description": "Path to a non-empty JSON prior-art receipt verified (including against any configured `require_prior_art_receipt_schema`) and sealed with SHA-256 when required by a matched `workflows.work_stages` profile",
                 "type": "string"
               },
               "private": {
@@ -99969,7 +100017,7 @@
             "effect": "write",
             "on": "collection",
             "operation": "reviews.change",
-            "summary": "Write one attributed Review record for a chore change directly to the ledger (exactly one provenance ref required). The review signs the chore's invariants and checks against the diff and pins the change's brief; an edit to the brief stales it. A chore needs exactly this one review before `subjects move --to shipped`"
+            "summary": "Write one attributed Review record for a chore or fix change directly to the ledger (exactly one provenance ref required). The review signs the change against the diff and pins its brief; an edit to the brief stales it. A chore or fix change needs this review (or fresh per-scenario reviews) before `subjects move --to shipped`"
           },
           {
             "effect": "write",
@@ -101155,7 +101203,7 @@
               },
               {
                 "fix": "A human approves the brief (`canon briefs approve --approver <name> --note <words>`), or split the change into briefs of the kinds the entry takes, or the owner edits `kinds` of the entry and approves the policy again (`canon policy approve`).",
-                "meaning": "the brief's kind (`feature`, or `chore` from `kind: chore` in its frontmatter) is not in the `kinds` of the role's entry",
+                "meaning": "the brief's kind (`feature`, `chore` from `kind: chore`, or `fix` from `kind: fix` in its frontmatter) is not in the `kinds` of the role's entry",
                 "reason": "SCOPE_KINDS"
               },
               {
@@ -103826,7 +103874,7 @@
           {
             "code": "WORK_STAGE_RECEIPT_INVALID",
             "fix": "Fix the receipt JSON fields named in the message (and ensure `workId`, if present, matches the work id), then run the command again.",
-            "meaning": "a `--receipt <path>` JSON file supplied to `works hand` or `works close` failed JSON Schema validation or its `workId` field did not match the target work; nothing was recorded",
+            "meaning": "a `--receipt <path>` or `--prior-art-receipt <path>` JSON file supplied to `works open`, `works describe`, `works hand`, or `works close` was empty, failed JSON Schema validation, or declared a `workId` that did not match the target work; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -104455,7 +104503,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.83.0"
+    "version": "0.84.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

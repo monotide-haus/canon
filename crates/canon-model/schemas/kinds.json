@@ -24,7 +24,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:c8e4ebdcd30e1731cab33d8fb744e0c65ca5784ad103251acda444a457cd2cf1",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "task",
@@ -38,7 +38,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:06c957414741344eb9b5109dee3243a90a5923462970039179155e6e8054bee8",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "scenario",
@@ -52,7 +52,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:abaff674e86a399683f9c7a3ae9689d4264cae0670a3614f0b96846b053bd29c",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "run",
@@ -66,7 +66,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:c6edb4d1c998d6a3a636db5012b20a879c1024f42234e240960d0e54a2260527",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "work_event",
@@ -80,7 +80,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:ae33a76c2381f29292a7db3816c5a2f43a51dc5ebe7a4344abce1c91277d029f",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "review",
@@ -93,8 +93,8 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:d63d68de57e435173dfdbed84e0a6d2374a5bec287d096dca97ea91f2e04d37a",
-      "decision": "change:canon-0-83-close-and-amend"
+      "schema_digest": "sha256:06d50d4b7b37cac9789e3997022f317cbe66d007ae33878ec89c65ca32580071",
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "divergence",
@@ -108,7 +108,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:436390f799b251a9c9e6d5414439ad564231a1594931e39a2385e34d783148d9",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "trajectory",
@@ -122,7 +122,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:9959d037c2a99676d7e9251cad898ab3e4ef1df5216a178ac8f986948e768430",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "strategy_item",
@@ -136,7 +136,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:8f49a72183aaac13dde78c6e821d9dbcdd3c47c3302cb2bf57bec9a174f2d098",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "evidence",
@@ -150,7 +150,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:a84c5692babad69bcfc363bcf3373f18bbbc3c1edfdcfc3b27ff369c8545c402",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "subject",
@@ -164,7 +164,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:c90a701337455638643686d04744d1528678a43807e7dfcc2cbb8741253e92e0",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "finding",
@@ -178,7 +178,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:6b8b15fbaea315293e1d547c67496a58d945b5546c0b196ae368348e61aab531",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "change_state",
@@ -191,8 +191,8 @@
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:f1690d9958101752b6d761c24fa2a16d673afd33274848ff52459b533175273e",
-      "decision": "change:canon-0-83-close-and-amend"
+      "schema_digest": "sha256:4880eb3639e543c7878d664e40cf5ae79c6646843ef1a287b816f399044f09e3",
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "workflow_event",
@@ -206,7 +206,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:421a1862bed6fcd17ca7985fcd78fa7ebceea2e005c00d891d33e7b2f907dc14",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "preservation_event",
@@ -220,7 +220,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:5bb9ec7f12e628937d1594a43d6e8efe7a4ce4aef4e389eef6fd0cea3c86a544",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "scenario_state",
@@ -234,7 +234,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:af8b55c054d81daf44bdd4884437d4d5b31ac332e1ad7425c66a891457103803",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "finding_settlement",
@@ -248,7 +248,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:13c21aab8a09dc6557649f7bc6d1970a1ed6ef81dd457a3f27efeaa9ebb65986",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "item_event",
@@ -262,7 +262,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:69e65dec36263d32082f07711019897d0c036723b1b3e9238abb57a54b4705c4",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "directive_event",
@@ -276,7 +276,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:8b1cd9f594819cbe497e13983e95f970fe01f089f3391f28ce6f136eff6d25d1",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "ci_run",
@@ -290,7 +290,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:32112367aba07d0c57f4a3eab5ef1b747a7b22f1038117f0da1408c6241e58a5",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "milestone_event",
@@ -304,7 +304,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:f9a30cca4730c3bb724e82ef9337d0bf9c81dd60625141269f0caf2adf4a0af2",
-      "decision": "change:canon-0-83-close-and-amend"
+      "decision": "change:canon-0-84-fix-change-kind"
     },
     {
       "id": "session",

@@ -13,17 +13,31 @@ use super::stages;
 use crate::cli_error::{CliError, refused};
 use crate::workflow::evidence_schema::{EvidenceSchema, mismatch};
 
-/// Maximum accepted size of a stage or close receipt JSON file (2 MiB).
+/// Maximum accepted size of a stage, prior-art, or close receipt JSON file (2 MiB).
 const MAX_RECEIPT_BYTES: u64 = 2 * 1024 * 1024;
 
-/// Read, validate (`workId` cross-check + optional Draft 2020-12 schema), and SHA-256 seal a JSON receipt file.
-pub(crate) fn read_and_validate_receipt(
+/// Whether a JSON value carries no substantive content: `null`, blank string, empty array/object,
+/// or an array/object whose entries are all recursively empty.
+fn is_json_value_empty(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Null => true,
+        serde_json::Value::String(s) => s.trim().is_empty(),
+        serde_json::Value::Array(items) => {
+            items.is_empty() || items.iter().all(is_json_value_empty)
+        }
+        serde_json::Value::Object(map) => map.is_empty() || map.values().all(is_json_value_empty),
+        serde_json::Value::Bool(_) | serde_json::Value::Number(_) => false,
+    }
+}
+
+/// Read a receipt file and parse it as a JSON object, returning raw bytes and the parsed value.
+fn read_receipt_json(
     repo: &Path,
-    work_id: &str,
     given: &Path,
-    schema_paths: &[&str],
     field: &str,
-) -> Result<WorkReceipt, CliError> {
+    flag: &str,
+    label: &str,
+) -> Result<(Vec<u8>, serde_json::Value), CliError> {
     let resolved = if given.is_file() {
         given.to_path_buf()
     } else {
@@ -33,19 +47,19 @@ pub(crate) fn read_and_validate_receipt(
         at(
             refused(
                 "WORK_FILE_INVALID",
-                format!("receipt `{}` could not be read: {err}", given.display()),
+                format!("{label} `{}` could not be read: {err}", given.display()),
             ),
             field,
         )
-        .hint(atip::Hint::text(
-            "pass `--receipt <path>` pointing to a readable JSON object file",
-        ))
+        .hint(atip::Hint::text(format!(
+            "pass `{flag} <path>` pointing to a readable JSON object file"
+        )))
     })?;
     if !meta.is_file() {
         return Err(at(
             refused(
                 "WORK_FILE_INVALID",
-                format!("receipt `{}` is not a regular file", given.display()),
+                format!("{label} `{}` is not a regular file", given.display()),
             ),
             field,
         ));
@@ -55,7 +69,7 @@ pub(crate) fn read_and_validate_receipt(
             refused(
                 "WORK_FILE_INVALID",
                 format!(
-                    "receipt `{}` exceeds {} bytes",
+                    "{label} `{}` exceeds {} bytes",
                     given.display(),
                     MAX_RECEIPT_BYTES
                 ),
@@ -67,7 +81,7 @@ pub(crate) fn read_and_validate_receipt(
         at(
             refused(
                 "WORK_FILE_INVALID",
-                format!("receipt `{}` could not be read: {err}", given.display()),
+                format!("{label} `{}` could not be read: {err}", given.display()),
             ),
             field,
         )
@@ -76,29 +90,137 @@ pub(crate) fn read_and_validate_receipt(
         at(
             refused(
                 "WORK_FILE_INVALID",
-                format!("receipt `{}` is not valid JSON: {err}", given.display()),
+                format!("{label} `{}` is not valid JSON: {err}", given.display()),
             ),
             field,
         )
-        .hint(atip::Hint::text(
-            "write a valid JSON object receipt and pass its path with `--receipt <path>`",
-        ))
+        .hint(atip::Hint::text(format!(
+            "write a valid JSON object {label} and pass its path with `{flag} <path>`"
+        )))
     })?;
-    let Some(obj) = parsed.as_object() else {
+    if !parsed.is_object() {
         return Err(at(
             refused(
                 "WORK_FILE_INVALID",
-                format!("receipt `{}` must be a JSON object", given.display()),
+                format!("{label} `{}` must be a JSON object", given.display()),
             ),
             field,
         )
+        .hint(atip::Hint::text(format!(
+            "write a JSON object {label} and pass its path with `{flag} <path>`"
+        ))));
+    }
+    Ok((bytes, parsed))
+}
+
+/// Validate a parsed JSON receipt against each configured Draft 2020-12 JSON Schema, returning
+/// the primary schema path and digest when at least one schema is configured.
+fn validate_against_schemas(
+    repo: &Path,
+    given: &Path,
+    parsed: &serde_json::Value,
+    schema_paths: &[&str],
+    field: &str,
+    flag: &str,
+    label: &str,
+) -> Result<(Option<String>, Option<String>), CliError> {
+    let mut primary_schema: Option<String> = None;
+    let mut primary_schema_sha256: Option<String> = None;
+    for schema_path in schema_paths {
+        let loaded = EvidenceSchema::load(repo, schema_path);
+        let validator = loaded.compiled.map_err(|why| {
+            refused(
+                "CONFIG_INVALID",
+                format!("configured receipt schema `{schema_path}` cannot be loaded: {why}"),
+            )
+            .hint(atip::Hint::text(
+                "fix the schema path or Draft 2020-12 JSON Schema file and run `canon workflows check`",
+            ))
+        })?;
+        if let Some(why) = mismatch(&validator, parsed) {
+            return Err(at(
+                refused(
+                    "WORK_STAGE_RECEIPT_INVALID",
+                    format!(
+                        "{label} `{}` does not satisfy schema `{schema_path}`: {why}",
+                        given.display()
+                    ),
+                ),
+                field,
+            )
+            .hint(atip::Hint::text(format!(
+                "fix the fields named above to satisfy `{schema_path}` and pass `{flag} <path>` again"
+            ))));
+        }
+        if primary_schema.is_none() {
+            primary_schema = Some((*schema_path).to_string());
+            primary_schema_sha256 = loaded.digest;
+        }
+    }
+    Ok((primary_schema, primary_schema_sha256))
+}
+
+/// Read, reject empty-shell JSON objects, validate against any configured Draft 2020-12 schema,
+/// and SHA-256 seal a `--prior-art-receipt` JSON file for `canon works open` / `describe`.
+pub(crate) fn read_and_validate_prior_art_receipt(
+    repo: &Path,
+    given: &Path,
+    schema_paths: &[&str],
+) -> Result<WorkReceipt, CliError> {
+    let (bytes, parsed) = read_receipt_json(
+        repo,
+        given,
+        "/priorArtReceipt",
+        "--prior-art-receipt",
+        "prior-art receipt",
+    )?;
+    if is_json_value_empty(&parsed) {
+        return Err(at(
+            refused(
+                "WORK_STAGE_RECEIPT_INVALID",
+                format!(
+                    "prior-art receipt `{}` is empty: provide at least one non-empty field recording the prior-art search",
+                    given.display()
+                ),
+            ),
+            "/priorArtReceipt",
+        )
         .hint(atip::Hint::text(
-            "write a JSON object receipt and pass its path with `--receipt <path>`",
+            "record the prior-art search query, sources checked, and findings in the JSON file, then pass `--prior-art-receipt <path>` again",
         )));
-    };
+    }
+    let (primary_schema, primary_schema_sha256) = validate_against_schemas(
+        repo,
+        given,
+        &parsed,
+        schema_paths,
+        "/priorArtReceipt",
+        "--prior-art-receipt",
+        "prior-art receipt",
+    )?;
+    let digest = canon_model::sha256_digest(&bytes);
+    Ok(WorkReceipt {
+        path: given.to_string_lossy().to_string(),
+        sha256: digest,
+        schema: primary_schema,
+        schema_sha256: primary_schema_sha256,
+    })
+}
+
+/// Read, validate (`workId` cross-check + optional Draft 2020-12 schema), and SHA-256 seal a JSON receipt file.
+pub(crate) fn read_and_validate_receipt(
+    repo: &Path,
+    work_id: &str,
+    given: &Path,
+    schema_paths: &[&str],
+    field: &str,
+) -> Result<WorkReceipt, CliError> {
+    let (bytes, parsed) = read_receipt_json(repo, given, field, "--receipt", "receipt")?;
 
     // Cross-check `workId` when present to prevent replaying another work's receipt.
-    if let Some(declared) = obj.get("workId") {
+    if let Some(obj) = parsed.as_object()
+        && let Some(declared) = obj.get("workId")
+    {
         let declared_str = declared.as_str().map_or_default(str::trim);
         if declared_str != work_id {
             return Err(at(
@@ -123,39 +245,15 @@ pub(crate) fn read_and_validate_receipt(
         }
     }
 
-    let mut primary_schema: Option<String> = None;
-    let mut primary_schema_sha256: Option<String> = None;
-    for schema_path in schema_paths {
-        let loaded = EvidenceSchema::load(repo, schema_path);
-        let validator = loaded.compiled.map_err(|why| {
-            refused(
-                "CONFIG_INVALID",
-                format!("configured receipt schema `{schema_path}` cannot be loaded: {why}"),
-            )
-            .hint(atip::Hint::text(
-                "fix the schema path or Draft 2020-12 JSON Schema file and run `canon workflows check`",
-            ))
-        })?;
-        if let Some(why) = mismatch(&validator, &parsed) {
-            return Err(at(
-                refused(
-                    "WORK_STAGE_RECEIPT_INVALID",
-                    format!(
-                        "receipt `{}` does not satisfy schema `{schema_path}`: {why}",
-                        given.display()
-                    ),
-                ),
-                field,
-            )
-            .hint(atip::Hint::text(format!(
-                "fix the fields named above to satisfy `{schema_path}` and pass `--receipt <path>` again"
-            ))));
-        }
-        if primary_schema.is_none() {
-            primary_schema = Some((*schema_path).to_string());
-            primary_schema_sha256 = loaded.digest;
-        }
-    }
+    let (primary_schema, primary_schema_sha256) = validate_against_schemas(
+        repo,
+        given,
+        &parsed,
+        schema_paths,
+        field,
+        "--receipt",
+        "receipt",
+    )?;
 
     let digest = canon_model::sha256_digest(&bytes);
     Ok(WorkReceipt {
@@ -166,42 +264,50 @@ pub(crate) fn read_and_validate_receipt(
     })
 }
 
-/// Validate and seal `--receipt` for `canon works hand` when the target stage declares `require_receipt_schema`
+/// Validate and seal `--receipt` for `canon works hand` when the target stage declares
+/// `require_receipt_schema` or a matching `require_receipt_schema_by_actor` rule
 /// (or when `--receipt` was explicitly provided).
 pub(crate) fn validate_hand_stage_receipt(
     place: &Place,
     found: &Found,
     target_stage: Option<&str>,
+    receiver: &str,
     receipt_path: Option<&Path>,
 ) -> Result<Option<WorkReceipt>, CliError> {
     let repo_dir = stages::work_repo_path(place, found);
     let wf_config = crate::workflow::define::config(repo_dir)?;
-    let required_schema: Option<String> = found.work.opening().and_then(|(_, opening)| {
-        let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
-        stages::find_rule(&wf_config, opening, stage_id)
-            .and_then(|rule| rule.require_receipt_schema.clone())
-    });
+    let required_schemas: Vec<String> = found
+        .work
+        .opening()
+        .and_then(|(_, opening)| {
+            let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
+            stages::find_rule(&wf_config, opening, stage_id)
+                .map(|rule| stages::required_receipt_schemas_for_actor(rule, receiver))
+        })
+        .unwrap_or_default();
 
-    if let Some(schema_path) = required_schema.as_deref() {
+    if !required_schemas.is_empty() {
         let stage_name = target_stage.unwrap_or("active");
         let Some(path) = receipt_path else {
             return Err(at(
                 refused(
                     "WORK_STAGE_INPUT_REQUIRED",
                     format!(
-                        "stage `{stage_name}` of work {} requires `--receipt <path>` satisfying `{schema_path}`",
-                        found.id
+                        "stage `{stage_name}` of work {} for `{receiver}` requires `--receipt <path>` satisfying `{}`",
+                        found.id,
+                        required_schemas.join("`, `")
                     ),
                 )
                 .reason("WORK_STAGE_RECEIPT_MISSING"),
                 "/receipt",
             )
             .hint(atip::Hint::text(format!(
-                "generate a JSON receipt satisfying `{schema_path}` and pass `--receipt <path>` to `canon works hand`"
+                "generate a JSON receipt satisfying `{}` and pass `--receipt <path>` to `canon works hand`",
+                required_schemas[0]
             ))));
         };
-        let sealed =
-            read_and_validate_receipt(repo_dir, &found.id, path, &[schema_path], "/receipt")?;
+        let refs: Vec<&str> = required_schemas.iter().map(String::as_str).collect();
+        let sealed = read_and_validate_receipt(repo_dir, &found.id, path, &refs, "/receipt")?;
         return Ok(Some(sealed));
     }
 
@@ -273,7 +379,7 @@ pub(crate) fn validate_close_receipt(
     }
 }
 
-/// Latest sealed receipt recorded via `works hand --stage <stage_id> --receipt <path>`.
+/// Sealed receipt of the latest `works hand --stage <stage_id>` hand-over.
 pub(crate) fn sealed_stage_receipt<'a>(
     found: &'a Found,
     stage_id: &str,
@@ -281,12 +387,26 @@ pub(crate) fn sealed_stage_receipt<'a>(
     for event in found.work.events.iter().rev() {
         if let WorkContent::HandOver(hand) = &event.content
             && hand.stage.as_deref() == Some(stage_id)
-            && let Some(receipt) = &hand.receipt
         {
-            return Some(receipt);
+            return hand.receipt.as_ref();
         }
     }
     None
+}
+
+/// Whether the latest sealed receipt for `stage_id` satisfies the primary schema required for the claiming/receiving actor.
+pub(crate) fn sealed_stage_receipt_matches(
+    found: &Found,
+    stage_id: &str,
+    required_schemas: &[String],
+) -> bool {
+    let Some(expected) = required_schemas.first() else {
+        return true;
+    };
+    let Some(receipt) = sealed_stage_receipt(found, stage_id) else {
+        return false;
+    };
+    receipt.schema.as_deref() == Some(expected.as_str())
 }
 
 /// Number of internal entries/rounds into `stage_id` since the last human answer (`Ask` settled via `Settle`)
@@ -400,4 +520,32 @@ pub(crate) fn require_hand_round_limit(
         "present the work with failure reasons via `{next_cmd}`, or record a human answer (`canon works ask` + `canon works settle`) to reset the counter"
     );
     Err(at(refused("WORK_STAGE_ROUND_CONFLICT", msg), "/stage").hint(atip::Hint::text(hint)))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::is_json_value_empty;
+
+    #[test]
+    fn empty_shell_json_values_are_detected() {
+        assert!(is_json_value_empty(&json!({})));
+        assert!(is_json_value_empty(&json!({
+            "query": "",
+            "prior_art": [],
+            "irrelevant_note": ""
+        })));
+        assert!(is_json_value_empty(&json!({
+            "query": "   ",
+            "prior_art": ["", null, {}],
+            "nested": { "empty": [] }
+        })));
+        assert!(!is_json_value_empty(&json!({
+            "query": "auth timeout",
+            "prior_art": []
+        })));
+        assert!(!is_json_value_empty(&json!({ "checked": true })));
+        assert!(!is_json_value_empty(&json!({ "matches": 0 })));
+    }
 }

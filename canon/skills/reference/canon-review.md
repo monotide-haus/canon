@@ -292,10 +292,10 @@ chore needs instead is one change-level review: the reviewer signs its
 invariants and checks against the diff with `canon reviews change
 <slug>`, in place of `reviews scenario`. The review pins the chore's brief
 (the digest of its contract, what an approval binds), so an edit of the contract stales it,
-and `--to shipped` refuses a chore with no signed, current change-level
+and `--to shipped` refuses a chore or fix with no signed, current change-level
 review (`distinct_actor` of `review-missing` asks it of a reviewer
 and session that did not attest the subject's evidence). `reviews change` takes a
-chore's slug and refuses a feature change.
+chore's or fix's slug and refuses a feature change.
 
 ### What the reviewer looked at (artifacts)
 

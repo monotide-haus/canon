@@ -19,7 +19,7 @@ pub struct GateCheckArgs {
     /// Additionally engage the release-scoped trust check
     #[arg(long)]
     pub release: bool,
-    /// Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0). With `--diff`, a range that raises a workflow trigger while no change is linked is `fail`
+    /// Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit, a linked change, or the pull request diff range for active `workflows.triggers` cannot be read; exit 1) or `none` (no change is linked and no workflow trigger is raised; exit 0). When `--diff` is omitted in a repository with active `workflows.triggers`, the pull request diff range is resolved automatically from git refs or fails closed as `unverifiable`
     #[arg(long, value_name = "PULL_REQUEST", value_parser = crate::links::parse_pull_request)]
     pub pull_request: Option<crate::links::PullRequestRef>,
     /// The commit whose code is judged, by its full id, in the place of HEAD and the working tree: read from git, so it need not be checked out. For a pull request its head commit. One that is not in the repository is `unverifiable`

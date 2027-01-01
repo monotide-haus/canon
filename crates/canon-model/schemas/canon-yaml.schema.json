@@ -214,6 +214,27 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "ActorReceiptSchemaRule": {
+      "description": "One actor-scoped receipt schema rule under `workflows.work_stages.<profile>.stages[].require_receipt_schema_by_actor` (0.84).",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "Regular expression matching actor ids for which `schema` applies (anchored full-string match).",
+          "type": "string",
+          "minLength": 1
+        },
+        "schema": {
+          "description": "Repository-relative path to a self-contained Draft 2020-12 JSON Schema.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "actor",
+        "schema"
+      ]
+    },
     "ApprovalSection": {
       "description": "`approval:`, strict once present.",
       "type": "object",
@@ -1056,6 +1077,13 @@
           "description": "Require `--prior-art-receipt <path>` pointing to a readable JSON object file when this profile activates.",
           "type": "boolean"
         },
+        "require_prior_art_receipt_schema": {
+          "description": "Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `canon works open --prior-art-receipt <path>` for works matching this profile (0.84).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "required_fields": {
           "description": "Required `--intake <key>=<value>` keys enforced when this profile activates.",
           "type": "array",
@@ -1117,6 +1145,13 @@
             "string",
             "null"
           ]
+        },
+        "require_receipt_schema_by_actor": {
+          "description": "Optional actor-scoped Draft 2020-12 JSON Schemas required when handing to, claiming, taking over, or dispatching this stage for a matching actor (0.84).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActorReceiptSchemaRule"
+          }
         },
         "role": {
           "description": "Optional workflow role name required for this stage's owner/handler.",

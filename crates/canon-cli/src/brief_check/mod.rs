@@ -163,8 +163,8 @@ pub use set_aside::References;
 use set_aside::set_aside_rules;
 pub(crate) use structure::excerpt;
 use structure::{
-    Out, Section, apply_waivers, chore_rules, coverage, flow_and_detail, placeholders, sections,
-    structure, touches_rules,
+    Out, Section, apply_waivers, chore_rules, coverage, fix_rules, flow_and_detail, placeholders,
+    sections, structure, touches_rules,
 };
 
 /// Exit code for blocker findings (D4: a finding is exit 1).
@@ -519,10 +519,10 @@ pub fn evaluate_with_approval(
         };
     }
 
-    let kind = if brief.kind == canon_model::files::brief::Kind::Chore {
-        ChangeKind::Chore
-    } else {
-        ChangeKind::Feature
+    let kind = match brief.kind {
+        canon_model::files::brief::Kind::Feature => ChangeKind::Feature,
+        canon_model::files::brief::Kind::Chore => ChangeKind::Chore,
+        canon_model::files::brief::Kind::Fix => ChangeKind::Fix,
     };
     let mut out = Out {
         findings: Vec::new(),
@@ -537,6 +537,7 @@ pub fn evaluate_with_approval(
             }
         }
         ChangeKind::Chore => chore_rules(&mut out, &secs),
+        ChangeKind::Fix => fix_rules(&mut out, &secs),
     }
     let judged: Vec<&Section> = secs
         .iter()
@@ -675,6 +676,11 @@ pub(crate) fn failing_pins(
 /// Whether `text` is a chore brief ([`canon_ingest::brief::is_chore`]).
 pub fn is_chore(text: &str) -> bool {
     canon_ingest::brief::is_chore(text)
+}
+
+/// Whether `text` is a fix brief ([`canon_ingest::brief::is_fix`]).
+pub fn is_fix(text: &str) -> bool {
+    canon_ingest::brief::is_fix(text)
 }
 
 pub(crate) fn is_none_answer(line: &str) -> bool {

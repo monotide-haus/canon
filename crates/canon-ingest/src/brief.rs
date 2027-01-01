@@ -38,11 +38,12 @@
 //! reader of an unmigrated repo does not start reading a chore as a feature.
 
 use canon_model::files::brief::{
-    CHORE_SECTIONS, FEATURE_SECTIONS, Kind, MATERIALS, Role, SectionDef, Touch, frontmatter_keys,
+    CHORE_SECTIONS, FEATURE_SECTIONS, FIX_SECTIONS, Kind, MATERIALS, Role, SectionDef, Touch,
+    frontmatter_keys,
 };
 use serde_yaml::Value;
 
-/// Every known section, feature then chore (a heading both share is listed once), then [`MATERIALS`].
+/// Every known section, feature then chore then fix (a heading more than one shares is listed once), then [`MATERIALS`].
 fn known() -> impl Iterator<Item = &'static SectionDef> {
     FEATURE_SECTIONS
         .iter()
@@ -51,6 +52,10 @@ fn known() -> impl Iterator<Item = &'static SectionDef> {
                 .iter()
                 .filter(|chore| !FEATURE_SECTIONS.iter().any(|f| f.key == chore.key)),
         )
+        .chain(FIX_SECTIONS.iter().filter(|fix| {
+            !FEATURE_SECTIONS.iter().any(|f| f.key == fix.key)
+                && !CHORE_SECTIONS.iter().any(|c| c.key == fix.key)
+        }))
         .chain(std::iter::once(&MATERIALS))
 }
 
@@ -447,7 +452,8 @@ fn parse_frontmatter(text: &str, end_line: usize) -> Frontmatter {
                 Some(kind) => out.kind = Some(kind),
                 None => out.problems.push((
                     1,
-                    "`kind` must be `chore` (a feature brief has no `kind`)".to_string(),
+                    "`kind` must be `feature`, `chore`, or `fix` (a feature brief needs no `kind`)"
+                        .to_string(),
                 )),
             },
             Some("waive") => match value.as_sequence() {
@@ -745,10 +751,10 @@ pub fn parse(text: &str) -> Brief {
             tokens.next() == Some("canon:kind") && tokens.next() == Some("chore")
         })
     });
-    let kind = if frontmatter.as_ref().and_then(|f| f.kind) == Some(Kind::Chore) || legacy_chore {
-        Kind::Chore
-    } else {
-        Kind::Feature
+    let kind = match frontmatter.as_ref().and_then(|f| f.kind) {
+        Some(kind) => kind,
+        None if legacy_chore => Kind::Chore,
+        None => Kind::Feature,
     };
     Brief {
         lines,
@@ -764,6 +770,11 @@ pub fn parse(text: &str) -> Brief {
 /// Whether `text` is a chore brief.
 pub fn is_chore(text: &str) -> bool {
     parse(text).kind == Kind::Chore
+}
+
+/// Whether `text` is a fix brief.
+pub fn is_fix(text: &str) -> bool {
+    parse(text).kind == Kind::Fix
 }
 
 /// The edit distance between two headings, compared by characters.
@@ -804,11 +815,14 @@ pub fn near_miss<'a>(
         .map(|(_, c)| c)
 }
 
-/// The first paragraph of the Intent section, whitespace-normalized: what a
-/// change's summary is. `None` when the brief has no Intent section; an empty
-/// string when the section holds nothing yet.
+/// The first paragraph of the Intent (or Problem, for a fix brief) section,
+/// whitespace-normalized: what a change's summary is. `None` when the brief has
+/// neither section; an empty string when the section holds nothing yet.
 pub fn intent_summary(brief: &Brief) -> Option<String> {
-    let section = brief.sections.iter().find(|s| s.key == "intent")?;
+    let section = brief
+        .sections
+        .iter()
+        .find(|s| matches!(s.key, "intent" | "problem"))?;
     let mut paragraph = String::new();
     for line in brief.section_lines(section).iter().skip(1) {
         let trimmed = line.text.trim();

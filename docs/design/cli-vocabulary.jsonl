@@ -8,6 +8,7 @@
 {"id": "afresh", "concept": "mode: forget what the database has of the repository first"}
 {"id": "after", "valueName": "TIMESTAMP", "concept": "lower time bound, inclusive"}
 {"id": "all", "concept": "mode: every record from the cursor on, or every item"}
+{"id": "allow-unshipped", "concept": "mode: close a workflow on unshipped or orphan changes with human approval"}
 {"id": "already-done", "concept": "mode: only open works that nobody holds and that are done already"}
 {"id": "answer", "valueName": "TEXT", "concept": "answer to one criterion of the workflow scale, as <criterion>=<value>"}
 {"id": "approval", "valueName": "FILE", "concept": "approval document with the detached signature"}

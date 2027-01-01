@@ -404,7 +404,7 @@ fn usage_errors_name_the_argument_and_its_possible_values() {
         ],
     );
     assert_eq!(e["field"], "/changeKind");
-    assert_eq!(strings(&e["expected"]), ["feature", "chore"]);
+    assert_eq!(strings(&e["expected"]), ["feature", "chore", "fix"]);
 
     let e = error_of(
         dir.path(),

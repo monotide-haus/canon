@@ -527,11 +527,12 @@
       ]
     },
     "Kind": {
-      "description": "What a change is: a `chore` changes how the subject is built or kept, never what it does.",
+      "description": "What a change is: a `chore` changes how the subject is built or kept, never what it does; a `fix` corrects broken\nbehavior without introducing a new feature flow.",
       "type": "string",
       "enum": [
         "feature",
-        "chore"
+        "chore",
+        "fix"
       ]
     },
     "PassedRefusal": {

@@ -279,12 +279,18 @@ impl<'a> Layout<'a> {
             };
             if let Ok(config) = crate::workflow::define::config(self.repo) {
                 for profile in config.work_stages.values() {
+                    if let Some(prior_art_schema) = &profile.require_prior_art_receipt_schema {
+                        out.insert(prior_art_schema.clone());
+                    }
                     if let Some(close_schema) = &profile.require_close_receipt_schema {
                         out.insert(close_schema.clone());
                     }
                     for stage in &profile.stages {
                         if let Some(stage_schema) = &stage.require_receipt_schema {
                             out.insert(stage_schema.clone());
+                        }
+                        for entry in &stage.require_receipt_schema_by_actor {
+                            out.insert(entry.schema.clone());
                         }
                     }
                 }

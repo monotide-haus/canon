@@ -313,7 +313,7 @@ usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict 
 canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --session alice-session --json
 ```
 ```text
-# Write one attributed Review record for a chore change directly to the ledger (exactly one provenance ref required)
+# Write one attributed Review record for a chore or fix change directly to the ledger (exactly one provenance ref required)
 usage: canon reviews change <CHANGE_ID> --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--dropped-count <N>] [--clean-pass] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
 ```
 ```bash
@@ -405,7 +405,7 @@ canon workflows check --json
 ```
 ```text
 # Close an open workflow version on changes whose governing subjects are already `shipped` or `adopted`
-usage: canon workflows close <CHANGE_ID>+ --workflow <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+usage: canon workflows close <CHANGE_ID>+ --workflow <NAME@VERSION> [--rationale <TEXT>] [--allow-unshipped | --delegated] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
 # a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash

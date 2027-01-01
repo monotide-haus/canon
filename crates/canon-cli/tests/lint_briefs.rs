@@ -158,6 +158,11 @@ const CHORE: &str = "---\nkind: chore\n---\n\n# Bump the client\n\n\
 ## Checks\n\n- The suite runs again at the chore commit. ==**The suite is the check.**==\n\n\
 ## Out of scope\n\nNone.\n";
 
+const FIX: &str = "---\nkind: fix\n---\n\n# Fix login crash\n\n\
+## Problem\n\nSubmitting an empty email crashes the login handler instead of returning a validation error.\n\n\
+## Fix\n\nReject empty email addresses before looking up the account. ==**Empty email returns a validation error.**==\n\n\
+## Verification\n\nAdd a regression test for empty email submission and re-run the login test suite. ==**The regression test passes.**==\n";
+
 const JAPANESE: &str = "# add-login\n\n\
 ## Intent\n\n会議の時間を決めるとき、参加者の予定が見えない。主催者が時間を選ぶあいだ、参加者の予定を表示する。\n\n\
 ## Desired outcome\n\n主催者は予定表を開くと、全員の予定が見える。 ==**予定の詳細は表示されない。**==\n\n\
@@ -246,6 +251,11 @@ fn breaking(rule: &str) -> Draft {
         "brief.chore-empty" => swapped(
             CHORE,
             "- Requests and responses stay byte-identical. ==**No behavior changes.**==",
+            "==**None.**==",
+        ),
+        "brief.fix-empty" => swapped(
+            FIX,
+            "Reject empty email addresses before looking up the account. ==**Empty email returns a validation error.**==",
             "==**None.**==",
         ),
         "brief.design-ref" => requiring(DESIGN),
@@ -479,7 +489,7 @@ fn gate_lint_03_each_brief_rule_answers_by_its_level() {
         .map(|spec| spec.id.as_str())
         .filter(|name| name.starts_with("brief.") || name.starts_with("prose."))
         .collect();
-    assert_eq!(rules.len(), 33);
+    assert_eq!(rules.len(), 34);
     let cases: Vec<(&str, &str)> = rules
         .iter()
         .flat_map(|rule| LEVELS.map(|level| (*rule, level)))

@@ -444,7 +444,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             let text = match chore_brief_text(&repo, change) {
                 Ok(text) => text,
                 Err(message) => {
-                    return crate::cli_error::refused("REVIEW_ARGUMENT_INVALID", message).field("CHANGE_ID").hint(atip::Hint::text("a change-level review is for a chore change whose brief is in the repository; review feature scenarios with `canon reviews scenario <SCENARIO_ID>...`")).emit(&cmd, args.json);
+                    return crate::cli_error::refused("REVIEW_ARGUMENT_INVALID", message).field("CHANGE_ID").hint(atip::Hint::text("a change-level review is for a chore or fix change whose brief is in the repository; review feature scenarios with `canon reviews scenario <SCENARIO_ID>...`")).emit(&cmd, args.json);
                 }
             };
             match crate::brief_bind::bind(&repo, &text) {
@@ -974,9 +974,9 @@ pub(crate) fn ensure_review_dir(ledger_root: &Path) -> Result<(), CliError> {
     }
 }
 
-/// The brief of the chore change `change` as it is now, for a change-level
-/// review to pin. A change with no brief in the repository, or a brief that
-/// is not a chore's, is refused with the reason.
+/// The brief of the chore or fix change `change` as it is now, for a change-level
+/// review to pin. A change with no brief in the repository, or a feature brief,
+/// is refused with the reason.
 fn chore_brief_text(repo: &Path, change: &ChangeId) -> Result<String, String> {
     let path = crate::brief::canon_brief(repo, change).ok_or_else(|| {
         format!(
@@ -991,9 +991,9 @@ fn chore_brief_text(repo: &Path, change: &ChangeId) -> Result<String, String> {
             path.display()
         )
     })?;
-    if !crate::brief_check::is_chore(&text) {
+    if !(crate::brief_check::is_chore(&text) || crate::brief_check::is_fix(&text)) {
         return Err(format!(
-            "change `{}` is not a chore: its brief does not mark it one, and a feature is reviewed per scenario",
+            "change `{}` is not a chore or fix: its brief does not mark it one, and a feature is reviewed per scenario",
             change.as_str()
         ));
     }

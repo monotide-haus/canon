@@ -24,6 +24,9 @@ pub enum Reason {
     /// The change is a chore: it has no scenario to tag, so it governs from
     /// the moment it is adopted.
     Chore,
+    /// The change is a fix: it has no feature flow to tag, so it governs from
+    /// the moment it is adopted.
+    Fix,
 }
 
 /// A subject's adopted changes sorted by how the subject-level brief rules
@@ -92,19 +95,21 @@ pub fn governing(
             .collect();
     let mut out = Governing::default();
     for change in changes {
-        let is_chore = || {
+        let brief_kind = || {
             canon_brief(repo, change)
                 .and_then(|path| canon_store::eio::read_to_string(path).ok())
-                .is_some_and(|text| crate::brief_check::is_chore(&text))
+                .map(|text| canon_ingest::brief::parse(&text).kind)
         };
         let reason = if tagged.contains(change) {
             Some(Reason::Tagged)
         } else if crate::change_state::has_any_approved(&ctx.change_states, change) {
             Some(Reason::Approved)
-        } else if is_chore() {
-            Some(Reason::Chore)
         } else {
-            None
+            match brief_kind() {
+                Some(canon_model::files::brief::Kind::Chore) => Some(Reason::Chore),
+                Some(canon_model::files::brief::Kind::Fix) => Some(Reason::Fix),
+                _ => None,
+            }
         };
         match reason {
             Some(reason) => out.governed.push((change.clone(), reason)),

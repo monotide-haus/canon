@@ -72,6 +72,7 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
             place,
             found,
             handed_stage.as_deref().or(args.stage.as_deref()),
+            &args.receiver,
             args.receipt.as_deref(),
         )?;
         let list = view::list(found);

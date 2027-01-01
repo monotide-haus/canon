@@ -232,7 +232,7 @@ pub(crate) fn summarize(
         subject.status,
         SubjectStatus::Building | SubjectStatus::Verifying
     ) {
-        for (change, scenarios, keys) in
+        for (change, _, scenarios, keys) in
             crate::reverify::chore_exemptions(repo, ctx, &derived.code_tree, subject)
         {
             if let Some(brief) = briefs

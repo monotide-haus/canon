@@ -226,7 +226,7 @@ delegation:
     acts: [brief-approve]       # one act per entry: brief-approve, finding-settle or workflow-retire (0.62)
     requires: clean-plan-review # or approver-reading (0.61.3); the key is required
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
-    kinds: [feature, chore]     # optional (0.53): the brief's kind
+    kinds: [feature, chore, fix] # optional (0.53; `fix` 0.84): the brief's kind
     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
     review_holds: this-text     # optional (0.68): or later-edits, a plan review then counts for later edits of the brief too
 ```
@@ -345,7 +345,7 @@ The scope keys limit which briefs an entry takes. An entry with none takes every
 line; a scope is not written in the line, the policy digest in it binds the scope. The keys are AND: the brief must be inside every
 key the entry has.
 
-- `kinds`: a non-empty list of `feature` and `chore`; the brief's kind (`kind:` in its frontmatter, `feature` without it) must be one
+- `kinds`: a non-empty list of `feature`, `chore` and `fix`; the brief's kind (`kind:` in its frontmatter, `feature` without it) must be one
   of them. Outside it the reason is `SCOPE_KINDS`.
 - `untouched`: a non-empty list of `deletion`, `contact`, `hands` and `money`; the brief's frontmatter `touches` (a list of the same four
   values, written by the planner and checked against the brief by the independent plan reviewer; `touches: []` says none of them)

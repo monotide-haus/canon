@@ -40,12 +40,14 @@ impl Role {
     }
 }
 
-/// What a change is: a `chore` changes how the subject is built or kept, never what it does.
+/// What a change is: a `chore` changes how the subject is built or kept, never what it does; a `fix` corrects broken
+/// behavior without introducing a new feature flow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Feature,
     Chore,
+    Fix,
 }
 
 impl Kind {
@@ -53,6 +55,7 @@ impl Kind {
         match self {
             Kind::Feature => "feature",
             Kind::Chore => "chore",
+            Kind::Fix => "fix",
         }
     }
 
@@ -60,6 +63,7 @@ impl Kind {
         match raw {
             "feature" => Some(Kind::Feature),
             "chore" => Some(Kind::Chore),
+            "fix" => Some(Kind::Fix),
             _ => None,
         }
     }
@@ -69,6 +73,7 @@ impl Kind {
         match self {
             Kind::Feature => &FEATURE_SECTIONS,
             Kind::Chore => &CHORE_SECTIONS,
+            Kind::Fix => &FIX_SECTIONS,
         }
     }
 }
@@ -191,6 +196,28 @@ pub const CHORE_SECTIONS: [SectionDef; 5] = [
     },
 ];
 
+/// The fix brief's sections, in order.
+pub const FIX_SECTIONS: [SectionDef; 3] = [
+    SectionDef {
+        key: "problem",
+        role: Role::Context,
+        heading: "Problem",
+        shipped_ko_heading: "",
+    },
+    SectionDef {
+        key: "fix",
+        role: Role::Normative,
+        heading: "Fix",
+        shipped_ko_heading: "",
+    },
+    SectionDef {
+        key: "verification",
+        role: Role::Normative,
+        heading: "Verification",
+        shipped_ko_heading: "",
+    },
+];
+
 /// The optional `## Materials` section (0.56): the sources a brief rests on, written last. It is in no kind's section
 /// list, so a brief without it is complete and no rule orders it; its links are what `briefs.require_refs.design`
 /// reads.
@@ -217,7 +244,7 @@ pub enum TouchEntry {
 #[serde(deny_unknown_fields)]
 #[schemars(title = "canon brief frontmatter (.canon/changes/<slug>/brief.md)")]
 pub struct BriefFrontmatter {
-    /// `chore` for a chore brief; a feature brief needs no `kind`.
+    /// `chore` or `fix` for a non-feature brief; a feature brief needs no `kind`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<Kind>,
     /// Findings of `canon briefs check` the brief waives, each with its reason.
@@ -325,13 +352,14 @@ pub fn frontmatter_keys() -> &'static [String] {
     &KEYS
 }
 
-/// The section set the template defines, as the schema's `x-canon-sections`: the headings of a feature brief and of a
-/// chore brief, in order, and the optional ones.
+/// The section set the template defines, as the schema's `x-canon-sections`: the headings of a feature brief, a
+/// chore brief, and a fix brief, in order, and the optional ones.
 pub fn sections_annotation() -> serde_json::Value {
     let headings = |defs: &[SectionDef]| defs.iter().map(|def| def.heading).collect::<Vec<_>>();
     serde_json::json!({
         "feature": headings(&FEATURE_SECTIONS),
         "chore": headings(&CHORE_SECTIONS),
+        "fix": headings(&FIX_SECTIONS),
         "optional": [MATERIALS.heading],
     })
 }
