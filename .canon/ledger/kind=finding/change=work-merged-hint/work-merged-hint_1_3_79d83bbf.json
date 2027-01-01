@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "merge-hint-plan-reviewer",
+    "role": "reviewer",
+    "session_id": "01a2d2c5-bf9a-7645-81eb-a652d41ff9e7"
+  },
+  "at": "2027-01-01T19:44:11.525613140Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "work-merged-hint",
+  "code_tree": "ef0b61d08f8b5f557ae12de83e0a2eedf8c09440",
+  "digest": "sha256:625c13b73a9b8ec8eeedd9e3c32c391274803f1d74e6194666353b1d34dadc69",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MB9CFASP5NSCH3EB0VRG7MF7",
+  "reviewed_sha": "2e01a211eaa753512a15bc87759136145e33b387",
+  "reviewer": "merge-hint-plan-reviewer",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Acceptance F3 'A fork's branch ... gives no hint' reads as absolute but F1 says 'Numbers and addresses match for a fork too'; say 'gives no hint by branch' so Target, Change and Text hints stay for fork pull requests.",
+  "worktree_dirty": false
+}

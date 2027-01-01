@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "merge-hint-plan-reviewer",
+    "role": "reviewer",
+    "session_id": "01a2d2c5-bf9a-7645-81eb-a652d41ff9e7"
+  },
+  "at": "2027-01-01T19:44:14.277460185Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "work-merged-hint",
+  "code_tree": "ef0b61d08f8b5f557ae12de83e0a2eedf8c09440",
+  "digest": "sha256:10d0894dfc06c88681e5f61dda133650bafd55ce9c40cd4a54085289cbfab1e7",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MB9CFASP5NSCH3EB0VRG7MF7",
+  "reviewed_sha": "2e01a211eaa753512a15bc87759136145e33b387",
+  "reviewer": "merge-hint-plan-reviewer",
+  "round": 1,
+  "schema": 3,
+  "seq": 8,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The issue also asks for change_shipped; 'A hint for a change that shipped' is out of scope without saying it stays open on the issue and that the pull request must not close it.",
+  "worktree_dirty": false
+}

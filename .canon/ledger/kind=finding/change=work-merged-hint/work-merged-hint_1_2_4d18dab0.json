@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "merge-hint-plan-reviewer",
+    "role": "reviewer",
+    "session_id": "01a2d2c5-bf9a-7645-81eb-a652d41ff9e7"
+  },
+  "at": "2027-01-01T19:44:11.043024978Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "work-merged-hint",
+  "code_tree": "ef0b61d08f8b5f557ae12de83e0a2eedf8c09440",
+  "digest": "sha256:f8fa4c918c7706c4f9dbb54601f2baf2bda9d76c29e1bc6c6948a7b7a9f05427",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MB9CFASP5NSCH3EB0VRG7MF7",
+  "reviewed_sha": "2e01a211eaa753512a15bc87759136145e33b387",
+  "reviewer": "merge-hint-plan-reviewer",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "F1 has no failure path for a heard merge that cannot be noted (works db busy, repository still filling, failed run): the delivery is already answered and marked seen and the merge task is not retried; say retry or log-and-lose.",
+  "worktree_dirty": false
+}

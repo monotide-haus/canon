@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "merge-hint-planner",
+    "role": "planner"
+  },
+  "at": "2027-01-01T19:37:12.231775332Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "digest": "sha256:86c2a729a1eb31570b98a7d8ee786238f93f925d932f3208c541905fbc36cd2b",
+  "domain": "planning",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "work-merged-hint",
+  "summary": "",
+  "title": "Say of an open work that its pull request was merged"
+}
