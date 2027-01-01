@@ -3083,6 +3083,52 @@ fn works_open_31_a_search_record_that_is_not_whole_or_late_for_the_work_is_refus
     shop.refused("ada", &call, "WORK_STATE_CONFLICT");
 }
 
+#[test]
+fn the_pages_of_a_list_are_the_whole_list_whatever_it_asks_for() {
+    let shop = shop();
+    let first = shop.opened("ada", &["design#login"]);
+    shop.opened("bo", &["design#payment"]);
+    let answer = format!("split:{first}");
+    shop.opened("ada", &["design#login", "--answer", &answer]);
+    for (asked, count) in [
+        (&[][..], 3),
+        (&["--work-state", "open"], 3),
+        (&["--mine"], 2),
+        (&["--item", "design#login"], 2),
+    ] {
+        let list = [&["works", "list"], asked].concat();
+        let whole = shop.ok("ada", &[&*list, &["--all"]].concat());
+        let whole = whole["works"].as_array().unwrap();
+        assert_eq!(whole.len(), count, "{asked:?}");
+        let (mut paged, mut cursor) = (Vec::new(), None::<String>);
+        loop {
+            let mut call = [&*list, &["--limit", "1"]].concat();
+            if let Some(cursor) = &cursor {
+                call.extend(["--cursor", cursor]);
+            }
+            let answer = shop.answer("ada", &call);
+            let page = &answer["meta"]["page"];
+            assert_eq!(
+                (&page["returned"], &page["total"]),
+                (&json!(1), &json!(count))
+            );
+            paged.extend(answer["data"]["works"].as_array().unwrap().clone());
+            assert!(paged.len() <= count, "{asked:?}: a cursor goes round");
+            match page["nextCursor"].as_str() {
+                Some(next) => cursor = Some(next.to_string()),
+                None => break,
+            }
+        }
+        let ids = |works: &[Value]| {
+            works
+                .iter()
+                .map(|work| work["id"].clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&paged), ids(whole), "{asked:?}");
+    }
+}
+
 /// The `version` of each work in the list, by its id.
 fn versions(shop: &Shop) -> BTreeMap<String, String> {
     let list = shop.ok("reader", &["works", "list", "--all"]);

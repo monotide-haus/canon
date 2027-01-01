@@ -25,14 +25,16 @@ use super::{get, notices, view};
 use crate::cli_error::CliError;
 use crate::roadmap::membership::Membership;
 
+/// Raised with every change of what `works get` shows of a work whose events, holder and items stay as they are. The version of
+/// canon is no part of a value: each release would have every board read every work again.
+const SHOWN_AS: u32 = 1;
 /// How many hexadecimal digits a value has.
 const DIGITS: usize = 16;
 
 /// Everything `works get` computes its answer from. What follows from the events alone is not named beside them.
 #[derive(Serialize)]
 struct Shown<'a> {
-    /// Another canon may show the same work in another way.
-    canon: &'static str,
+    form: u32,
     /// An event is never changed: its id says all of it, once it was read. The draft a work came with is in one.
     events: Vec<(String, &'static str)>,
     /// Who holds it, by which hold, since when and whether he is silent.
@@ -183,7 +185,7 @@ impl<'p> Versions<'p> {
             None => view::hold_ended(place, found)?,
         };
         let shown = Shown {
-            canon: env!("CARGO_PKG_VERSION"),
+            form: SHOWN_AS,
             events: events
                 .map(|event| (event.event_id.to_string(), event.content.name()))
                 .collect(),

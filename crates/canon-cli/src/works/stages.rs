@@ -1024,10 +1024,15 @@ fn evaluate_dispatch_inner(
     let receipt_sealed = if required_schemas.is_empty() {
         None
     } else {
+        // a later entry that fits the actor too is for others: the first is the actor's own
+        let of_stage = rule.and_then(|r| r.require_receipt_schema.as_deref());
+        let accepted: Vec<&str> = (required_receipt_schema.as_deref().into_iter())
+            .chain(of_stage)
+            .collect();
         Some(super::stage_receipt::sealed_stage_receipt_matches(
             found,
             &assigned.stage,
-            &required_schemas,
+            &accepted,
         ))
     };
     let max_rounds = rule.and_then(|r| r.max_rounds);

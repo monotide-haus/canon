@@ -37,6 +37,7 @@ fn text(bytes: &[u8]) -> String {
 
 fn git(repo: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
+        .args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"])
         .current_dir(repo)
         .args([
             "-c",

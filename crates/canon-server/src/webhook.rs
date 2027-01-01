@@ -120,6 +120,9 @@ struct Named {
 struct HeadRef {
     #[serde(rename = "ref", default)]
     git_ref: String,
+    /// Absent when the fork it came from is gone.
+    #[serde(default)]
+    repo: Option<Named>,
 }
 
 #[derive(Deserialize)]
@@ -276,9 +279,16 @@ fn tasks(repository: &Repository, event: &str, payload: &Payload) -> (Vec<Task>,
                 && let Some(pr) = payload.pull_request.as_ref().filter(|pr| pr.merged)
                 && let Some(rev) = pr.merge_commit_sha.as_deref()
             {
+                // the branch of a fork is not one of the repository, whatever its name says
+                let is_own = |head: &&HeadRef| {
+                    head.repo.as_ref().is_some_and(|named| {
+                        Repository::parse(&named.full_name).is_ok_and(|named| named == *repository)
+                    })
+                };
                 let head_branch = pr
                     .head
                     .as_ref()
+                    .filter(is_own)
                     .map(|head| head.git_ref.clone())
                     .filter(|name| !name.is_empty());
                 tasks.extend(pull_merged_task(repository, pr.number, rev, head_branch));
@@ -338,5 +348,43 @@ impl Hook for Webhook {
             headers: answered,
             body: Body::Bytes(body.to_string().into_bytes()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_merged_pull_request_tells_its_branch_unless_it_is_of_a_fork() {
+        let repository = Repository::parse("acme/widget").unwrap();
+        let told = |head_repository: serde_json::Value| {
+            let payload: Payload = serde_json::from_value(json!({
+                "action": "closed",
+                "repository": {"full_name": "Acme/Widget"},
+                "pull_request": {
+                    "number": 7,
+                    "merged": true,
+                    "merge_commit_sha": "a".repeat(40),
+                    "head": {"ref": "feat/line", "repo": head_repository},
+                },
+            }))
+            .unwrap();
+            let (tasks, _) = tasks(&repository, "pull_request", &payload);
+            tasks
+                .into_iter()
+                .find_map(|task| match task {
+                    Task::PullMerged { head_branch, .. } => Some(head_branch),
+                    _ => None,
+                })
+                .expect("the merge is told")
+        };
+        assert_eq!(
+            told(json!({"full_name": "Acme/Widget"})).as_deref(),
+            Some("feat/line")
+        );
+        assert_eq!(told(json!({"full_name": "someone/widget"})), None);
+        // the fork is gone
+        assert_eq!(told(serde_json::Value::Null), None);
     }
 }

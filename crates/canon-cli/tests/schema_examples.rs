@@ -197,6 +197,7 @@ fn fixture(home: &Path) -> TempDir {
         &["commit", "-q", "--allow-empty", "-m", "x"],
     ] {
         let out = Command::new("git")
+            .args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"])
             .args(args)
             .current_dir(repo)
             .output()

@@ -786,6 +786,7 @@ const LOCK: &str = ".canon/skills/.install-lock.json";
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
+        .args(["-c", "gc.auto=0", "-c", "maintenance.auto=false"])
         .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
         .args(args)
         .current_dir(dir)

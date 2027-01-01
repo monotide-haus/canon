@@ -321,6 +321,16 @@ pub(crate) fn is_table_separator(cells: &[String]) -> bool {
         })
 }
 
+/// Whether the text after a ground in a `supersedes` cell narrows it to a part, as in `ADR-002: the limit check only`. The rest
+/// of such a ground still stands.
+fn names_a_part(after: &str) -> bool {
+    after
+        .trim_start_matches(['`', '*', ')', ']', ' '])
+        .strip_prefix([':', '：'])
+        // a date after the colon says when, not which part
+        .is_some_and(|part| part.trim_start().starts_with(char::is_alphabetic))
+}
+
 fn is_tracking_placeholder_id(id: &str) -> bool {
     let upper = id.to_ascii_uppercase();
     upper.starts_with("TBR-") || upper.starts_with("TBD-")
@@ -845,6 +855,7 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
                     let old_ids: Vec<String> = rx
                         .ground_id
                         .find_iter(sup_cell)
+                        .filter(|m| !names_a_part(&sup_cell[m.end()..]))
                         .map(|m| m.as_str().to_string())
                         .collect();
                     let row_new_id = cells
@@ -978,7 +989,7 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
                             excerpt: trim_excerpt(lines[line_no - 1]),
                             matched: Some(id.clone()),
                             message: format!("cited ground `{id}` was superseded by `{replacement}`"),
-                            hint: format!("review this decision against `{replacement}` and update the ground ID"),
+                            hint: format!("review this decision against `{replacement}` and update the ground ID; when only a part of `{id}` was superseded, write `{id}: <the part>` in the supersedes cell"),
                         });
                     }
                 }
@@ -1354,6 +1365,41 @@ This sentence mentions WIP and 구현됨 in prose, which is not scanned by word 
             .collect();
         assert_eq!(sup.len(), 1, "{sup:#?}");
         assert!(sup[0].message.contains("ADR-002"));
+    }
+
+    #[test]
+    fn a_ground_superseded_in_one_part_still_stands() {
+        let superseded = |cell: &str| {
+            let table = format!(
+                "| Decision | Reason | Actor | Ground | Supersedes |\n| --- | --- | --- | --- | --- |\n\
+                 | Require MFA after login | Security baseline | operator | `ADR-001` | |\n\
+                 | Limit tries | Abuse | operator | `ADR-003` | {cell} |\n"
+            );
+            let start = CLEAN_CHAPTER.find("| Decision |").unwrap();
+            let end = CLEAN_CHAPTER.find("### Contracts").unwrap();
+            let chapter = [&CLEAN_CHAPTER[..start], &table, "\n", &CLEAN_CHAPTER[end..]].concat();
+            let report =
+                check_design_doc("docs/01-login.md", &chapter, &DesignDocOptions::default());
+            let of_rule = |found: &&DesignDocFinding| found.rule == RULE_SUPERSEDED_GROUND;
+            report.findings.iter().filter(of_rule).count()
+        };
+        for whole in [
+            "`ADR-001`",
+            "ADR-001",
+            "ADR-001 (replaced)",
+            "`ADR-001`:",
+            "ADR-001: 2026-12-01",
+            "ADR-001, ADR-002: the limit",
+        ] {
+            assert_eq!(superseded(whole), 1, "{whole}");
+        }
+        for part in [
+            "ADR-001: the limit check only",
+            "`ADR-001`: 한도 검사만",
+            "ADR-002, ADR-001: the limit",
+        ] {
+            assert_eq!(superseded(part), 0, "{part}");
+        }
     }
 
     #[test]

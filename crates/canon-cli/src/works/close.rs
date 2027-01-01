@@ -965,10 +965,25 @@ fn check_repo_changes_started(
     Ok(any_started)
 }
 
+/// The repository a reference is of: of `<owner>/<name>#<number>`, of `<owner>/<name>@<commit>`, and of an address on github.com.
+fn repository_of(reference: &str) -> Option<String> {
+    if let Some(item) = ItemRef::issue(reference) {
+        return Some(item.repository);
+    }
+    if is_qualified_commit(reference) {
+        return reference.split_once('@').map(|(name, _)| name.to_string());
+    }
+    let path = reference.strip_prefix("https://github.com/")?;
+    let mut parts = path.split(['/', '?', '#']);
+    let name = format!("{}/{}", parts.next()?, parts.next()?);
+    is_repository(&name).then_some(name)
+}
+
 /// Other covered repositories referenced by a work's `for_repositories`, targets, or delivered PRs/commits.
 fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]) -> Vec<String> {
     let mut repos = Vec::new();
     let mut push = |name: &str| {
+        let name = name.strip_suffix(".git").unwrap_or(name);
         if !name.is_empty()
             && !name.eq_ignore_ascii_case("none")
             && !name.eq_ignore_ascii_case(&place.here)
@@ -983,12 +998,8 @@ fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]
     for result in results {
         match &result.is {
             ResultPlace::Reference(value) | ResultPlace::Decision(value) => {
-                if let Some(item) = ItemRef::issue(value) {
-                    push(&item.repository);
-                } else if is_qualified_commit(value)
-                    && let Some((repo, _)) = value.split_once('@')
-                {
-                    push(repo);
+                if let Some(repository) = repository_of(value) {
+                    push(&repository);
                 }
             }
             _ => {}
@@ -1008,14 +1019,52 @@ fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]
     repos
 }
 
+/// The repositories a work of a hub without code is delivered in, when none of them asks for a workflow: each either does not
+/// set `workflows.required: true` or is none that the caller may read on this server. Of the two last nothing tells them
+/// apart. Empty when one asks, and when the work names none or has code of which nobody can say where it is.
+fn repositories_without_workflows(
+    place: &Place,
+    opening: &WorkOpening,
+    results: &[WorkResult],
+) -> Result<Vec<String>, CliError> {
+    let is_code_of_nowhere = |result: &WorkResult| {
+        result.row == Deliverable::Code
+            && match &result.is {
+                ResultPlace::PassedTo(_) => false,
+                ResultPlace::Reference(value) => repository_of(value).is_none(),
+                _ => true,
+            }
+    };
+    if results.iter().any(is_code_of_nowhere) {
+        return Ok(Vec::new());
+    }
+    let repositories = referenced_repos(place, opening, results);
+    for name in &repositories {
+        let mut readable = place.covered.iter().filter(|held| held.readable);
+        let asks = match readable.find(|held| held.name.eq_ignore_ascii_case(name)) {
+            Some(held) => match held.path.as_deref() {
+                Some(path) => crate::workflow::define::config(path)?.required,
+                None => true,
+            },
+            None => false,
+        };
+        if asks {
+            return Ok(Vec::new());
+        }
+    }
+    Ok(repositories)
+}
+
 /// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
 /// when `canon.yaml` sets `workflows.required: true` (0.77.1), plus structural `fix`-vs-new-feature guard (0.79).
 ///
 /// Supports cross-repo workflow verification via `--change <owner>/<repo>:<slug>` and automatic target-repo
-/// resolution when closing works in a records-only hub repository (`without_code`) (0.83).
+/// resolution when closing works in a records-only hub repository (`without_code`) (0.83). Such a hub asks for a workflow
+/// only where a repository the work is delivered in asks for one.
 ///
 /// Returns `Ok(None)` when allowed normally, `Ok(Some(warning))` when the work was opened before
-/// `workflows.works_since` and closes with `workflow_unstarted: true` recorded, or `Err` when refused.
+/// `workflows.works_since` or no repository it is delivered in asks for a workflow, and closes with
+/// `workflow_unstarted: true` recorded, or `Err` when refused.
 fn check_workflow_started(
     place: &Place,
     found: &Found,
@@ -1094,6 +1143,18 @@ fn check_workflow_started(
                     return Ok(None);
                 }
             }
+        }
+        let without = if args.change.is_none() {
+            repositories_without_workflows(place, opening, results)?
+        } else {
+            Vec::new()
+        };
+        if !without.is_empty() {
+            return Ok(Some(format!(
+                "no workflow applied to work {}: `{}` sets no `workflows.required: true`, or is none you may read on this server, so closing proceeds and records `workflow_unstarted: true`",
+                found.id,
+                without.join("`, `")
+            )));
         }
     }
 
@@ -1338,7 +1399,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             "WORKFLOW_REQUIRED",
             Some("/change"),
             format!(
-                "work {} closed without a started workflow (opened before `workflows.works_since`, `workflow_unstarted: true`)",
+                "work {} closed without a started workflow (`workflow_unstarted: true`)",
                 found.id
             ),
         );

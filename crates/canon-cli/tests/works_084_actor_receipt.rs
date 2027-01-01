@@ -388,3 +388,70 @@ fn actor_scoped_receipt_schema_separates_final_and_provisional_and_blocks_cross_
         ".canon/schemas/approval-final.schema.json"
     );
 }
+
+#[test]
+fn a_receipt_of_the_schema_of_the_stage_lets_every_allowed_actor_claim_it() {
+    let repo = setup_screen_repo();
+    let config = repo.path().join("canon.yaml");
+    let text = fs::read_to_string(&config).expect("read canon.yaml");
+    let of_alice = r#"          require_receipt_schema_by_actor:
+            - actor: "(?:person:)?alice"
+              schema: .canon/schemas/approval-final.schema.json
+"#;
+    assert!(text.contains(of_alice));
+    let of_stage = r"          require_receipt_schema: .canon/schemas/approval-final.schema.json
+          require_receipt_schema_by_actor:
+";
+    fs::write(&config, text.replace(of_alice, of_stage)).expect("write canon.yaml");
+    git(repo.path(), &["commit", "-qam", "one schema for the stage"]);
+
+    let receipt = repo.path().join("final.json");
+    let approval = json!({"mode": "final", "ticketRef": "TICKET-101", "summary": "Approved"});
+    fs::write(&receipt, approval.to_string()).expect("write final.json");
+    let work = open_screen_work(repo.path(), "design#home", "person:alice", "ses-d1");
+    let handover = repo.path().join("handover.md");
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "hand",
+            &work,
+            "--receiver",
+            "person:alice",
+            "--stage",
+            "approval",
+            "--receipt",
+            receipt.to_str().expect("path"),
+            "--file",
+            handover.to_str().expect("path"),
+            "--actor",
+            "agent:designer",
+            "--session",
+            "ses-d1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+
+    let asked = [
+        "works",
+        "check-dispatch",
+        &work,
+        "--receiver",
+        "agent:delegate",
+    ];
+    let (code, body) = run_json(repo.path(), &asked);
+    assert_eq!(code, 0, "{body:#}");
+    assert_eq!(body["data"]["receiptSealed"], true, "{body:#}");
+    assert_eq!(body["data"]["allowed"], true, "{body:#}");
+    let claim = [
+        "works",
+        "claim",
+        &work,
+        "--actor",
+        "agent:delegate",
+        "--session",
+        "ses-del",
+    ];
+    let (code, body) = run_json(repo.path(), &claim);
+    assert_eq!(code, 0, "{body:#}");
+}
