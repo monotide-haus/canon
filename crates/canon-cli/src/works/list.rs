@@ -22,7 +22,7 @@ use super::{
 use crate::cli::works::{StateArg, WorkListArgs};
 use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
-use crate::paging::PageMeta;
+use crate::paging::{Page, PageMeta, paginate};
 use crate::roadmap::membership::Roadmaps;
 
 fn state_of(wanted: StateArg) -> WorkState {
@@ -53,9 +53,7 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta, String), CliEr
     crate::paging::resume("works list", &page)?;
     let caller = reader();
     let mut place = Place::enter_without_items(&resolve_repo_root(&args.repo), caller.as_ref())?;
-    let works = listed(&place, caller.as_ref(), args)?;
-    let (works, meta) =
-        crate::paging::paginate("works list", works, |listed| listed.work.id.clone(), &page)?;
+    let (works, meta) = listed(&place, caller.as_ref(), args, &page)?;
     let here = place.here.clone();
     place.answered()?;
     Ok((
@@ -144,9 +142,18 @@ pub(crate) fn is_work_ready(found: &Found, blocked_targets: &HashSet<(String, St
     !is_blocked
 }
 
-/// Keys of works visible in `place.here`: works recorded in `place.here` plus works in readable covered repositories
+/// The row of a work whose events are not read yet.
+struct Row {
+    key: i64,
+    id: String,
+    repository: String,
+}
+
+/// Works visible in `place.here`: works recorded in `place.here` plus works in readable covered repositories
 /// whose targets, `for_repositories`, or direct `milestones` reference `place.here`.
-fn visible_work_keys(place: &Place, state: Option<&str>) -> Result<Vec<i64>, CliError> {
+///
+/// A private work of another repository that the caller may not read is none of them, so that no list tells of it.
+fn visible_works(place: &Place, state: Option<&str>) -> Result<Vec<Row>, CliError> {
     let conn = place.db.conn();
     let sql = |error: rusqlite::Error| db_error(&error.into());
     let readable: Vec<&str> = place
@@ -157,7 +164,7 @@ fn visible_work_keys(place: &Place, state: Option<&str>) -> Result<Vec<i64>, Cli
         .collect();
     let readable_json = serde_json::Value::from(readable.as_slice()).to_string();
     conn.prepare_cached(
-        "SELECT DISTINCT work.key, work.opened_at
+        "SELECT DISTINCT work.key, work.id, repository.name, work.private, work.opened_at
          FROM work
          JOIN repository ON repository.id = work.repository
          WHERE (?2 IS NULL OR work.state = ?2)
@@ -175,18 +182,51 @@ fn visible_work_keys(place: &Place, state: Option<&str>) -> Result<Vec<i64>, Cli
          ORDER BY work.opened_at DESC, work.key DESC",
     )
     .and_then(|mut stmt| {
-        let rows = stmt.query_map(params![place.here, state, readable_json], |row| row.get(0))?;
-        rows.collect()
+        let rows = stmt.query_map(params![place.here, state, readable_json], |row| {
+            let private: bool = row.get(3)?;
+            let row = Row {
+                key: row.get(0)?,
+                id: row.get(1)?,
+                repository: row.get(2)?,
+            };
+            let hidden = private && !place.may_write(&row.repository);
+            Ok((row.repository == place.here || !hidden).then_some(row))
+        })?;
+        rows.filter_map(Result::transpose).collect()
     })
     .map_err(sql)
 }
 
-/// The works `args` asks for, all of one moment.
+/// The works a question of the database names. It may name more than are asked for, never fewer.
+fn named(
+    place: &Place,
+    query: &str,
+    with: impl rusqlite::Params,
+) -> Result<HashSet<i64>, CliError> {
+    place
+        .db
+        .conn()
+        .prepare_cached(query)
+        .and_then(|mut found| found.query_map(with, |row| row.get(0))?.collect())
+        .map_err(|error| db_error(&error.into()))
+}
+
+/// The page of the works `args` asks for, all of one moment. To read a work costs all its events, so only those are read that
+/// the database cannot leave out.
 fn listed(
     place: &Place,
     caller: Option<&Caller>,
     args: &WorkListArgs,
-) -> Result<Vec<WorkListed>, CliError> {
+    page: &Page,
+) -> Result<(Vec<WorkListed>, PageMeta), CliError> {
+    let cut = |works| {
+        paginate(
+            "works list",
+            works,
+            |listed: &WorkListed| listed.work.id.clone(),
+            page,
+        )
+    };
     let conn = place.db.conn();
     let _moment = one_moment(conn)?;
     let held =
@@ -226,12 +266,48 @@ fn listed(
             Some(StateArg::Closed | StateArg::Withdrawn)
         )
     {
-        return Ok(Vec::new());
+        return cut(Vec::new());
     }
     // only an open work can be ready or done already: the others are not read for it
     let state = args.work_state.map(|state| state_of(state).as_str());
     let state = state.or((args.already_done || args.ready).then_some("open"));
-    let keys = visible_work_keys(place, state)?;
+    let mut rows = visible_works(place, state)?;
+    if let Some(held) = &held {
+        rows.retain(|row| row.repository == place.here && held.contains(&row.id));
+    }
+    if let Some(item) = &item {
+        let about = named(
+            place,
+            "SELECT work FROM target WHERE repository = ?1 AND item = ?2",
+            [&item.repository, &item.item],
+        )?;
+        rows.retain(|row| about.contains(&row.key));
+    }
+    if !args.directive.is_empty() {
+        let numbers = serde_json::Value::from(args.directive.as_slice()).to_string();
+        let answering = named(
+            place,
+            "SELECT work FROM directive WHERE number IN (SELECT value FROM json_each(?1))",
+            [numbers],
+        )?;
+        rows.retain(|row| answering.contains(&row.key));
+    }
+    // what the events alone say decides whether a work is wanted; without such a question the page is known before they are read
+    let asks_the_events = item.is_some()
+        || !args.directive.is_empty()
+        || !args.for_repository.is_empty()
+        || !args.milestone.is_empty()
+        || args.receiver.is_some()
+        || args.unread_separate
+        || args.search_not_given
+        || args.already_done
+        || args.ready;
+    let (rows, known) = if asks_the_events {
+        (rows, None)
+    } else {
+        let (rows, meta) = paginate("works list", rows, |row| row.id.clone(), page)?;
+        (rows, Some(meta))
+    };
     let blocked_targets = if args.ready {
         Some(standing_blocked_targets(place)?)
     } else {
@@ -248,13 +324,16 @@ fn listed(
         .iter()
         .map(|wanted| roadmaps.wanted(wanted))
         .collect::<Result<_, _>>()?;
-    for key in keys {
-        let found = find::load(place, key)?;
-        // Never leak private works from another repository into this repository's cross-repo listing.
-        if found.repository != place.here && found.hidden {
-            continue;
-        }
+    for row in rows {
+        let found = find::load(place, row.key)?;
         let opening = found.work.opening().map(|(_, opening)| opening);
+        let is_for = |wanted: &String| match found.work.for_repositories() {
+            Some([]) => wanted == NONE,
+            Some(repositories) => repositories.contains(wanted),
+            None => *wanted == found.repository,
+        };
+        let repositories = &args.for_repository;
+        // the database knows more of a private work than the caller may be told
         let is_about = |item: &ItemRef| {
             opening.is_some_and(|opening| {
                 opening
@@ -263,16 +342,7 @@ fn listed(
                     .any(|target| ItemRef::parse(target, &found.repository) == *item)
             })
         };
-        let is_for = |wanted: &String| match found.work.for_repositories() {
-            Some([]) => wanted == NONE,
-            Some(repositories) => repositories.contains(wanted),
-            None => *wanted == found.repository,
-        };
-        let repositories = &args.for_repository;
-        let wanted = held
-            .as_ref()
-            .is_none_or(|held| found.repository == place.here && held.contains(&found.id))
-            && item.as_ref().is_none_or(is_about)
+        let wanted = item.as_ref().is_none_or(is_about)
             && (args.directive.is_empty() || {
                 let mut answered = found.work.directives();
                 answered.any(|number| args.directive.iter().any(|wanted| wanted == number))
@@ -334,7 +404,10 @@ fn listed(
             search_not_given: event::assigned(found.work.unsearched()),
         });
     }
-    Ok(works)
+    match known {
+        Some(meta) => Ok((works, meta)),
+        None => cut(works),
+    }
 }
 
 /// One work read from a single SQLite snapshot for `canon board`.
@@ -350,16 +423,13 @@ pub(crate) struct BoardWorkRow {
 pub(crate) fn all_for_board(place: &Place) -> Result<Vec<BoardWorkRow>, CliError> {
     let conn = place.db.conn();
     let _moment = one_moment(conn)?;
-    let keys = visible_work_keys(place, None)?;
+    let listed = visible_works(place, None)?;
     let mut roadmaps = Roadmaps::new(place);
     let leftovers = Leftovers::new(place);
     let drafts = view::saved_drafts(place).map_err(|error| db_error(&error))?;
-    let mut rows = Vec::with_capacity(keys.len());
-    for key in keys {
-        let found = find::load(place, key)?;
-        if found.repository != place.here && found.hidden {
-            continue;
-        }
+    let mut rows = Vec::with_capacity(listed.len());
+    for row in listed {
+        let found = find::load(place, row.key)?;
         let membership = if found.hidden {
             crate::roadmap::membership::Membership::default()
         } else {
@@ -475,6 +545,7 @@ mod tests {
         let WorkCommand::List(args) = line.command else {
             panic!("it is a list");
         };
+        let page = args.page.page();
         // on a server every run uses the file itself, as this place does from here on; without one a read has a copy of it
         let mut place = Place::enter(repo, None).unwrap();
         place.settle().unwrap();
@@ -493,7 +564,7 @@ mod tests {
                 }
             });
             let answers = (0..100)
-                .map(|_| listed(&place, None, &args).map(|works| works.len()))
+                .map(|_| listed(&place, None, &args, &page).map(|(works, _)| works.len()))
                 .collect();
             is_over.store(true, Ordering::Relaxed);
             writer.join().unwrap();
