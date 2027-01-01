@@ -2,6 +2,21 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.4 (2027-01-02)
+
+Embed estimation calibration directly into `canon board` and `/web/api/portfolio/board`, automatically measure direct active duration and token actuals from read-only ClickHouse gateway request logs on `works.close`, unify plan-vs-actual burn-up and calibration views into the single tracking dashboard screen, and include `canon docs number` with its `unchanged` idempotency report.
+
+### Added
+
+- `canon board` & `/web/api/portfolio/board`: embed per-class estimation calibration (`calibration`), milestone on-time/delay/missing-estimate rollups (`milestones`), open unestimated work alerts (`alerts.unestimatedOpen`), and item-counted daily burn-up snapshots (`doneAt`), including cross-repository `for:` calibration aggregation. Default portfolio web board window is `7d` (`?since=7d`).
+- `canon-server` ClickHouse actuals reader (`crates/canon-server/src/actuals.rs`, `config.rs`, `deploy/chart/canon-remote`): optional read-only `settings.actuals` + `secrets.actuals` configuration that queries explicit gateway request-log columns on `works.close`, merges contiguous active intervals (gap <= 5 min), records conserved `tokensIn` / `tokensTotal` with `attributionMethod: "direct"`, omits actuals on zero matched rows, and fails open on telemetry unavailability.
+- `packages/dashboard`: add `PlanActualOverview` (planned vs. actual burn-up chart, milestone progress cards, unestimated alert banner) and `CalibrationSection` (per-class sample count, median scale factor, p50–p90 range, bias, and status badges) to the single tracking screen without exposing monetary cost or ranking owners.
+- `canon docs number` (`#559`, `#560`): automatic `TBR-NN` numbering, tracking table generation, and `unchanged` idempotency field.
+
+### Rollback
+
+- Ledger records remain append-only and backward-compatible for reads. To roll back `canon-server`, remove `settings.actuals` / `secrets.actuals` if desired and pin `0.85.3` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.3`.
+
 ## 0.85.3 (2027-01-01)
 
 Restore the bound `report.dashboard.24` test case names in `packages/dashboard/test/design.test.ts` while adding a separate `--strict` regression test so `canon gate check` passes with zero `stale-evidence` violations, and re-bless release metadata and conformance expectations for `0.85.3` (publishing all `0.85.1`–`0.85.3` fixes together: parallel check-run workers, fail-open directive verifier, warm cross-repo works snapshot serving, pre-cutoff `works_since` earliest-activity timestamp, and strict dashboard `rhei lint`).
