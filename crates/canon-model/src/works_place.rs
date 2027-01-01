@@ -33,6 +33,10 @@ pub struct WorksPlace {
     /// The sessions that called the server since it last handed them on, for the run to note.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub seen: Vec<SeenSession>,
+    /// Whether the database holds the records and the code of `here` as they are while the run reads them, so that it looks for
+    /// nothing that changed there. Never said to a run that writes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_current: bool,
     /// Whether the run ends its stderr with a [`WorksNote`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub asks: bool,

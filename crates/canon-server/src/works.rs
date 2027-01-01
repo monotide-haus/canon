@@ -92,6 +92,8 @@ struct Reading {
     indexed: bool,
     /// Why the last run did not.
     failed: Option<&'static str>,
+    /// How many runs go on that may leave something else of this repository in the database than its records say.
+    apart: usize,
 }
 
 impl Reading {
@@ -233,6 +235,7 @@ impl Works {
             repositories,
             repeat: false,
             seen: self.not_noted(),
+            is_current: false,
             asks: true,
         }
     }
@@ -492,10 +495,32 @@ impl Works {
         outcome
     }
 
-    /// What the database holds of `repository` may differ from its records: a run about works wrote there, or read it at another
-    /// commit. It is read again, and nobody waits for that.
+    /// A run about works begins that writes in `repository` or reads it at another commit: [`Works::moved`] follows it.
+    pub(crate) fn moves(&self, repository: &Repository) {
+        let mut readings = self.readings();
+        readings.entry(repository.clone()).or_default().apart += 1;
+    }
+
+    /// What the database holds of `repository` may differ from its records, since the run that [`Works::moves`] named ended. It
+    /// is read again, and nobody waits for that.
     pub(crate) fn moved(self: &Arc<Self>, repository: &Repository) {
         self.ask_with(repository, true);
+        if let Some(reading) = self.readings().get_mut(repository) {
+            reading.apart = reading.apart.saturating_sub(1);
+        }
+    }
+
+    /// Whether the database holds the records and the code of `repository` as they are, so that a run need not look for what
+    /// changed. For one who keeps the writes of the repository out while he asks and while that run goes on.
+    pub(crate) fn is_current(&self, repository: &Repository) -> bool {
+        let held = {
+            let readings = self.readings();
+            let settled = readings
+                .get(repository)
+                .filter(|reading| !reading.running && reading.apart == 0);
+            settled.and_then(|reading| reading.held.clone())
+        };
+        held.is_some_and(|held| self.key(repository).is_ok_and(|(key, _)| key == held))
     }
 
     /// A write that said nothing of works went into `repository`, or its code was fetched. When that moved what the database is
@@ -693,6 +718,7 @@ pub(crate) fn run_in(
         }],
         repeat: false,
         seen: Vec::new(),
+        is_current: false,
         asks: false,
     };
     let mut environment = own_environment();
@@ -853,6 +879,7 @@ fn copy_whole(
         repositories: Vec::new(),
         repeat: false,
         seen: Vec::new(),
+        is_current: false,
         asks: false,
     };
     run_machine(

@@ -122,18 +122,6 @@ pub(crate) fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbE
     Ok(unanswered)
 }
 
-/// Whether an event of a private work could not be read. It may come back, and nothing in the records says so then.
-fn misses_a_private_event(place: &Place) -> Result<bool, DbError> {
-    if place.private.is_none() {
-        return Ok(false);
-    }
-    Ok(place
-        .db
-        .conn()
-        .prepare_cached("SELECT EXISTS (SELECT 1 FROM work JOIN event ON event.work = work.key WHERE work.private AND json_extract(event.body, '$.event') = 'private')")?
-        .query_row([], |row| row.get(0))?)
-}
-
 /// What the answer about `found` stands on beside the records and the code of this repository; `None` when it is for this call
 /// alone. `looked_at` are the items whose works were looked at beside its own, and `all_works` whether that was not all.
 fn ground(
@@ -144,7 +132,7 @@ fn ground(
     (mut looked_at, all_works): (BTreeSet<String>, bool),
     roadmaps: BTreeSet<String>,
 ) -> Result<Option<AnswerGround>, DbError> {
-    if place.has_told() || misses_a_private_event(place)? {
+    if place.has_told() || place.misses_a_private_event()? {
         return Ok(None);
     }
     let targets = found.work.opening().into_iter();

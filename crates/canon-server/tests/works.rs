@@ -784,6 +784,39 @@ fn another_repository_is_read_again_when_its_works_or_items_moved_and_not_for_a_
 }
 
 #[test]
+fn a_read_looks_for_changed_works_only_while_the_database_may_lag_behind_the_records() {
+    let world = World::new();
+    let first = world.open("standing#branches", "k1");
+    // whether the list was told that nothing changed, and the works it names
+    let list = || {
+        world.told();
+        let listed = world.ok("works.list", json!({}), Call::default());
+        let told = world.told();
+        let (_, place) = told
+            .iter()
+            .find(|(command, _)| command == "works list")
+            .unwrap();
+        let works = listed["data"]["works"].as_array().unwrap();
+        let ids: BTreeSet<String> = works
+            .iter()
+            .map(|work| work["id"].as_str().unwrap().to_string())
+            .collect();
+        (place.is_current, ids)
+    };
+    until("the database is as the records are", || list().0);
+    assert_eq!(list(), (true, BTreeSet::from([first.clone()])));
+
+    world.hold("index", true);
+    let second = world.open("standing#issues", "k2");
+    world.until_held();
+    let both = BTreeSet::from([first, second]);
+    assert_eq!(list(), (false, both.clone()), "it is not read again yet");
+    world.hold("index", false);
+    until("the database is as the records are", || list().0);
+    assert_eq!(list(), (true, both));
+}
+
+#[test]
 fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_private_work() {
     let world = World::new();
     let call = |key| Call {
