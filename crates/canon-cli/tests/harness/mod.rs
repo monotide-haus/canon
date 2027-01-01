@@ -889,7 +889,7 @@ pub fn story_argv(name: &str) -> Vec<String> {
 /// Prepare actual report and backup inputs used by the published examples.
 pub fn prepare_report_example(repo: &Path, home: &Path, operation: &str) {
     match operation {
-        "docs.check" | "docs.number" => {
+        "docs.number" => {
             put(
                 repo,
                 "docs/01-design.md",
