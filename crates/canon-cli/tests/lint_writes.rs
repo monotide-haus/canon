@@ -964,6 +964,22 @@ fn follows(base: &Path, case: &Write, level: &str) {
     let out = (case.run)(repo);
     let after = store(repo);
     if level == "error" {
+        if case.rule == "review-rounds" {
+            assert!(out.status.success(), "{what}: {}", text(&out));
+            assert!(before != after, "{what}: over-cap round is recorded");
+            let body = json_of(&out);
+            let warned = body["meta"]["warnings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|warning| warning["code"] == "REVIEW_ROUND_OVER_CAP");
+            assert!(warned, "{what}: expected REVIEW_ROUND_OVER_CAP: {body}");
+            assert!(
+                !cap_violations(repo).is_empty(),
+                "{what}: progression gate must still report review-round-cap"
+            );
+            return;
+        }
         let (exit, code, _) = refusal(&out);
         assert_eq!(
             (exit, code.as_str()),
@@ -1118,22 +1134,23 @@ fn cap_violations(repo: &Path) -> Vec<Value> {
         .collect()
 }
 
-fn refused_past_the_cap(repo: &Path, change: &str, n: u32) {
+fn warned_past_the_cap(repo: &Path, change: &str, n: u32) {
     let before = store(repo);
     let out = round(repo, change, n);
-    assert_eq!(
-        refusal(&out),
-        (
-            Some(2),
-            "REVIEW_ROUND_CONFLICT".to_string(),
-            "OVER_CAP".to_string()
-        ),
-        "{change} round {n}: {}",
-        text(&out)
-    );
+    assert!(out.status.success(), "{change} round {n}: {}", text(&out));
     assert!(
-        before == store(repo),
-        "{change} round {n}: nothing is written"
+        before != store(repo),
+        "{change} round {n}: over-cap round must be written"
+    );
+    let body = json_of(&out);
+    let warned = body["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|warning| warning["code"] == "REVIEW_ROUND_OVER_CAP" && warning["field"] == "/round");
+    assert!(
+        warned,
+        "{change} round {n}: expected REVIEW_ROUND_OVER_CAP warning: {body}"
     );
 }
 
@@ -1147,10 +1164,12 @@ fn policy_lint_01_a_cap_turned_on_holds_only_what_comes_after() {
     assert_eq!(cap_violations(repo), Vec::<Value>::new());
     create_change(repo, "b");
     rounds(repo, "b", 3);
-    refused_past_the_cap(repo, "b", 4);
+    warned_past_the_cap(repo, "b", 4);
+    assert_eq!(cap_violations(repo).len(), 1);
+    assert_eq!(cap_violations(repo)[0]["subject"], "b#plan.4");
 }
 
-/// policy.lint.05: a policy nobody approved judges the write of now and no earlier record.
+/// policy.lint.05: a policy nobody approved warns on new over-cap rounds and judges no earlier one.
 #[test]
 fn policy_lint_05_an_unapproved_cap_refuses_new_rounds_and_judges_no_earlier_one() {
     let dir = base();
@@ -1159,8 +1178,13 @@ fn policy_lint_05_an_unapproved_cap_refuses_new_rounds_and_judges_no_earlier_one
     create_change(repo, "b");
     write(repo, POLICY_FILE, CAP);
     rounds(repo, "b", 3);
-    refused_past_the_cap(repo, "b", 4);
-    assert_eq!(cap_violations(repo), Vec::<Value>::new());
+    warned_past_the_cap(repo, "b", 4);
+    assert!(
+        !cap_violations(repo)
+            .iter()
+            .any(|v| v["subject"].as_str().unwrap_or_default().starts_with("a#")),
+        "earlier rounds before the cap must not be judged"
+    );
 }
 
 /// An edit nobody approved changes nothing for a write: it goes by the rules approved last.
@@ -1176,7 +1200,7 @@ fn an_unapproved_edit_lowers_no_rule_for_a_write() {
         POLICY_FILE,
         "lint: { rules: { review-rounds: off } }\n",
     );
-    refused_past_the_cap(repo, "b", 4);
+    warned_past_the_cap(repo, "b", 4);
 }
 
 /// An approval that keeps no history approved the defaults, which no edit since changes for a write.
@@ -1210,6 +1234,11 @@ fn policy_lint_07_a_stage_already_at_the_cap_takes_one_more_round() {
     approve_policy(repo, CAP);
     for (change, next) in [("a", 4), ("b", 6)] {
         written(&round(repo, change, next));
-        refused_past_the_cap(repo, change, next + 1);
+        warned_past_the_cap(repo, change, next + 1);
     }
+    let subjects: Vec<String> = cap_violations(repo)
+        .iter()
+        .map(|v| v["subject"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(subjects, vec!["a#plan.5", "b#plan.7"]);
 }

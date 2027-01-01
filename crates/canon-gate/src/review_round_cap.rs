@@ -421,9 +421,35 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
             .map(|record| record.round)
             .max()
             .unwrap_or(0);
+        // A direct human brief approval (not delegated) covers plan-stage rounds recorded at or before it.
+        let human_approved_at = (stage == FindingStage::Plan)
+            .then(|| {
+                ctx.change_states
+                    .iter()
+                    .filter(|state| {
+                        state.change_id == change
+                            && state.state == canon_model::ChangeDecision::Approved
+                            && state.review_id.is_none()
+                            && !state
+                                .envelope
+                                .authority
+                                .as_deref()
+                                .is_some_and(|a| a.starts_with("delegation:"))
+                            && !state
+                                .legacy_line
+                                .as_deref()
+                                .is_some_and(|line| line.contains("(delegated to "))
+                    })
+                    .map(|state| state.envelope.at)
+                    .max()
+            })
+            .flatten();
         let mut uncovered: BTreeMap<u32, (DateTime<Utc>, BTreeSet<&str>)> = BTreeMap::new();
         for record in &records {
-            if record.round > cap.max_rounds && record.round > covered {
+            if record.round > cap.max_rounds
+                && record.round > covered
+                && human_approved_at.is_none_or(|approved| record.at > approved)
+            {
                 let (at, labels) = uncovered
                     .entry(record.round)
                     .or_insert_with(|| (record.at, BTreeSet::new()));

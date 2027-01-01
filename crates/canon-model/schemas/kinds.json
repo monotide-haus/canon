@@ -79,7 +79,7 @@
         "path": "crates/canon-model/schemas/work_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:3cdfed5e052cb821785bffa4cf7ef76988e896309ed0cb8ab6a8d5a8b272e848",
+      "schema_digest": "sha256:f7734bd1c76057184c46eedbc90fd2b4adbf82ad80c648db9852491008aeda63",
       "decision": "change:canon-0-84-fix-change-kind"
     },
     {
@@ -205,7 +205,7 @@
         "path": "crates/canon-model/schemas/workflow_event.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:92042800a2f533b1b54960605f1b18524d0b8435e142604363cff34c00cc52f2",
+      "schema_digest": "sha256:63c9905f6b9214d2433c53f75bfaad86e97e57e5a1588da6d931c57ee571f8f1",
       "decision": "change:canon-0-84-fix-change-kind"
     },
     {

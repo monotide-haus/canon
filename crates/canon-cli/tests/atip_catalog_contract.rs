@@ -218,7 +218,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     ] {
         assert!(operations.insert(id), "duplicate {id}");
     }
-    // 0.85.4 added `docs number`.
+    // 0.85.5 added `docs number`.
     assert!(operations.insert("docs.number"), "duplicate docs.number");
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),

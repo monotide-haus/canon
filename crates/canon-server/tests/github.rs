@@ -1082,44 +1082,83 @@ fn gate_unlinked_13_a_merge_of_what_came_to_the_default_branch_a_moment_ago_rais
 }
 
 #[test]
-fn gate_unlinked_15_a_waiver_for_one_pull_request_answers_nothing_on_a_server() {
+fn gate_unlinked_15_one_pr_waiver_on_server_requires_and_scopes_to_pull_request() {
     let mut server = Server::prepare_with(ask_a_workflow);
     let head = server.fixture.reviewed.clone();
     let main = server.fixture.main.clone();
-    server.github.held().bases.insert(1, main.clone());
+    server.github.held().bases.insert(1, main);
     server.start();
     server.link("changes.link", 1);
-    let mut waiver = json!({"change": CHANGE, "trigger": "product-code", "workflowRole": "lead", "rationale": "moves no screen", "onePr": true});
+
+    // 1. Server mode refuses `--one-pr` without `--pull-request` (HTTP 422 INPUT_INVALID / MISSING_ARGUMENT).
+    let agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .build()
+        .new_agent();
+    let mut refused = agent
+        .post(&format!(
+            "{}/repos/{REPOSITORY}/v2/workflows/waive",
+            server.url
+        ))
+        .header("Authorization", &format!("Bearer {}", server.token))
+        .header("Canon-Actor", "lead")
+        .header("Canon-Session", "lead-1")
+        .header("Canon-Role", "orchestrator")
+        .send_json(json!({
+            "change": CHANGE,
+            "trigger": "product-code",
+            "workflowRole": "lead",
+            "rationale": "moves no screen",
+            "onePr": true
+        }))
+        .unwrap();
+    assert_eq!(refused.status(), 422);
+    let refused_body: Value =
+        serde_json::from_str(&refused.body_mut().read_to_string().unwrap()).unwrap();
+    assert_eq!(
+        refused_body["error"]["code"], "INPUT_INVALID",
+        "{refused_body}"
+    );
+    assert_eq!(
+        refused_body["error"]["reason"], "MISSING_ARGUMENT",
+        "{refused_body}"
+    );
+    assert_eq!(
+        refused_body["error"]["field"], "/pullRequest",
+        "{refused_body}"
+    );
+
+    // 2. A `--one-pr --pull-request` waiver for PR #2 does NOT pass PR #1.
     server.act(
         REPOSITORY,
         "workflows.waive",
         "orchestrator",
         "lead",
-        waiver.clone(),
+        json!({
+            "change": CHANGE,
+            "trigger": "product-code",
+            "workflowRole": "lead",
+            "rationale": "moves no screen",
+            "onePr": true,
+            "pullRequest": format!("{REPOSITORY}#2")
+        }),
     );
     server.wait_for(&head, "failure", "Fail: 1 problem in 1 change");
-    let asked =
-        json!({"pullRequest": 1, "rev": head, "diff": format!("{main}...{head}")}).to_string();
-    let host = server.url.strip_prefix("http://").unwrap();
-    let mut stream = TcpStream::connect(host).unwrap();
-    write!(
-        stream,
-        "QUERY /repos/{REPOSITORY}/v2/gate/check HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{asked}",
-        server.token,
-        asked.len()
-    )
-    .unwrap();
-    let mut said = String::new();
-    stream.read_to_string(&mut said).unwrap();
-    assert!(said.contains("record one without `--one-pr`"), "{said}");
 
-    waiver["onePr"] = json!(false);
+    // 3. A `--one-pr --pull-request` waiver for PR #1 passes PR #1 on the server.
     server.act(
         REPOSITORY,
         "workflows.waive",
         "orchestrator",
         "lead",
-        waiver,
+        json!({
+            "change": CHANGE,
+            "trigger": "product-code",
+            "workflowRole": "lead",
+            "rationale": "moves no screen",
+            "onePr": true,
+            "pullRequest": format!("{REPOSITORY}#1")
+        }),
     );
     server.wait_for(&head, "success", "Pass: 1 change");
 }

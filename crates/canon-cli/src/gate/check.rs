@@ -368,6 +368,7 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             diff: diff_read.as_ref(),
             changes: &changes,
             scope: scope.as_ref(),
+            pull_request: asked_for.as_ref().map(|asked| &asked.asked),
             elsewhere: elsewhere.as_ref(),
             judge_records: true,
         },

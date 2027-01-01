@@ -780,6 +780,11 @@ pub(crate) const DELEGATION_REQUIRED_REASONS: &[ReasonInfo] = &[
         fix: "Fix the brief for each blocker finding, close the findings (`canon findings close`), run `canon briefs check`, then have an independent reviewer record the next round; stop and report to the owner when round 3 still leaves P0 or P1 findings.",
     },
     ReasonInfo {
+        reason: "REVIEW_ROUND_CAP",
+        meaning: "plan reviews of the change passed the policy's `max_rounds` (`review-rounds`) without an escalation or human brief approval",
+        fix: "Have a human approve the brief (`canon briefs approve <change> --approver <name> --note <words>`), or record an escalated plan review/finding with `--escalation <GT-<number>|MEM-<id>|https://…>`.",
+    },
+    ReasonInfo {
         reason: "SAME_ACTOR",
         meaning: "the reviewer of the latest plan review is the actor approving (`--actor`)",
         fix: "Have an independent reviewer, another actor in another session, record the plan review.",

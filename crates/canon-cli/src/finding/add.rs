@@ -556,9 +556,10 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         }
         None => None,
     };
-    if let Err(refusal) = crate::round_cap::check(&ask, state.as_ref(), &mut tolerance) {
-        return refusal.emit("canon findings create", args.json);
-    }
+    let over_cap_warning = match crate::round_cap::check(&ask, state.as_ref(), &mut tolerance) {
+        Ok(warning) => warning,
+        Err(refusal) => return refusal.emit("canon findings create", args.json),
+    };
     if let Some(mark) = tolerance.mark() {
         finding.envelope.advisory = Some(mark);
         body = serde_json::to_value(&finding).expect("a Finding always serializes");
@@ -587,6 +588,9 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
             );
             crate::record_scope::wrote(&ledger_root, RecordKind::Finding);
             tolerance.say("canon findings create");
+            if let Some(warning) = over_cap_warning {
+                warning.emit();
+            }
             crate::say!(
                 args.json,
                 "canon findings create: {} — {} round {} seq {} ({}, {}) — {}",

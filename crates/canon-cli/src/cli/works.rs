@@ -363,6 +363,12 @@ pub struct WorkAlignArgs {
     /// Why the work stands outside any roadmap milestone; kept and shown by `works get` and `board`
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub off_roadmap: Option<String>,
+    /// Directive id to detach from the work (append-only correction; permitted on closed works when not changing milestones). Several times for several
+    #[arg(long = "remove-directive", value_name = "ID", value_parser = crate::cli::trimmed)]
+    pub remove_directive: Vec<String>,
+    /// Why the directives in `--remove-directive` are detached (required with `--remove-directive`)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub reason: Option<String>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]

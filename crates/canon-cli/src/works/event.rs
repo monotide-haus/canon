@@ -257,15 +257,30 @@ impl Work {
         self.opening().is_none() && self.import().is_some()
     }
 
-    /// The numbers of the directives the work answers. A record of canon 0.65 can have the prefix `directive:` before one.
+    /// Directives detached by append-only `align` events on this work (0.85.5).
+    pub fn removed_directives(&self) -> std::collections::BTreeSet<&str> {
+        self.events
+            .iter()
+            .filter_map(|event| match &event.content {
+                WorkContent::Align(alignment) => Some(alignment.remove_directives.as_slice()),
+                _ => None,
+            })
+            .flatten()
+            .map(|number| crate::directives::bare(number))
+            .collect()
+    }
+
+    /// The numbers of the directives the work answers (minus any detached by `align`). A record of canon 0.65 can have the prefix `directive:` before one.
     pub fn directives(&self) -> impl Iterator<Item = &str> {
         let recorded: &[String] = match self.opening() {
             Some((_, opening)) => &opening.directives,
             None => self.import().map_or(&[], |import| &import.directives),
         };
+        let removed = self.removed_directives();
         recorded
             .iter()
             .map(|number| crate::directives::bare(number))
+            .filter(move |number| !removed.contains(number))
     }
 
     /// Directive numbers recorded as unverified at opening because the configured verifier was unavailable (0.85.1).

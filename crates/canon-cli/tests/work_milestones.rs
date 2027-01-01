@@ -935,3 +935,142 @@ fn works_milestone_25_records_only_hub_with_works_require_enforces_without_local
         "{got_linked:#}"
     );
 }
+
+#[test]
+fn works_align_remove_directive_detaches_on_open_and_closed_works_preserving_milestones() {
+    let shop = shop();
+    roadmap(&shop, &[("first", json!({"items": ["design#login"]}))]);
+
+    let opened = shop.ok(
+        "ada",
+        &[
+            "works",
+            "open",
+            "design#payment",
+            "--directive",
+            "dir_alpha",
+            "--directive",
+            "dir_beta",
+            "--off-roadmap",
+            "maintenance",
+        ],
+    );
+    let id = opened["id"].as_str().expect("work id").to_string();
+
+    // Missing `--reason` is refused by ATIP constraint.
+    let missing_reason = shop.run(
+        "ada",
+        &[
+            "works",
+            "align",
+            &id,
+            "--remove-directive",
+            "dir_alpha",
+            "--json",
+        ],
+    );
+    assert!(!missing_reason.status.success());
+    let missing_body: Value = serde_json::from_slice(&missing_reason.stdout).unwrap();
+    assert_eq!(
+        missing_body["error"]["code"], "INPUT_INVALID",
+        "{missing_body:#}"
+    );
+    assert_eq!(
+        missing_body["error"]["field"], "/reason",
+        "{missing_body:#}"
+    );
+    // Detaching an unattached directive is refused.
+    shop.refused(
+        "ada",
+        &[
+            "works",
+            "align",
+            &id,
+            "--remove-directive",
+            "dir_missing",
+            "--reason",
+            "not linked",
+        ],
+        "INPUT_INVALID",
+    );
+
+    // Detach `dir_alpha` on the open work; `dir_beta` and `offRoadmap` stay intact.
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "align",
+            &id,
+            "--remove-directive",
+            "dir_alpha",
+            "--reason",
+            "derived link cleanup",
+        ],
+    );
+    let got = get(&shop, &id);
+    assert_eq!(got["directives"], json!(["dir_beta"]), "{got:#}");
+    assert_eq!(got["offRoadmap"], "maintenance", "{got:#}");
+
+    let by_alpha = shop.ok("ada", &["works", "list", "--directive", "dir_alpha"]);
+    assert_eq!(
+        by_alpha["works"].as_array().unwrap().len(),
+        0,
+        "removed directive must disappear from works list --directive: {by_alpha:#}"
+    );
+    let by_beta = shop.ok("ada", &["works", "list", "--directive", "dir_beta"]);
+    assert_eq!(
+        by_beta["works"].as_array().unwrap().len(),
+        1,
+        "remaining directive must stay indexed: {by_beta:#}"
+    );
+
+    // Close the work, then detach `dir_beta` on the CLOSED work.
+    close(&shop, &id);
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "align",
+            &id,
+            "--remove-directive",
+            "dir_beta",
+            "--reason",
+            "post-close directive detach",
+        ],
+    );
+    let got_closed = get(&shop, &id);
+    assert_eq!(got_closed["directives"], Value::Null, "{got_closed:#}");
+    assert_eq!(got_closed["offRoadmap"], "maintenance", "{got_closed:#}");
+
+    let by_beta_after = shop.ok(
+        "ada",
+        &[
+            "works",
+            "list",
+            "--work-state",
+            "closed",
+            "--directive",
+            "dir_beta",
+        ],
+    );
+    assert_eq!(
+        by_beta_after["works"].as_array().unwrap().len(),
+        0,
+        "closed-work removed directive must disappear from works list --directive: {by_beta_after:#}"
+    );
+
+    // Detaching an already-removed directive is refused.
+    shop.refused(
+        "ada",
+        &[
+            "works",
+            "align",
+            &id,
+            "--remove-directive",
+            "dir_beta",
+            "--reason",
+            "duplicate detach",
+        ],
+        "INPUT_INVALID",
+    );
+}

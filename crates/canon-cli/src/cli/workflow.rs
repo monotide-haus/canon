@@ -273,9 +273,12 @@ pub struct WorkflowWaiveArgs {
     /// External approval reference authorizing the waiver; required when the trigger sets `require_approval_ref: true`
     #[arg(long = "approval-ref", value_name = "REF", value_parser = crate::cli::trimmed)]
     pub approval_ref: Option<String>,
-    /// Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it
+    /// Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it, or the one named by `--pull-request`
     #[arg(long = "one-pr")]
     pub one_pr: bool,
+    /// Pull request this `--one-pr` waiver applies to (`<owner>/<name>#<number>`, its URL, or a bare number); required with `--one-pr` in server mode
+    #[arg(long = "pull-request", value_name = "PULL_REQUEST", value_parser = crate::links::parse_pull_request)]
+    pub pull_request: Option<crate::links::PullRequestRef>,
     #[command(flatten)]
     pub writer: EventWriterArgs,
     #[command(flatten)]

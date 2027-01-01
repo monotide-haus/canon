@@ -404,9 +404,48 @@ fn started(repo: &Path, ctx: &Context<'_>, candidate: &Candidate) -> bool {
         .any(|(trigger, _)| !candidate.waived.contains(&trigger.id))
 }
 
+/// Whether a waiver event's `--one-pr` scope covers the pull request being checked.
+///
+/// - Lasting waivers (`waived_once == None`) always apply.
+/// - Waivers bound to an explicit pull request (`waived_pr == Some(pr)`) apply strictly to that pull request
+///   (matching `pull_request`), and never leak to another pull request or an un-scoped `--diff` check.
+/// - Legacy git-mode `--one-pr` waivers (`waived_pr == None`) apply only when the event was added by this diff.
+fn one_pr_matches(
+    event: &WorkflowEvent,
+    is_recorded: &impl Fn(&WorkflowEvent) -> bool,
+    pull_request: Option<&crate::links::PullRequestRef>,
+) -> bool {
+    if event.waived_once.is_none() {
+        return true;
+    }
+    match (event.waived_pr.as_deref(), pull_request) {
+        (Some(waived_pr), Some(asked)) => {
+            crate::links::parse_pull_request(waived_pr).is_ok_and(|parsed| parsed.matches(asked))
+        }
+        (Some(_), None) => false,
+        (None, _) => is_recorded(event),
+    }
+}
+
+/// Whether `event` was newly recorded for this pull request (either added in the git diff, or bound to this PR via `waived_pr`).
+fn is_new_for_pr(
+    event: &WorkflowEvent,
+    is_recorded: &impl Fn(&WorkflowEvent) -> bool,
+    pull_request: Option<&crate::links::PullRequestRef>,
+) -> bool {
+    is_recorded(event)
+        || (event.waived_once.is_some()
+            && event.waived_pr.as_deref().is_some_and(|waived_pr| {
+                pull_request.is_some_and(|asked| {
+                    crate::links::parse_pull_request(waived_pr)
+                        .is_ok_and(|parsed| parsed.matches(asked))
+                })
+            }))
+}
+
 /// Judge the triggers `diff` fires (0.62.3): each is asked once of the pull request. `named` is the one change `--change`
-/// judges alone (empty when it cannot be judged). `of_pull_request`: `--pull-request` named one, so a change is found by its
-/// link too.
+/// judges alone (empty when it cannot be judged). `pull_request`: `--pull-request` named one, so a change is found by its
+/// link too and `--one-pr --pull-request <PR>` waivers match against it.
 ///
 /// A trigger is asked of every change while one of its files is named by the `touches` of no change that may leave others
 /// out, else of those that name one ([`ask`]). A change may where it still owes the workflow and is asked for it, or
@@ -419,8 +458,9 @@ pub(crate) fn diff_demands(
     ctx: &Context<'_>,
     diff: &crate::gate_diff::Diff,
     named: Option<Vec<ChangeId>>,
-    of_pull_request: bool,
+    pull_request: Option<&crate::links::PullRequestRef>,
 ) -> DiffDemands {
+    let of_pull_request = pull_request.is_some();
     let mut demands = DiffDemands::default();
     let fired = super::define::matching_triggers(&ctx.defs.config.triggers, &diff.paths);
     let alone = named.is_some();
@@ -460,11 +500,10 @@ pub(crate) fn diff_demands(
         .into_iter()
         .map(|change| {
             let events = ctx.change_events(&change);
-            // A waiver for one pull request answers nothing this one's files raise unless this one adds it.
+            // A waiver for one pull request answers nothing this one's files raise unless this one adds it or matches `waived_pr`.
             let waived = valid_waivers(&ctx.defs, &events)
                 .filter(|(id, event)| {
-                    event.waived_once.is_none()
-                        || is_recorded(event)
+                    one_pr_matches(event, &is_recorded, pull_request)
                         || !fired.iter().any(|(trigger, _)| trigger.id == *id)
                 })
                 .map(|(id, _)| id.to_string())
@@ -510,13 +549,15 @@ pub(crate) fn diff_demands(
                 let answer = if waived {
                     let waivers: Vec<&WorkflowEvent> = valid_waivers(&ctx.defs, &candidate.events)
                         .filter(|(id, event)| {
-                            *id == trigger.id && (event.waived_once.is_none() || is_recorded(event))
+                            *id == trigger.id && one_pr_matches(event, &is_recorded, pull_request)
                         })
                         .map(|(_, event)| event)
                         .collect();
                     Some(Answer {
                         what: "the waiver",
-                        new: waivers.iter().any(|event| is_recorded(event)),
+                        new: waivers
+                            .iter()
+                            .any(|event| is_new_for_pr(event, &is_recorded, pull_request)),
                         at: waivers.iter().map(|event| event.envelope.at).max(),
                     })
                 } else {
@@ -639,17 +680,26 @@ pub(crate) fn diff_demands(
                 None => {}
             }
         }
-        // The waivers for one pull request that an earlier one added.
+        // The waivers for one pull request that an earlier or different one added.
         let mut lapsed = String::new();
         for candidate in &asked {
             for (id, event) in valid_waivers(&ctx.defs, &candidate.events) {
-                if id == trigger.id && event.waived_once.is_some() && !is_recorded(event) {
+                if id == trigger.id
+                    && event.waived_once.is_some()
+                    && !one_pr_matches(event, &is_recorded, pull_request)
+                {
                     let change = candidate.change.as_str();
-                    let event = &event.event_id;
-                    lapsed.push_str(&if crate::served::served() {
-                        format!("; the waiver of `{id}` on `{change}` (event {event}) is for one pull request, and a server cannot tell which one added it: record one without `--one-pr`")
+                    let event_id = &event.event_id;
+                    lapsed.push_str(&if let Some(pr) = event.waived_pr.as_deref() {
+                        if pull_request.is_some() {
+                            format!("; the waiver of `{id}` on `{change}` (event {event_id}) covers only pull request {pr}: record a new waiver for this pull request")
+                        } else {
+                            format!("; the waiver of `{id}` on `{change}` (event {event_id}) covers only pull request {pr}: pass `--pull-request {pr}` or record a new waiver")
+                        }
+                    } else if crate::served::served() {
+                        format!("; the waiver of `{id}` on `{change}` (event {event_id}) is for one pull request without `--pull-request`, and a server cannot tell which one added it: record one with `--one-pr --pull-request <PR>` or without `--one-pr`")
                     } else {
-                        format!("; the waiver of `{id}` on `{change}` (event {event}) covered only the pull request that added it: record a new one")
+                        format!("; the waiver of `{id}` on `{change}` (event {event_id}) covered only the pull request that added it: record a new one")
                     });
                 }
             }
@@ -659,7 +709,7 @@ pub(crate) fn diff_demands(
             for candidate in &asked {
                 let waiver = valid_waivers(&ctx.defs, &candidate.events)
                     .filter(|(id, event)| {
-                        *id == trigger.id && (event.waived_once.is_none() || is_recorded(event))
+                        *id == trigger.id && one_pr_matches(event, &is_recorded, pull_request)
                     })
                     .last();
                 if let Some((_, event)) = waiver {

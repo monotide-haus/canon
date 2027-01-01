@@ -264,7 +264,7 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["login", "logout"], "server"), Domain::matching(SERVER_URL))
             .inside(&["https://canon.example.com", "http://127.0.0.1:8080/", " https://c "])
             .outside(&["canon.example.com", "https://", "https:///x", "ftp://c", ""]),
-        DomainRow::new(Scope::Arguments(&["gate check", "changes list"], "pull-request"), Domain::matching(PULL_REQUEST))
+        DomainRow::new(Scope::Arguments(&["gate check", "changes list", "workflows waive"], "pull-request"), Domain::matching(PULL_REQUEST))
             .inside(&["57", "acme/widget#57", "https://github.com/acme/widget/pull/57"])
             .outside(&["", "0", "widget#57", "acme/widget", "acme/widget#0"]),
         DomainRow::new(Scope::Arguments(&["init"], "language"), Domain::matching(LANGUAGE)).inside(&["ko", "en-US", " zh-Hant ", "KO"]).outside(&["", "e", "eng1", "en-", "en--us", "한국어", "en-abcdefghi"]),

@@ -8,7 +8,9 @@ use canon_gate::lint::At;
 use canon_model::{ChangeId, SubjectStatus, WorkflowEvent, WorkflowEventKind};
 use chrono::{DateTime, Utc};
 
-use super::completion::{WaivedRequirement, change_completion_violations, leveled};
+use super::completion::{
+    WaivedRequirement, change_completion_violations, leveled, waived_in_adopted_subject,
+};
 use super::define::Definitions;
 use super::demands::{DiffDemands, change_exists_in_repo, diff_demands};
 use super::record::{Context, TAGGED_KINDS};
@@ -56,11 +58,11 @@ pub fn gate_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
 ) -> Vec<canon_gate::Violation> {
-    gate_violations_with_scope(repo, gate_ctx, None, None, &[], false).0
+    gate_violations_with_scope(repo, gate_ctx, None, None, &[], None).0
 }
 
 /// [`gate_violations`] extended with PR-level `--diff` paths and/or the changes the caller names (0.59 F4: `--change
-/// <CHANGE_ID>`; 0.63: the open changes linked to a pull request, `of_pull_request`), with the waivers among the answers
+/// <CHANGE_ID>`; 0.63: the open changes linked to a pull request, `pull_request`), with the waivers among the answers
 /// to the requirements the diff met, and who the requirements the diff raised were asked of where not all were.
 /// `gate_ctx` holds every record, or those some changes turn on with `elsewhere`, what the others name.
 pub(crate) fn gate_violations_with_scope(
@@ -69,7 +71,7 @@ pub(crate) fn gate_violations_with_scope(
     elsewhere: Option<&Elsewhere>,
     diff: Option<&crate::gate_diff::Diff>,
     explicit: &[ChangeId],
-    of_pull_request: bool,
+    pull_request: Option<&crate::links::PullRequestRef>,
 ) -> (
     Vec<canon_gate::Violation>,
     Vec<WaivedRequirement>,
@@ -193,7 +195,7 @@ pub(crate) fn gate_violations_with_scope(
         }
         let mut demands = diff.map_or_else(DiffDemands::default, |diff| {
             let named = (!explicit.is_empty()).then_some(explicit_valid);
-            diff_demands(repo, gate_ctx, &wf_ctx, diff, named, of_pull_request)
+            diff_demands(repo, gate_ctx, &wf_ctx, diff, named, pull_request)
         });
         waived = std::mem::take(&mut demands.waived);
         claims = std::mem::take(&mut demands.claims);
@@ -246,6 +248,9 @@ pub(crate) fn gate_violations_with_scope(
                 require_unconditional,
                 &forced_all,
             );
+            if !require_unconditional {
+                found.retain(|v| !waived_in_adopted_subject(gate_ctx, &change, v));
+            }
             for (workflow, note) in demands.notes.get(&change).into_iter().flatten() {
                 let steps = format!("workflow {}:{workflow}:", change.as_str());
                 for violation in found.iter_mut().filter(|v| v.subject.starts_with(&steps)) {

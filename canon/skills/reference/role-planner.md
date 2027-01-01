@@ -493,7 +493,7 @@ canon workflows status add-login --json
 ```
 ```text
 # Bind an open work directly to milestones or record why it is off-roadmap
-usage: canon works align <ID> --actor <ACTOR_ID> (--milestone <MILESTONE_ID> | --off-roadmap <TEXT>) [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works align <ID> --actor <ACTOR_ID> (--milestone <MILESTONE_ID> | --off-roadmap <TEXT> | --remove-directive <ID>) [--reason <TEXT> (with --remove-directive)] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works align 5ad569a6 --milestone first-release --actor ada --session s-1 --json

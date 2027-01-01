@@ -247,6 +247,12 @@ fn record_violations(
                 .to_string(),
         );
     }
+    if event.waived_pr.is_some() && event.waived_once.is_none() {
+        return report(
+            subject,
+            "sets `waived_pr` without `waived_once` (WORKFLOW_TRIGGER_WAIVE_INVALID)".to_string(),
+        );
+    }
     let Some(trigger) = defs.config.triggers.iter().find(|t| t.id == trigger_id) else {
         return report(
             subject,

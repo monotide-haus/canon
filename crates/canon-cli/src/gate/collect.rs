@@ -133,6 +133,8 @@ pub(crate) struct Asked<'a> {
     pub changes: &'a [ChangeId],
     /// Keep only what belongs to a pull request.
     pub scope: Option<&'a Scope>,
+    /// The pull request being checked (`--pull-request`), when scoped to one.
+    pub pull_request: Option<&'a crate::links::PullRequestRef>,
     /// What the records the context does not hold say, when it holds those of some changes alone
     /// ([`crate::record_scope::Judged`]).
     pub elsewhere: Option<&'a Elsewhere>,
@@ -160,6 +162,7 @@ pub(crate) fn collect_violations(
         diff,
         changes,
         scope,
+        pull_request,
         elsewhere,
         judge_records,
     } = asked;
@@ -229,7 +232,7 @@ pub(crate) fn collect_violations(
         elsewhere,
         diff,
         changes,
-        scope.is_some(),
+        pull_request,
     );
     // Exception-status checks: overdue hotfix PIRs (always scoped strictly to the overdue subject)
     // and meaning-based surface review staleness.
