@@ -83,11 +83,12 @@ pub(crate) fn known_directive_parts(
 }
 
 /// Validates directive targets and refuses bare whole-directive references when numbered parts already exist.
+/// Returns any directives whose external verifier did not answer so the caller can mark them unverified.
 pub(crate) fn require_directive_parts(
     place: &Place,
     directives: &[String],
     items: &[String],
-) -> Result<(), CliError> {
+) -> Result<Vec<super::directive_verifier::UnverifiedDirective>, CliError> {
     let mut to_check: Vec<(&str, &str)> = directives
         .iter()
         .map(|number| ("/directive", number.as_str()))
@@ -116,6 +117,5 @@ pub(crate) fn require_directive_parts(
             ))));
         }
     }
-    super::directive_verifier::verify_directives(place, &to_check)?;
-    Ok(())
+    super::directive_verifier::verify_directives(place, &to_check)
 }

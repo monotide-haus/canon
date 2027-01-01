@@ -522,6 +522,13 @@ pub(crate) fn say_open(report: &super::report::WorkOpenReport, done: &str) {
             report.not_verified.join(", ")
         );
     }
+    if !report.unverified_directives.is_empty() {
+        crate::say!(
+            false,
+            "unverified directives (verifier unavailable): {}",
+            report.unverified_directives.join(", ")
+        );
+    }
     for held in &report.shown {
         crate::say!(
             false,

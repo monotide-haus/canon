@@ -10,7 +10,12 @@
 //!   from `DIRECTIVE_PART_NOT_FOUND`.
 //! - any other string: local shell command ONLY via `CANON_DIRECTIVE_VERIFIER` in non-served local CLI mode.
 //!
-//! Fails closed with `UPSTREAM_UNAVAILABLE` if the configured verifier cannot be reached or read.
+//! Only definite absence (`DIRECTIVE_NOT_FOUND` on 404/410 or registry/file miss, and
+//! `DIRECTIVE_PART_NOT_FOUND` when the directive exists but `/N` does not) refuses opening.
+//! Upstream unavailability (HTTP 401/5xx, timeout, network error, unreadable file, missing part metadata)
+//! fails open so work opening is never blocked by a verifier outage, recording the directive in
+//! `unverified_directives` and emitting a `DIRECTIVE_UNVERIFIED` warning. Security boundary violations
+//! (repo-config HTTP in served mode, command in served/repo mode, `file:` escaping repo root) still refuse.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -34,7 +39,18 @@ pub(crate) enum DirectiveCheck {
     Exists,
     DirectiveNotFound(String),
     PartNotFound(String),
+    /// Upstream verifier did not answer (fail open: record as unverified and warn).
     Unavailable(String),
+    /// Security boundary violation (fail closed with `UPSTREAM_UNAVAILABLE`).
+    SecurityDenied(String),
+}
+
+/// A directive reference that could not be verified because the configured verifier was unavailable.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct UnverifiedDirective {
+    pub(crate) field: String,
+    pub(crate) number: String,
+    pub(crate) reason: String,
 }
 
 fn percent_encode(input: &str) -> String {
@@ -171,17 +187,30 @@ fn check_file(repo: &Path, list_path: &str, from_env: bool, number: &str) -> Dir
                 "could not resolve repository root for `directives.verifier`".to_string(),
             );
         };
-        let Ok(canon_target) = std::fs::canonicalize(&full) else {
-            return DirectiveCheck::Unavailable(format!(
-                "directive verifier file `{trimmed}` could not be resolved inside the repository"
-            ));
-        };
-        if !canon_target.starts_with(&canon_repo) {
-            return DirectiveCheck::Unavailable(format!(
-                "repository `directives.verifier` file `{trimmed}` must stay inside the repository root"
-            ));
+        let escapes_lexically = path.is_absolute()
+            || path
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir));
+        match std::fs::canonicalize(&full) {
+            Ok(canon_target) => {
+                if !canon_target.starts_with(&canon_repo) {
+                    return DirectiveCheck::SecurityDenied(format!(
+                        "repository `directives.verifier` file `{trimmed}` must stay inside the repository root"
+                    ));
+                }
+                canon_target
+            }
+            Err(_) if escapes_lexically => {
+                return DirectiveCheck::SecurityDenied(format!(
+                    "repository `directives.verifier` file `{trimmed}` must stay inside the repository root"
+                ));
+            }
+            Err(_) => {
+                return DirectiveCheck::Unavailable(format!(
+                    "directive verifier file `{trimmed}` could not be resolved inside the repository"
+                ));
+            }
         }
-        canon_target
     };
     let text = match std::fs::read_to_string(&target) {
         Ok(text) => text,
@@ -292,7 +321,7 @@ fn json_has_part(value: &serde_json::Value, base: &str, part: &str) -> Option<bo
 
 fn check_http(spec: &str, from_env: bool, number: &str) -> DirectiveCheck {
     if crate::served::served() && !from_env {
-        return DirectiveCheck::Unavailable(
+        return DirectiveCheck::SecurityDenied(
             "HTTP `directives.verifier` in `canon.yaml` is disabled in served mode; set `CANON_DIRECTIVE_VERIFIER` on the server or use `registry` / an in-repo `file:` verifier"
                 .to_string(),
         );
@@ -391,7 +420,7 @@ fn check_http(spec: &str, from_env: bool, number: &str) -> DirectiveCheck {
 
 fn check_command(repo: &Path, spec: &str, from_env: bool, number: &str) -> DirectiveCheck {
     if crate::served::served() || !from_env {
-        return DirectiveCheck::Unavailable(
+        return DirectiveCheck::SecurityDenied(
             "command-based directive verifier is only allowed via `CANON_DIRECTIVE_VERIFIER` in local CLI mode; use `registry`, `http(s)://`, or an in-repo `file:` verifier"
                 .to_string(),
         );
@@ -431,12 +460,19 @@ fn check_command(repo: &Path, spec: &str, from_env: bool, number: &str) -> Direc
 }
 
 /// Verify each `(field, directive_number)` against the configured verifier, if any.
-pub(crate) fn verify_directives(place: &Place, targets: &[(&str, &str)]) -> Result<(), CliError> {
+///
+/// Refuses only on definite absence (`DIRECTIVE_NOT_FOUND` / `DIRECTIVE_PART_NOT_FOUND`) or
+/// security boundary violations (`UPSTREAM_UNAVAILABLE`). Returns directives whose verifier
+/// could not answer so the caller can record them as unverified and warn without blocking work opening.
+pub(crate) fn verify_directives(
+    place: &Place,
+    targets: &[(&str, &str)],
+) -> Result<Vec<UnverifiedDirective>, CliError> {
     if targets.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let Some(source) = resolve_source(&place.repo)? else {
-        return Ok(());
+        return Ok(Vec::new());
     };
     let (spec, from_env) = match &source {
         DirectiveVerifierSource::Env(s) => (s.as_str(), true),
@@ -448,6 +484,7 @@ pub(crate) fn verify_directives(place: &Place, targets: &[(&str, &str)]) -> Resu
         None
     };
 
+    let mut unverified = Vec::new();
     for &(field, number) in targets {
         let outcome = if let Some(entries) = &registry_cache {
             check_against_set(entries, number, "the repository directive registry")
@@ -475,16 +512,41 @@ pub(crate) fn verify_directives(place: &Place, targets: &[(&str, &str)]) -> Resu
                     ),
                 ));
             }
-            DirectiveCheck::Unavailable(why) => {
+            DirectiveCheck::SecurityDenied(why) => {
                 return Err(at(refused("UPSTREAM_UNAVAILABLE", why), field).hint(
                     atip::Hint::text(
-                        "check `directives.verifier` / `CANON_DIRECTIVE_VERIFIER` availability and retry",
+                        "check `directives.verifier` / `CANON_DIRECTIVE_VERIFIER` configuration and retry",
                     ),
                 ));
             }
+            DirectiveCheck::Unavailable(why) => {
+                unverified.push(UnverifiedDirective {
+                    field: field.to_string(),
+                    number: number.to_string(),
+                    reason: why,
+                });
+            }
         }
     }
-    Ok(())
+    Ok(unverified)
+}
+
+/// Emit `DIRECTIVE_UNVERIFIED` warnings for directives whose verifier could not answer.
+pub(crate) fn warn_unverified_directives(unverified: &[UnverifiedDirective]) {
+    let mut seen = BTreeSet::new();
+    for item in unverified {
+        if !seen.insert(item.number.as_str()) {
+            continue;
+        }
+        crate::json_out::warn_at(
+            "DIRECTIVE_UNVERIFIED",
+            Some(item.field.as_str()),
+            format!(
+                "directive `{}` could not be verified ({}); work opened with directive marked unverified",
+                item.number, item.reason
+            ),
+        );
+    }
 }
 
 #[cfg(test)]
