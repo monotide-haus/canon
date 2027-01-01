@@ -120,6 +120,9 @@ struct Named {
 struct HeadRef {
     #[serde(rename = "ref", default)]
     git_ref: String,
+    /// Absent when the fork it came from is gone.
+    #[serde(default)]
+    repo: Option<Named>,
 }
 
 #[derive(Deserialize)]
@@ -276,9 +279,16 @@ fn tasks(repository: &Repository, event: &str, payload: &Payload) -> (Vec<Task>,
                 && let Some(pr) = payload.pull_request.as_ref().filter(|pr| pr.merged)
                 && let Some(rev) = pr.merge_commit_sha.as_deref()
             {
+                // the branch of a fork is not one of the repository, whatever its name says
+                let is_own = |head: &&HeadRef| {
+                    head.repo.as_ref().is_some_and(|named| {
+                        Repository::parse(&named.full_name).is_ok_and(|named| named == *repository)
+                    })
+                };
                 let head_branch = pr
                     .head
                     .as_ref()
+                    .filter(is_own)
                     .map(|head| head.git_ref.clone())
                     .filter(|name| !name.is_empty());
                 tasks.extend(pull_merged_task(repository, pr.number, rev, head_branch));
