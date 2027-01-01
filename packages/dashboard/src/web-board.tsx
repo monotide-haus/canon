@@ -104,9 +104,10 @@ function formatPercent(ratio: number | undefined): string {
   return `${Math.round(ratio * 100)}%`;
 }
 
-function calibrationStatusMeta(
-  cls: ReferenceClassCalibration,
-): { label: string; tone: "success" | "warning" | "neutral" } {
+function calibrationStatusMeta(cls: ReferenceClassCalibration): {
+  label: string;
+  tone: "success" | "warning" | "neutral";
+} {
   if (cls.status === "calibrated") return { label: "Calibrated", tone: "success" };
   if (cls.status === "low_confidence")
     return { label: `Low confidence (${cls.directPairedCount}/5)`, tone: "warning" };
@@ -142,9 +143,7 @@ function PlanActualOverview({
   unestimatedOpen: number;
   calibration?: WorkCalibrateReport;
 }) {
-  const completedTotal = burnup
-    ? burnup.completedBefore + burnup.completedInWindow
-    : worksClosed;
+  const completedTotal = burnup ? burnup.completedBefore + burnup.completedInWindow : worksClosed;
   const scopeTotal = burnup ? burnup.totalScope : worksTotal;
   const scopePct = scopeTotal > 0 ? Math.round((completedTotal / scopeTotal) * 100) : 0;
 
@@ -172,11 +171,8 @@ function PlanActualOverview({
       label: "Milestone on-time",
       value: onTimePct !== undefined ? `${onTimePct}%` : "No judged",
       delta:
-        milestones.onTimeJudged > 0
-          ? `${milestones.onTime}/${milestones.onTimeJudged}`
-          : undefined,
-      trend:
-        onTimePct === undefined ? "flat" : onTimePct >= 80 ? "up" : "down",
+        milestones.onTimeJudged > 0 ? `${milestones.onTime}/${milestones.onTimeJudged}` : undefined,
+      trend: onTimePct === undefined ? "flat" : onTimePct >= 80 ? "up" : "down",
       changeLabel:
         milestones.missingTarget > 0
           ? `${milestones.missingTarget} open missing target`
@@ -196,8 +192,7 @@ function PlanActualOverview({
       key: "calibration",
       label: "Calibration samples",
       value: directPaired > 0 ? `${directPaired} paired` : "Default 1/10",
-      delta:
-        classesTotal > 0 ? `${classesCalibrated}/${classesTotal} classes` : undefined,
+      delta: classesTotal > 0 ? `${classesCalibrated}/${classesTotal} classes` : undefined,
       trend: classesCalibrated > 0 ? "up" : "flat",
       changeLabel:
         directPaired > 0
@@ -219,10 +214,7 @@ function PlanActualOverview({
 
   const missedCount = Math.max(0, milestones.onTimeJudged - milestones.onTime);
   const doneUnjudged = Math.max(0, milestones.done - milestones.onTimeJudged);
-  const openWithTarget = Math.max(
-    0,
-    milestones.total - milestones.done - milestones.missingTarget,
-  );
+  const openWithTarget = Math.max(0, milestones.total - milestones.done - milestones.missingTarget);
   const milestoneParts: SplitBarPart[] = [
     { label: "On time", count: milestones.onTime, tone: "success" },
     {
@@ -260,7 +252,9 @@ function PlanActualOverview({
                   </Badge>
                 </div>
               ) : (
-                <span className="text-xs text-muted-foreground">Select a period for window delta</span>
+                <span className="text-xs text-muted-foreground">
+                  Select a period for window delta
+                </span>
               )}
             </div>
             <SplitBar parts={burnupParts} />
@@ -309,7 +303,9 @@ function CalibrationSection({
         <CardContent className="py-3">
           {classes.length === 0 ? (
             <p className="py-2 text-xs text-muted-foreground">
-              {"No closed works yet. New works apply the default 1/10 prior until closed works carry both raw estimates and direct measured actuals."}
+              {
+                "No closed works yet. New works apply the default 1/10 prior until closed works carry both raw estimates and direct measured actuals."
+              }
             </p>
           ) : (
             <ScrollArea axis="x">
