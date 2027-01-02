@@ -335,6 +335,10 @@ pub struct WorkStageProfile {
     /// Work kinds that automatically activate this profile (e.g. `["research"]`, `["experiment"]`, `["proof"]`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub work_kinds: Vec<crate::work_event::WorkKind>,
+    /// Repositories (`<owner>/<name>`) whose works `work_kinds` activates this profile for (0.85.10): a work that names one of them with `--for-repository`. Empty: every work of the kind.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(inner(length(min = 3)))]
+    pub for_repositories: Vec<String>,
     /// Required `--intake <key>=<value>` keys enforced when this profile activates.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_fields: Vec<String>,

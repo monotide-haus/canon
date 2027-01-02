@@ -277,6 +277,13 @@ pub fn validate_work_stages(
         if let Some(order) = &profile.require_work_order {
             validate_work_order_rule(&format!("{base}/require_work_order"), order)?;
         }
+        if !profile.for_repositories.is_empty() && profile.work_kinds.is_empty() {
+            return Err((
+                format!("{base}/for_repositories"),
+                "`for_repositories` narrows what `work_kinds` activates, and this profile has no `work_kinds`"
+                    .to_string(),
+            ));
+        }
         if let Some(schema) = &profile.require_prior_art_receipt_schema
             && !crate::workflow::artifact::fits_path(schema)
         {

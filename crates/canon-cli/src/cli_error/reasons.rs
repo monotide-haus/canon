@@ -1059,6 +1059,11 @@ pub(crate) const REVIEW_ROUND_CONFLICT_REASONS: &[ReasonInfo] = &[
         fix: "Record the round the message names: the highest one again (a finding, or a plan review of a digest already reviewed at it) or the next one.",
     },
     ReasonInfo {
+        reason: "FIRST_ROUND",
+        meaning: "the round is past the cap, names no escalation and is the first code round of the change: plan and code rounds are counted apart, so it carries the number of the plan rounds or a slip",
+        fix: "Record it as code round 1.",
+    },
+    ReasonInfo {
         reason: "OVER_CAP",
         meaning: "the round is past the policy's `max_rounds` for its stage and the call names no escalation; the team rule sends the open blockers to the human after the last round",
         fix: "Escalate to the human, then record the round again with `--escalation <ref>` naming the decision (`GT-<number>`, `MEM-<id>` or an `https://` URL).",

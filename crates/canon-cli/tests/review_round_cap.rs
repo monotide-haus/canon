@@ -528,6 +528,25 @@ fn a_verdict_corrected_on_the_same_text_is_no_new_round() {
 /// both write commands refuse with `CONFIG_INVALID` reason `POLICY`, writing nothing. An unparsable policy is one `review-round-cap`
 /// violation too (the gate never reads it as no cap), so the ship guard refuses an over-cap round under it.
 #[test]
+fn a_first_code_review_numbered_past_the_cap_is_refused_and_a_real_fourth_is_recorded() {
+    let dir = repo();
+    let r = dir.path();
+    let first = finding(r, CHANGE, 5, 1, &[]);
+    let (code, name, reason, field) = refusal(&first);
+    assert_eq!(code, Some(2));
+    assert_eq!(
+        [name, reason, field],
+        ["REVIEW_ROUND_CONFLICT", "FIRST_ROUND", "/round"]
+    );
+    let hint = json_of(&first)["error"]["hint"]["text"].clone();
+    assert!(hint.as_str().unwrap().contains("--round 1"), "{hint}");
+    assert!(finding(r, CHANGE, 1, 1, &[]).status.success());
+    // rounds 2 and 3 found nothing, so nothing of them is recorded
+    assert!(finding(r, CHANGE, 4, 1, &[]).status.success());
+    assert_eq!(cap_subjects(r), ["add-login#code.4"]);
+}
+
+#[test]
 fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_writes_and_is_one_violation()
  {
     let dir = repo();
@@ -1568,6 +1587,7 @@ fn review_round_cap_14_rounds_past_the_limit_backward_rounds_and_unneeded_escala
         json_of(&over_plan)["meta"]["warnings"][0]["code"],
         "REVIEW_ROUND_OVER_CAP"
     );
+    assert!(finding(r, "fresh", 1, 1, &[]).status.success());
     let over_fresh = finding(r, "fresh", 4, 1, &[]);
     assert!(over_fresh.status.success(), "{}", text(&over_fresh));
     assert_eq!(
@@ -2019,6 +2039,7 @@ fn gate_advisory_14_a_round_past_the_cap_is_written_and_a_backward_one_is_not() 
     let repo = dir.path();
     advisory::set_mode(repo, 10, 0);
     let passed = json!([{"code": "REVIEW_ROUND_CONFLICT", "reason": "OVER_CAP", "subject": "add-login#code.4"}]);
+    assert!(finding(repo, CHANGE, 1, 1, &[]).status.success());
     let out = finding(repo, CHANGE, 4, 1, &[]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(
@@ -2167,6 +2188,7 @@ fn review_round_cap_085_over_cap_writes_block_delegation_and_human_approval_clea
     );
 
     // Code-stage over-cap finding still writes with warning and still blocks gate check even after brief approval.
+    assert!(finding(r, CHANGE, 1, 1, &[]).status.success());
     let code_f4 = finding(r, CHANGE, 4, 2, &[]);
     assert!(code_f4.status.success(), "{}", text(&code_f4));
     assert_eq!(

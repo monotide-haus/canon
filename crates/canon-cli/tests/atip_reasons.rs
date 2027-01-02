@@ -769,6 +769,11 @@ const AUDIT: &[Row] = &[
     ),
     (
         "REVIEW_ROUND_CONFLICT",
+        "FIRST_ROUND",
+        "record it as code round 1",
+    ),
+    (
+        "REVIEW_ROUND_CONFLICT",
         "SAME_TEXT",
         "record the verdict again at the round the message names",
     ),

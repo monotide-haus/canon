@@ -1046,6 +1046,7 @@ pub(crate) fn open(
             &wf_config,
             kind,
             args,
+            whose.unwrap_or_default(),
             &caller.actor,
             there.is_none() && !args.no_claim,
         )?
@@ -1062,6 +1063,7 @@ pub(crate) fn open(
             &wf_config,
             args.surface.as_deref(),
             kind,
+            whose.unwrap_or_default(),
             &caller.actor,
             &validated_stages.stages,
             &deliverables,

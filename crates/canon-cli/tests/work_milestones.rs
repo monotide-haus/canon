@@ -1074,3 +1074,85 @@ fn works_align_remove_directive_detaches_on_open_and_closed_works_preserving_mil
         "INPUT_INVALID",
     );
 }
+
+#[test]
+fn a_profile_for_one_repository_asks_nothing_of_the_works_of_another() {
+    let shops = ["acme/records", "acme/app", "acme/shop"].map(str::to_string);
+    let mut server = Server::of(shops);
+    server.without_code = Some("acme/records");
+    let records = server.shop("acme/records").repo();
+    let profile = "  work_stages:\n    aligned-build:\n      work_kinds: [build]\n      for_repositories: [Acme/App]\n      require_prior_art_receipt_schema: schemas/aligned.json\n";
+    let settings = format!("{SETTINGS}workflows:\n  required: false\n{profile}");
+    write(records, "canon.yaml", &settings);
+    let schema = json!({"type": "object", "required": ["chapter"], "properties": {"chapter": {"type": "string", "minLength": 1}}});
+    write(records, "schemas/aligned.json", &schema.to_string());
+    write(records, "aligned.json", r#"{"chapter": "260"}"#);
+    write(records, "other.json", r#"{"note": "no chapter"}"#);
+    let open = |item: &str, kind: &str, repositories: &[&str], receipt: Option<&str>| {
+        let mut call = vec!["works", "open", item, "--work-kind", kind];
+        for name in repositories {
+            call.extend(["--for-repository", name]);
+        }
+        call.extend(
+            receipt
+                .into_iter()
+                .flat_map(|path| ["--prior-art-receipt", path]),
+        );
+        call.extend(["--surface", "none"]);
+        if kind == "build" {
+            for row in [
+                "text=ada",
+                "code=ada",
+                "tests=ada",
+                "measurement=none",
+                "review=bob",
+                "release=none",
+            ] {
+                call.extend(["--deliver", row]);
+            }
+            for closest in [
+                "text=docs/design.md",
+                "code=src/login.rs",
+                "tests=tests/login.rs",
+                "review=docs/design.md",
+            ] {
+                call.extend(["--closest", closest]);
+            }
+        }
+        server.run("acme/records", "ada", &call)
+    };
+    let code = |answer: &Value| answer["error"]["code"].clone();
+
+    let missing = open("acme/app:design#login", "build", &["acme/app"], None);
+    assert_eq!(code(&missing), "WORK_STAGE_INPUT_REQUIRED", "{missing:#}");
+    let both = open(
+        "acme/app:design#login",
+        "build",
+        &["acme/shop", "acme/app"],
+        None,
+    );
+    assert_eq!(code(&both), "WORK_STAGE_INPUT_REQUIRED", "{both:#}");
+    let wrong = open(
+        "acme/app:design#login",
+        "build",
+        &["acme/app"],
+        Some("other.json"),
+    );
+    assert_eq!(code(&wrong), "WORK_STAGE_RECEIPT_INVALID", "{wrong:#}");
+
+    // another repository, and another kind of work for this one
+    let other = open("acme/shop:design#login", "build", &["acme/shop"], None);
+    assert_ne!(code(&other), "WORK_STAGE_INPUT_REQUIRED", "{other:#}");
+    let fix = open("acme/app:design#payment", "fix", &["acme/app"], None);
+    assert_ne!(code(&fix), "WORK_STAGE_INPUT_REQUIRED", "{fix:#}");
+    let aligned = open(
+        "acme/app:design#login",
+        "build",
+        &["acme/app"],
+        Some("aligned.json"),
+    );
+    assert_ne!(code(&aligned), "WORK_STAGE_INPUT_REQUIRED", "{aligned:#}");
+    for answer in [&other, &fix, &aligned] {
+        assert_eq!(answer["ok"], true, "{answer:#}");
+    }
+}

@@ -4,7 +4,7 @@
 //! The checks run in one order for both commands: the arguments (the shape of `--escalation`, a validator), the policy
 //! ([`read_cap`]), whether the escalation lifts anything ([`check_escalation_needed`], `ESCALATION_UNNEEDED`: it reads the
 //! policy and the arguments alone, so it comes before the identical-repeat path and a repeat never hides it), the
-//! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`) and the same text (`SAME_TEXT`).
+//! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`), the same text (`SAME_TEXT`) and a first code round past the cap (`FIRST_ROUND`).
 //! While the rule is off no review state is read for the cap.
 //!
 //! Where the rule was turned on later (0.61.5) the limit of a stage depends on the rounds recorded before it
@@ -628,6 +628,19 @@ pub fn check(
         let over = tolerance
             .levels()?
             .judge(RuleId::REVIEW_ROUNDS, At::Now, |_| round > limit.round);
+        // The stages are counted apart, so a first code round past the cap carries the number of the plan rounds, or a slip,
+        // and nothing could take it back once it is recorded. A later round may leave some out: a code review that found
+        // nothing records none.
+        let is_first_code = ask.stage == FindingStage::Code && highest.is_none();
+        if is_first_code && round > limit.round && ask.escalation.is_none() {
+            return Err(crate::cli_error::refused(
+                "REVIEW_ROUND_CONFLICT",
+                format!("change `{id}` has no code round yet, so its first is not round {round}; plan and code rounds are counted apart, and nothing was written"),
+            )
+            .reason("FIRST_ROUND")
+            .field("/round")
+            .hint(atip::Hint::text("record it with `--round 1`, the first code round")));
+        }
         if matches!(over, Outcome::Broken(_)) && ask.escalation.is_none() {
             let refusal = crate::cli_error::refused(
                 "REVIEW_ROUND_CONFLICT",

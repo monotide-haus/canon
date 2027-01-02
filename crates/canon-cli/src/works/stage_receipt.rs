@@ -375,9 +375,7 @@ pub(crate) fn validate_close_receipt(
     let repo_dir = stages::work_repo_path(place, found);
     let wf_config = crate::workflow::define::config(repo_dir)?;
     let mut required_schemas: Vec<String> = Vec::new();
-    for (_, profile) in
-        stages::active_profiles(&wf_config, opening.surface.as_deref(), opening.work_kind)
-    {
+    for (_, profile) in stages::profiles_of(&wf_config, opening) {
         if let Some(schema) = &profile.require_close_receipt_schema
             && !required_schemas.contains(schema)
         {

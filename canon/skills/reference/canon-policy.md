@@ -192,9 +192,12 @@ lint:
   and its plan-stage findings together; the code stage is its code-stage findings. A finding's `stage` is stored when it
   is written: `plan` when `--review` names a plan review (active or archived), `code` otherwise. A code review starts at
   its own round 1 after three plan rounds.
-- `canon reviews brief` and `canon findings create` refuse a round past the cap with `REVIEW_ROUND_CONFLICT` reason
-  `OVER_CAP`, and a round lower than the highest one recorded in the stage (staged findings included) with reason
-  `BACKWARD`. A plan review may repeat the highest plan round only for a brief digest already reviewed at it; a finding
+- `canon reviews brief` and `canon findings create` record a round past the cap with the warning `REVIEW_ROUND_OVER_CAP`:
+  what a reviewer saw is never lost, and `canon gate check`, `canon briefs approve --delegated` and
+  `canon subjects move --to shipped` refuse the change until the round names the decision of a person. A first code
+  round numbered past the cap (round 5 after four plan rounds) is refused with
+  `REVIEW_ROUND_CONFLICT` reason `FIRST_ROUND`: it is round 1. So is a round lower than the highest one recorded in
+  the stage (staged findings included) with reason `BACKWARD`. A plan review may repeat the highest plan round only for a brief digest already reviewed at it; a finding
   may always repeat it. A plan review of a brief nobody edited since the highest round, not even outside the contract, is no new round
   (`SAME_TEXT`): a corrected verdict is recorded at the same round, the earlier review is kept and the newest counts. With
   `--escalation` the next round is taken. Nothing is written.

@@ -57,13 +57,14 @@ pub(crate) fn validate_open(
     wf_config: &Config,
     surface: Option<&str>,
     kind: WorkKind,
+    repositories: &[String],
     opener: &str,
     stage_owners: &[WorkStageAssignment],
     deliverables: &[Assignment],
     commissioned_by: Option<&str>,
     order_ref: Option<&str>,
 ) -> Result<(), CliError> {
-    let profiles = stages::active_profiles(wf_config, surface, kind);
+    let profiles = stages::active_profiles(wf_config, surface, kind, repositories);
     if profiles.is_empty() {
         return Ok(());
     }
@@ -116,8 +117,7 @@ pub(crate) fn validate_hand(
     };
     let repo_dir = stages::work_repo_path(place, found);
     let wf_config = crate::workflow::define::config(repo_dir)?;
-    let profiles =
-        stages::active_profiles(&wf_config, opening.surface.as_deref(), opening.work_kind);
+    let profiles = stages::profiles_of(&wf_config, opening);
     for (profile_name, profile) in profiles {
         for stage in &profile.stages {
             if stage.id == stage_id
