@@ -209,6 +209,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             .hint(atip::Hint::text(issue.hint(&checked.change)))
             .emit(COMMAND, args.json);
     }
+    let whole = canon_gate::exception_status::brief_text_digest(&text);
     let gate_ctx = GateCtx::from_repo(&repo);
     let project_id = match crate::inventory::resolve_project_id(
         &repo,
@@ -259,6 +260,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         cap,
         escalation: args.escalation.as_deref(),
         digest: Some(&digest),
+        text: Some(&whole),
     };
     let escalation = match crate::round_cap::escalation_to_store(
         &ask,
@@ -304,6 +306,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         pins,
         answers,
         risk_lines: None,
+        text: Some(whole.clone()),
         ..read
     });
     review.reviewer_provider.clone_from(&args.reviewer_provider);

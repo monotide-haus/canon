@@ -503,17 +503,25 @@ fn a_verdict_corrected_on_the_same_text_is_no_new_round() {
     assert!(text(&next).contains("--round 3"), "{}", text(&next));
     assert_eq!(store(r), before);
 
-    let corrected = ["--reviewer-harness", "omp"];
-    reviewed(&review_of(r, CHANGE, &now, "r1", 3, &corrected));
+    let bound = format!("{CHANGE}={now}");
+    let mut corrected = vec!["reviews", "brief", CHANGE, "--as", "reviewer"];
+    corrected.extend(["--actor", "r1", "--session", "s-r1", "--round", "3"]);
+    corrected.extend(["--verdict", "approve", "--digest", &bound, "--json"]);
+    reviewed(&run(r, &corrected));
     assert_eq!(reviews(r).len(), 2, "the earlier review is kept");
     assert!(cap_subjects(r).is_empty());
 
-    // a person's decision, or an edited brief, makes the next round one
+    // an edited brief makes the next round one, also where its contract and digest stay
+    let path = brief_path(r, CHANGE);
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, format!("{text}\n## Materials\n\nA note.\n")).unwrap();
+    assert_eq!(digest(r, CHANGE), now);
+    reviewed(&review_of(r, CHANGE, &now, "r1", 4, &[]));
+    assert_eq!(cap_subjects(r), ["add-login#plan.4"]);
+    // and so does the decision of a person
     let signed = ["--escalation", "GT-12"];
-    reviewed(&review_of(r, CHANGE, &now, "r1", 4, &signed));
+    reviewed(&review_of(r, CHANGE, &now, "r1", 5, &signed));
     assert!(cap_subjects(r).is_empty());
-    reviewed(&review(r, CHANGE, "r1", 5, &[]));
-    assert_eq!(cap_subjects(r), ["add-login#plan.5"]);
 }
 
 /// review.round-cap.02: each malformed setting of `review-rounds` is one violation that names its entry, and it and an unparsable policy make

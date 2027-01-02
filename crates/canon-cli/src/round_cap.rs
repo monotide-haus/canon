@@ -529,6 +529,8 @@ pub struct Ask<'a> {
     pub escalation: Option<&'a str>,
     /// The brief digest a plan review binds; `None` for a finding.
     pub digest: Option<&'a str>,
+    /// The digest of the whole brief a plan review read; `None` for a finding.
+    pub text: Option<&'a str>,
 }
 
 /// Non-blocking warning produced when a review or finding is recorded past the policy's round cap
@@ -599,13 +601,15 @@ pub fn check(
             ))));
         }
         // A round is a reading of an edited brief: a verdict corrected on the same text stays in its round. A person's
-        // decision lets the next one through.
+        // decision lets the next one through. A review from before 0.85.9 does not say what whole text it read.
         let same_text = highest.filter(|&highest| {
             round > highest
                 && ask.escalation.is_none()
-                && ask.digest.is_some_and(|digest| {
-                    state.plan_digests_at(ask.change, highest).contains(digest)
-                })
+                && ask.text.is_some()
+                && state
+                    .plan_reviews_at(ask.change, highest)
+                    .filter_map(|review| review.brief_read.as_ref())
+                    .any(|read| read.text.as_deref() == ask.text)
         });
         if let Some(highest) = same_text {
             return Err(crate::cli_error::refused(
@@ -615,7 +619,7 @@ pub fn check(
             .reason("SAME_TEXT")
             .field("/round")
             .hint(atip::Hint::text(format!(
-                "to correct the verdict, record it again with `--round {highest}`: the earlier review is kept and the newest counts; a new round follows an edit of the brief"
+                "record the verdict with `--round {highest}`, as a second reviewer of the same text or to correct one: the earlier review is kept and the newest counts; a new round follows an edit of the brief"
             ))));
         }
         let over = tolerance

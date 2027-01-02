@@ -1065,7 +1065,7 @@ pub(crate) const REVIEW_ROUND_CONFLICT_REASONS: &[ReasonInfo] = &[
     },
     ReasonInfo {
         reason: "SAME_TEXT",
-        meaning: "a plan review names a round above the highest plan round for a brief digest already reviewed at that round, with no escalation: the text was not edited, so it is no new round",
+        meaning: "a plan review names a round above the highest plan round while the whole brief is the text a review of that round read, with no escalation: nothing was edited, so it is no new round",
         fix: "Record the verdict again at the highest round; the earlier review is kept and the newest counts.",
     },
 ];

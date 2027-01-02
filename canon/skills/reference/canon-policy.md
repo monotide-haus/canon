@@ -195,7 +195,7 @@ lint:
 - `canon reviews brief` and `canon findings create` refuse a round past the cap with `REVIEW_ROUND_CONFLICT` reason
   `OVER_CAP`, and a round lower than the highest one recorded in the stage (staged findings included) with reason
   `BACKWARD`. A plan review may repeat the highest plan round only for a brief digest already reviewed at it; a finding
-  may always repeat it. A plan review of a brief whose digest was already reviewed at the highest round is no new round
+  may always repeat it. A plan review of a brief nobody edited since the highest round, not even outside the contract, is no new round
   (`SAME_TEXT`): a corrected verdict is recorded at the same round, the earlier review is kept and the newest counts. With
   `--escalation` the next round is taken. Nothing is written.
 - `--escalation <ref>` lets an over-cap round through and is stored with the actor (`plan.escalation` on the plan

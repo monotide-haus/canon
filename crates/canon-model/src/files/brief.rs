@@ -320,6 +320,10 @@ pub struct BriefRead {
     /// section, or gave another meaning, from one the review read there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub risk_lines: Option<BTreeMap<String, Vec<String>>>,
+    /// `sha256:<hex>` of the whole brief but its `Approved:` and `Delegated:` lines (0.85.9): present on a plan review. It
+    /// tells an edit outside the contract, which leaves the contract's digest as it was, from no edit at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 /// The `imports` frontmatter key.

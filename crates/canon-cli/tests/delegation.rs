@@ -3569,7 +3569,7 @@ fn gate_review_session_02_the_review_the_approval_rests_on_decides_under_either_
         let r = dir.path();
         put(r, "a", &declaring("touches: [src/cart.rs]"));
         review_at(r, "a", "1");
-        review_id(&plan_review_in(r, "a", ("rev-2", "s-late"), "2", "approve"));
+        review_id(&plan_review_in(r, "a", ("rev-2", "s-late"), "1", "approve"));
         let before = state(r);
         refused_same_session(r, &approve_in(r, "a", "orch-1", "s-late"), &before);
     }
@@ -3699,12 +3699,12 @@ fn the_refusals_of_a_delegated_approval_come_in_one_order_and_none_is_a_persons(
     refused_with(r, &["a"], "orchestrator", "orch-1", "POLICY_UNAPPROVED");
     write_policy(r, &entry);
     refused_with(r, &["a"], "orchestrator", "orch-1", "SAME_SESSION");
-    review_id(&plan_review(r, "a", "rev-2", "2", "approve"));
+    review_id(&plan_review(r, "a", "rev-2", "1", "approve"));
     refused_with(r, &["a"], "orchestrator", "orch-1", "OPEN_BLOCKER");
     close(r, "a_1_1", "fixed");
     refused_with(r, &["a"], "orchestrator", "orch-1", "UNANSWERED_WORDS");
     put(r, "a", &declaring(NO_KIND_ANSWER));
-    review_id(&plan_review(r, "a", "rev-3", "3", "approve"));
+    review_id(&plan_review(r, "a", "rev-3", "2", "approve"));
     let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
     assert!(out.status.success(), "{}", text(&out));
 }

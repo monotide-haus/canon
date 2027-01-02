@@ -911,6 +911,7 @@ pub fn read_of(text: &str, required: &[String]) -> BriefRead {
         workflow: workflow_of(&brief),
         answers: None,
         risk_lines: None,
+        text: None,
     }
 }
 
