@@ -609,6 +609,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
+    ("works/close_workflow.rs", &["works close"]),
     ("works/decision_verifier.rs", &["works close"]),
     ("works/closing_report.rs", &["works close", "works verify"]),
     ("works/closing_query.rs", &["works report"]),
@@ -1236,6 +1237,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("workflow/retire.rs", &["workflows retire"]),
     ("workflow/close.rs", &["workflows close"]),
     ("workflow/roles.rs", &["workflows done", "workflows verify"]),
+    ("workflow/judgement.rs", &["workflows judge"]),
     (
         "workflow/write.rs",
         &[
