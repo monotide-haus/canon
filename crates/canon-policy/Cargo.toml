@@ -27,7 +27,7 @@ sha2 = { workspace = true }
 # project (cel-rust/cel-rust), same maintainers, published under a renamed
 # crates.io package starting v0.11; it has no dependency on `cel-parser` or on
 # the donor's CEL crates.
-cel = { version = "0.14", default-features = false, features = ["chrono"] }
+cel = { version = "0.16", default-features = false, features = ["chrono"] }
 
 [lints]
 workspace = true
