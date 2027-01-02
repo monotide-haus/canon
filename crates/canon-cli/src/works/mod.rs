@@ -6,6 +6,7 @@ pub(crate) mod arguments;
 pub(crate) mod check_dispatch;
 pub(crate) mod claim;
 pub(crate) mod close;
+mod close_workflow;
 pub(crate) mod closing_query;
 pub(crate) mod closing_report;
 pub mod compare;

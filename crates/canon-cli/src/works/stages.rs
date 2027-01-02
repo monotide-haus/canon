@@ -1304,7 +1304,7 @@ fn warn_next_receipt(
 }
 
 fn warn_build_early(repo: &Path, opening: &WorkOpening) -> Result<(), CliError> {
-    let changes = super::close::candidate_changes(repo, opening, &[], None);
+    let changes = super::close_workflow::candidate_changes(repo, opening, &[], None);
     if changes.is_empty() {
         return Ok(());
     }

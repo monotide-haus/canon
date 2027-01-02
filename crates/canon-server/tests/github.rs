@@ -1040,10 +1040,6 @@ fn server_github_a_queue_branch_that_names_no_open_pull_request_gets_no_check() 
         server.deliver("c", "push", &pushed(&borrowed, &none, &other)),
         202
     );
-    assert_eq!(
-        server.deliver("d", "push", &pushed(&unread, &second, &none)),
-        202
-    );
     // the queue's own names, pushed by a person
     let (forged, third) = queue_branch(&server.fixture, &format!("main/pr-1-{other}"), &main);
     let mut by_person = pushed(&forged, &none, &third);
@@ -1060,6 +1056,11 @@ fn server_github_a_queue_branch_that_names_no_open_pull_request_gets_no_check() 
         .iter()
         .all(|why| log.contains(why))
     });
+    // only now: what is deleted before the server looked at it is not looked at
+    assert_eq!(
+        server.deliver("d", "push", &pushed(&unread, &second, &none)),
+        202
+    );
     std::thread::sleep(QUIET);
     for commit in [&first, &second, &third] {
         assert_eq!(server.github.check(commit), None);
