@@ -15,12 +15,27 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::json;
 
-use crate::checks::{Checks, Task, commit_task, pull_merged_task, tag_released_task};
+use crate::checks::{
+    Checks, Task, commit_task, is_commit, log, pull_merged_task, tag_released_task,
+};
 use crate::github::App;
 use crate::run::{Body, Hook, Repository, WebResponse};
 
 /// GitHub sends no larger body (<https://docs.github.com/en/webhooks/webhook-events-and-payloads#payload-cap>).
 const LIMIT: u64 = 25 * 1024 * 1024;
+/// Below this, GitHub's merge queue pushes the commit it merges a pull request by, and waits for the required checks on
+/// that commit
+/// (<https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue>).
+/// The `push` is the news of it: the `merge_group` event needs a permission the app does not have.
+///
+/// The repository's rule `Only merge non-failing pull requests` has to be on, since a group's commit is named after its last
+/// pull request only. Each pull request ahead of that one has a commit and a check of its own, and with the rule off the queue
+/// merges the group although one of those failed.
+const QUEUE: &str = "refs/heads/gh-readonly-queue/";
+/// The account GitHub's merge queue pushes its branches as. Whoever may write can push such a branch with any commit on it,
+/// which would then get the check of a pull request it is not. No user's name holds brackets, so a push of this sender is
+/// GitHub's own.
+const QUEUE_PUSHER: &str = "github-merge-queue[bot]";
 /// How many bodies are read at once: a caller who cannot sign can still send one.
 const AT_ONCE: usize = 4;
 /// How many deliveries are remembered.
@@ -92,6 +107,8 @@ struct Payload {
     #[serde(default)]
     after: String,
     pull_request: Option<Numbered>,
+    /// Who pushed.
+    sender: Option<Account>,
     /// What an `edited` pull request had before.
     changes: Option<Changes>,
     check_suite: Option<Suite>,
@@ -109,6 +126,11 @@ impl Payload {
 #[derive(Deserialize)]
 struct Changes {
     base: Option<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+struct Account {
+    login: String,
 }
 
 #[derive(Deserialize)]
@@ -247,9 +269,38 @@ impl Webhook {
         if !is_new {
             return (202, "taken before");
         }
-        let (tasks, again) = tasks(&repository, event, payload);
-        self.checks.heard(&repository, tasks, again);
+        match payload.git_ref.strip_prefix(QUEUE) {
+            Some(branch) if event == "push" => {
+                self.queue_pushed(&repository, branch, payload);
+            }
+            _ => {
+                let (tasks, again) = tasks(&repository, event, payload);
+                self.checks.heard(&repository, tasks, again);
+            }
+        }
         (202, "taken")
+    }
+
+    /// The push of the merge queue's branch `branch`, named without [`QUEUE`].
+    fn queue_pushed(&self, repository: &Repository, branch: &str, payload: &Payload) {
+        let number = queued_pull(branch);
+        // the branch is deleted: nothing waits for a check on its commit any more
+        if !is_commit(&payload.after) {
+            if let Some(number) = number {
+                self.checks.unqueued(repository, number, &payload.before);
+            }
+            return;
+        }
+        let pusher = payload.sender.as_ref().map(|sender| sender.login.as_str());
+        let why = match number {
+            _ if pusher != Some(QUEUE_PUSHER) => "GitHub's merge queue did not push it",
+            Some(number) => return self.checks.queued(repository, number, &payload.after),
+            None => "its name says no pull request",
+        };
+        log(
+            repository,
+            &json!({"queueBranch": branch, "commit": payload.after, "notJudged": why}),
+        );
     }
 }
 
@@ -308,6 +359,15 @@ fn tasks(repository: &Repository, event: &str, payload: &Payload) -> (Vec<Task>,
     (tasks, again)
 }
 
+/// The number of the pull request in `<base>/pr-<number>-<sha>`, what the merge queue names a branch below [`QUEUE`].
+/// `<base>` may hold slashes.
+fn queued_pull(branch: &str) -> Option<u64> {
+    let (_base, entry) = branch.rsplit_once('/')?;
+    let (number, sha) = entry.strip_prefix("pr-")?.split_once('-')?;
+    let is_named = !sha.is_empty() && sha.bytes().all(|byte| byte.is_ascii_hexdigit());
+    number.parse().ok().filter(|_| is_named)
+}
+
 /// The bytes of `sha256=<64 hex characters>`.
 fn signature(text: &str) -> Option<[u8; 32]> {
     let hex = text.strip_prefix("sha256=")?.as_bytes();
@@ -354,6 +414,23 @@ impl Hook for Webhook {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_branch_of_the_merge_queue_names_its_pull_request() {
+        let sha = "a".repeat(40);
+        assert_eq!(queued_pull(&format!("main/pr-7-{sha}")), Some(7));
+        assert_eq!(queued_pull(&format!("release/2.x/pr-12-{sha}")), Some(12));
+        for other in [
+            format!("pr-7-{sha}"),
+            format!("main/pr-x-{sha}"),
+            "main/pr-7".to_string(),
+            "main/pr-7-".to_string(),
+            "main/pr-7-next".to_string(),
+            format!("main/7-{sha}"),
+        ] {
+            assert_eq!(queued_pull(&other), None, "{other}");
+        }
+    }
 
     #[test]
     fn a_merged_pull_request_tells_its_branch_unless_it_is_of_a_fork() {

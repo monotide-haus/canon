@@ -138,3 +138,58 @@ Feature: works items
     When the scenarios of the entry are built
     Then the milestone is done and the list says that the entry is built
     And the work answers as before
+
+  # canon: {"schema":1,"at":"2027-01-02T05:58:42Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-85-9-design-in-step.F1
+  @works.items.14
+  Scenario: A section on which only text was delivered is written and not built
+    Given a section of the design and a finished documentation work that delivered its text
+    When an agent lists the sections that are out of step
+    Then the section is listed as written and not built, and its state is open
+    And the board counts it as written only
+
+  # canon: {"schema":1,"at":"2027-01-02T05:58:52Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-85-9-design-in-step.F1
+  @works.items.15
+  Scenario: A surveyed section whose code changed alone is out of step
+    Given a section a survey found built, with a file as its proof
+    When the file changed since the commit of the survey and the text of the section did not
+    Then the section is listed with the file, and the board counts it
+    And it is not listed once its text changed too
+
+  # canon: {"schema":1,"at":"2027-01-02T05:58:53Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-85-9-design-in-step.F1
+  @works.items.16
+  Scenario: A commit that does not read is named and lists no section
+    Given a survey that was true for a commit the repository does not have
+    When an agent lists the sections that are out of step
+    Then no section of the survey is listed for its code
+    And the list and the board name the commit as not read
+
+  # canon: {"schema":1,"at":"2027-01-02T06:01:56Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-85-9-design-in-step.F1
+  @works.items.17
+  Scenario: A built section whose text was changed since says what changed it
+    Given a section a build delivered
+    When a later work delivers its text alone, or a line says that its meaning changed and nobody looked at it since
+    Then the section is listed as built with what changed its text
+    And a build or a survey with a proof after that takes it off the list
+
+  # canon: {"schema":1,"at":"2027-01-02T06:01:58Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-85-9-design-in-step.F1
+  @works.items.18
+  Scenario: A built section is partly built while one below it is only written
+    Given a built section and a section below it that a survey found not built
+    When an agent lists the sections
+    Then the built one says partly built and names the one below it
+    And a section nobody checked says so and is not counted as written only

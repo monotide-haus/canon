@@ -3122,6 +3122,7 @@
                 "calibration",
                 "daily",
                 "delta",
+                "design",
                 "directives",
                 "health",
                 "hotSheet",
@@ -3442,6 +3443,131 @@
               "addedWorks",
               "droppedWorks",
               "waitingOnOperator"
+            ],
+            "type": "object"
+          },
+          "BoardDesign": {
+            "description": "How the design and what is built of it stand, over its sections that are to be built.",
+            "properties": {
+              "built": {
+                "description": "Those of `textChangedSince` and `codeChangedSince` among them.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "codeChangedSince": {
+                "description": "Built, and its code changed since while its text did not.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "inWork": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "outOfStep": {
+                "description": "Every section that does not go together with what is built, as `items list --out-of-step` shows them.",
+                "items": {
+                  "$ref": "#/schemas/BoardDesignSection"
+                },
+                "type": "array"
+              },
+              "partlyBuilt": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "sections": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "textChangedSince": {
+                "description": "Built, and its text changed since.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "textFirst": {
+                "description": "Written, not built yet.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unchecked": {
+                "description": "No record says whether it is built.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "sections",
+              "built",
+              "partlyBuilt",
+              "inWork",
+              "textFirst",
+              "unchecked",
+              "textChangedSince",
+              "codeChangedSince",
+              "outOfStep"
+            ],
+            "type": "object"
+          },
+          "BoardDesignSection": {
+            "description": "A section of the design that does not go together with what is built.",
+            "properties": {
+              "codeChanged": {
+                "description": "The files a survey found it built by that changed since, while its text did not.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "line": {
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "progress": {
+                "$ref": "#/schemas/Progress",
+                "description": "`built`, `partly_built`, `in_work`, `text_first` (written, not built yet) or `unchecked` (no record says whether it is built)."
+              },
+              "textAhead": {
+                "description": "What says that its text is newer than what is built: works that delivered text, a survey that found it not built, and\nlines that say that it changed.",
+                "items": {
+                  "$ref": "#/schemas/Ground"
+                },
+                "type": "array"
+              },
+              "textFirstBelow": {
+                "description": "The sections below it that are written and not built, when it is built itself.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "progress"
             ],
             "type": "object"
           },
@@ -3940,6 +4066,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "design": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BoardDesign"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Absent in a repository without a section of the design that is to be built."
               },
               "directives": {
                 "$ref": "#/schemas/BoardDirectives"
@@ -5254,6 +5391,129 @@
             ],
             "type": "object"
           },
+          "Ground": {
+            "description": "What a state stands on.",
+            "oneOf": [
+              {
+                "description": "A line about the item: the id of its record, and what it says.",
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "line",
+                    "type": "string"
+                  },
+                  "until": {
+                    "description": "Until when the item is put off.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "event"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "An open work, or a finished one that delivered.",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "work",
+                    "type": "string"
+                  },
+                  "repository": {
+                    "description": "The repository it was opened in; absent for the item's own.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The files of the source `source`, which say that it has retired the item and name no other id for it.",
+                "properties": {
+                  "kind": {
+                    "const": "retired",
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "source"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "A scenario that is built, with the digest of its last evidence.",
+                "properties": {
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "scenario",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "evidence"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The row of a finished survey that says that the item is done.",
+                "properties": {
+                  "kind": {
+                    "const": "row",
+                    "type": "string"
+                  },
+                  "proof": {
+                    "type": "string"
+                  },
+                  "repository": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "work": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "work",
+                  "proof"
+                ],
+                "type": "object"
+              }
+            ]
+          },
           "Holder": {
             "description": "Who holds a work.",
             "properties": {
@@ -5712,6 +5972,17 @@
               "waitingOnOperator"
             ],
             "type": "object"
+          },
+          "Progress": {
+            "description": "How far a section of the design is built.",
+            "enum": [
+              "built",
+              "partly_built",
+              "in_work",
+              "text_first",
+              "unchecked"
+            ],
+            "type": "string"
           },
           "ReferenceClassCalibration": {
             "description": "Calibrated metrics for one `(repository, work_kind)` reference class.",
@@ -34455,7 +34726,7 @@
                 "type": "array"
               },
               "kind": {
-                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable`, `concurrent_events`, `items_compared`, `items_not_compared`, `milestone_items`, `item_text_lost`, `unknown_scenarios` or `roadmap_missing`.",
+                "description": "`spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable`, `concurrent_events`, `items_compared`, `items_not_compared`, `milestone_items`, `item_text_lost`, `unknown_scenarios`, `roadmap_missing` or `feature_without_scenario`.",
                 "type": "string"
               },
               "message": {
@@ -38319,7 +38590,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/InventorySyncReport",
-            "schemaVersion": "1.1"
+            "schemaVersion": "1.2"
           },
           {
             "batch": true,
@@ -38462,6 +38733,13 @@
               },
               "id": {
                 "type": "string"
+              },
+              "leftOut": {
+                "description": "The feature files with no scenario yet, relative to the root: they are not indexed.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "removed": {
                 "format": "uint",
@@ -39321,6 +39599,14 @@
               "option": "--item-state"
             }
           },
+          {
+            "help": "Only the sections of the design that do not go together with what is built: written and not built yet, built in part, or built and since then changed in the text or in the code alone",
+            "name": "outOfStep",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--out-of-step"
+            }
+          },
           "repo",
           {
             "default": 100,
@@ -39424,6 +39710,40 @@
         "kind": "schemas",
         "operation": "items.list",
         "schemas": {
+          "DesignProgress": {
+            "description": "How far a section of the design is built, and what says that its text is ahead of that.",
+            "properties": {
+              "codeChanged": {
+                "description": "The files a survey found it built by that changed since, while its text did not.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "progress": {
+                "$ref": "#/schemas/Progress",
+                "description": "`built`, `partly_built`, `in_work`, `text_first` (written, not built yet) or `unchecked` (no record says whether it is built)."
+              },
+              "textAhead": {
+                "description": "What says that its text is newer than what is built: works that delivered text, a survey that found it not built, and\nlines that say that it changed.",
+                "items": {
+                  "$ref": "#/schemas/Ground"
+                },
+                "type": "array"
+              },
+              "textFirstBelow": {
+                "description": "The sections below it that are written and not built, when it is built itself.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "progress"
+            ],
+            "type": "object"
+          },
           "Ground": {
             "description": "What a state stands on.",
             "oneOf": [
@@ -39592,6 +39912,10 @@
                 "minimum": 1,
                 "type": "integer"
               },
+              "outOfStep": {
+                "description": "Only the sections of the design that do not go together with what is built: written and not built yet, built in part, or built and since then changed in the text or in the code alone",
+                "type": "boolean"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
@@ -39668,6 +39992,17 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "design": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DesignProgress"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Of a section of the design that is to be built: how far it is built beside what is written of it."
               },
               "grounds": {
                 "description": "What the state stands on: works, scenarios, rows of surveys and lines about the item.",
@@ -39769,6 +40104,17 @@
               "reason"
             ],
             "type": "object"
+          },
+          "Progress": {
+            "description": "How far a section of the design is built.",
+            "enum": [
+              "built",
+              "partly_built",
+              "in_work",
+              "text_first",
+              "unchecked"
+            ],
+            "type": "string"
           },
           "Ref": {
             "description": "A work or a scenario of an item.",
@@ -42467,7 +42813,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/MigrateReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           }
         ],
         "planMemory": {
@@ -42652,6 +42998,13 @@
               },
               "id": {
                 "type": "string"
+              },
+              "leftOut": {
+                "description": "The feature files with no scenario yet, relative to the root: they are not indexed.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "removed": {
                 "format": "uint",
@@ -43203,7 +43556,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/MigrateReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           }
         ],
         "planMemory": {
@@ -43283,6 +43636,13 @@
               },
               "id": {
                 "type": "string"
+              },
+              "leftOut": {
+                "description": "The feature files with no scenario yet, relative to the root: they are not indexed.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "removed": {
                 "format": "uint",
@@ -105878,6 +106238,11 @@
             "meaning": "a workflow version locked as it stands splits a step into separate branches that each hold a required step, so a change cannot take one of them alone: canon asks for every step. The message names the step, the branches and their required steps; the version is used as before"
           },
           {
+            "code": "WORKFLOW_BUILD_EARLY",
+            "fix": "Finish the named steps (`canon workflows status <change>` shows them) before going on with the build.",
+            "meaning": "the step `build` was taken up (`workflows done` recorded it, or `works hand` handed a work into the stage `build`) while a step of the workflow whose `next` is `build` is unfinished; the message names the change and the steps. Nothing is refused and no record is added"
+          },
+          {
             "code": "WORKFLOW_CONDITION_UNCHECKED",
             "fix": "Nothing to do when that is meant; else drop the condition from the step in a new version file, then run `canon workflows lock`.",
             "meaning": "`workflows check` found a `notNeededWhen` that can leave out a step with a `verify` or a `role`: whoever records what decides the condition then removes an independent check. The definition is used as written"
@@ -105983,6 +106348,11 @@
             "meaning": "an opening or a draft that this machine kept has been sent, and canon took it; the message names the work"
           },
           {
+            "code": "WORK_NEXT_STAGE_RECEIPT",
+            "fix": "Have the receipt ready for `canon works hand --stage <next> --receipt <path>`.",
+            "meaning": "`works hand` handed a work into a stage and the stage after it requires a receipt schema the work has not sealed; the message names that stage and the schema. The work is handed over"
+          },
+          {
             "code": "WORK_OFF_ROADMAP_UNUSED",
             "fix": "Nothing to do; leave `--off-roadmap` out for such a work.",
             "meaning": "`works open` or `works describe` was given `--off-roadmap` for a work that a milestone has, so the reason is not recorded; the message names the milestone. The work is opened"
@@ -106004,7 +106374,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.85.8"
+    "version": "0.85.9"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

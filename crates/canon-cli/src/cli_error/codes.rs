@@ -802,6 +802,11 @@ pub(crate) const WARNINGS: &[WarningInfo] = &[
         fix: "In a new version file, make a branch skippable or join the branches, then run `canon workflows lock`.",
     },
     WarningInfo {
+        code: "WORKFLOW_BUILD_EARLY",
+        meaning: "the step `build` was taken up (`workflows done` recorded it, or `works hand` handed a work into the stage `build`) while a step of the workflow whose `next` is `build` is unfinished; the message names the change and the steps. Nothing is refused and no record is added",
+        fix: "Finish the named steps (`canon workflows status <change>` shows them) before going on with the build.",
+    },
+    WarningInfo {
         code: "WORKFLOW_CONDITION_UNCHECKED",
         meaning: "`workflows check` found a `notNeededWhen` that can leave out a step with a `verify` or a `role`: whoever records what decides the condition then removes an independent check. The definition is used as written",
         fix: "Nothing to do when that is meant; else drop the condition from the step in a new version file, then run `canon workflows lock`.",
@@ -905,6 +910,11 @@ pub(crate) const WARNINGS: &[WarningInfo] = &[
         code: "WORK_KEPT_SENT",
         meaning: "an opening or a draft that this machine kept has been sent, and canon took it; the message names the work",
         fix: "Nothing to do.",
+    },
+    WarningInfo {
+        code: "WORK_NEXT_STAGE_RECEIPT",
+        meaning: "`works hand` handed a work into a stage and the stage after it requires a receipt schema the work has not sealed; the message names that stage and the schema. The work is handed over",
+        fix: "Have the receipt ready for `canon works hand --stage <next> --receipt <path>`.",
     },
     WarningInfo {
         code: "WORK_OFF_ROADMAP_UNUSED",

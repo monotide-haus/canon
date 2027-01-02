@@ -92,3 +92,54 @@ Feature: works close
     Given a work on a list with a state and a proof for each row
     When its holder closes it
     Then the result shows the time and the commit it was true for, and the state and proof of each row
+
+  # canon: {"schema":1,"at":"2027-01-02T05:58:54Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-85-9-design-in-step.F2
+  @works.close.10
+  Scenario: A work that wrote the design closes without a workflow
+    Given a repository that requires workflows and a documentation work on a section of the design
+    When its holder closes it with the text
+    Then the work is closed
+    And the section stays not built
+
+  # canon: {"schema":1,"at":"2027-01-02T05:58:55Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-85-9-design-in-step.F2
+  @works.close.11
+  Scenario: A build without a started workflow is refused
+    Given a repository that requires workflows and a build work on a section of the design
+    When its holder closes it and no change has a started workflow
+    Then the call is refused with WORKFLOW_REQUIRED and the work stays open
+
+  # canon: {"schema":1,"at":"2027-01-02T05:58:56Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-85-9-design-in-step.F3
+  @works.close.12
+  Scenario: A repository of records alone closes a work that names no repository
+    Given a repository of records alone that requires workflows, and a work that names no repository and delivers a measurement
+    When its holder closes it
+    Then the work is closed and the answer says that no workflow applied
+
+  # canon: {"schema":1,"at":"2027-01-02T05:58:58Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-85-9-design-in-step.F3
+  @works.close.13
+  Scenario: Code of which nobody can tell the repository still asks for a workflow
+    Given a repository of records alone that requires workflows, and a work whose code is at an address that names no repository canon knows
+    When its holder closes it
+    Then the call is refused with WORKFLOW_REQUIRED
+
+  # canon: {"schema":1,"at":"2027-01-02T06:28:09Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-85-9-design-in-step.F2
+  @works.close.14
+  Scenario: A documentation that delivers code of the design needs a workflow
+    Given a repository that requires workflows and a documentation work on a section of the design
+    When its holder closes it with text and code
+    Then the call is refused with WORKFLOW_REQUIRED, whatever characters the id of the section has

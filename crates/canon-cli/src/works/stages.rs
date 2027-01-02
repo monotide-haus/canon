@@ -4,16 +4,23 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_model::WorkContent;
-use canon_model::files::canon_yaml::{WorkStageProfile, WorkStageRule};
-use canon_model::work_event::{WorkKind, WorkOpening, WorkReceipt, WorkStageAssignment};
+use canon_model::files::canon_yaml::{ActorReceiptSchemaRule, WorkStageProfile, WorkStageRule};
+use canon_model::work_event::{
+    WorkHandOver, WorkKind, WorkOpening, WorkReceipt, WorkStageAssignment,
+};
+use canon_store::snapshot::Snapshot;
 
 use super::arguments::at;
 use super::find::Found;
 use super::place::Place;
 use super::report::{WorkCheckDispatchReport, WorkStagePlan, WorkStagePlanEntry};
+use crate::brief_check::FlowChangesIndex;
 use crate::cli::works::WorkOpenArgs;
 use crate::cli_error::{CliError, refused};
+use crate::workflow::commands::handover_workflows;
 use crate::workflow::define::{Config, Definitions};
+use crate::workflow::progress::{BUILD_STEP, build_early};
+use crate::workflow::record::Context;
 
 /// Explicit surface value declaring that a work has no configured surface profile.
 pub(crate) const SURFACE_NONE: &str = "none";
@@ -230,8 +237,8 @@ fn effective_patterns(rule: &WorkStageRule, wf_patterns: &[String]) -> Vec<Strin
     out
 }
 
-/// Required receipt schemas for `actor` entering or holding `rule`, with actor-specific schemas first
-/// so `WorkReceipt.schema` seals the most specific schema matching `actor`.
+/// The schemas a receipt given to `canon works hand` into `rule` must satisfy when `actor` receives it, the actor-specific
+/// ones first so `WorkReceipt.schema` seals the most specific schema matching `actor`.
 pub(crate) fn required_receipt_schemas_for_actor(rule: &WorkStageRule, actor: &str) -> Vec<String> {
     let mut out = Vec::new();
     for entry in &rule.require_receipt_schema_by_actor {
@@ -243,6 +250,33 @@ pub(crate) fn required_receipt_schemas_for_actor(rule: &WorkStageRule, actor: &s
         && !out.contains(schema)
     {
         out.push(schema.clone());
+    }
+    out
+}
+
+/// The entry of `rule` that is `actor`'s own: the first that fits. A later one that fits the actor too is for others.
+fn own_receipt_entry<'a>(
+    rule: &'a WorkStageRule,
+    actor: &str,
+) -> Option<&'a ActorReceiptSchemaRule> {
+    rule.require_receipt_schema_by_actor
+        .iter()
+        .find(|entry| actor_matches_pattern(actor, &entry.actor))
+}
+
+/// The schemas the sealed receipt of `rule`'s stage may name for `actor` to hold it: the one of the actor's own entry, the
+/// ones that entry lets it hold with (`hold_schemas`), and the one of the stage, which is for every allowed actor.
+fn holding_receipt_schemas<'a>(rule: &'a WorkStageRule, actor: &str) -> Vec<&'a str> {
+    let own = own_receipt_entry(rule, actor);
+    let mut out: Vec<&str> = Vec::new();
+    for schema in own
+        .into_iter()
+        .flat_map(|entry| std::iter::once(&entry.schema).chain(&entry.hold_schemas))
+        .chain(&rule.require_receipt_schema)
+    {
+        if !out.contains(&schema.as_str()) {
+            out.push(schema);
+        }
     }
     out
 }
@@ -1033,22 +1067,19 @@ fn evaluate_dispatch_inner(
         |r| effective_patterns(r, &wf_patterns),
     );
 
-    let required_schemas = rule.map_or_default(|r| required_receipt_schemas_for_actor(r, actor));
-    let required_receipt_schema = required_schemas.first().cloned();
-    let receipt_sealed = if required_schemas.is_empty() {
-        None
+    let accepted = rule.map_or_default(|r| holding_receipt_schemas(r, actor));
+    // one path, unless the actor's entry names more to hold with
+    let holds_more = rule
+        .and_then(|r| own_receipt_entry(r, actor))
+        .is_some_and(|entry| !entry.hold_schemas.is_empty());
+    let required_receipt_schema = if holds_more {
+        Some(accepted.join(" | "))
     } else {
-        // a later entry that fits the actor too is for others: the first is the actor's own
-        let of_stage = rule.and_then(|r| r.require_receipt_schema.as_deref());
-        let accepted: Vec<&str> = (required_receipt_schema.as_deref().into_iter())
-            .chain(of_stage)
-            .collect();
-        Some(super::stage_receipt::sealed_stage_receipt_matches(
-            found,
-            &assigned.stage,
-            &accepted,
-        ))
+        accepted.first().map(|schema| (*schema).to_string())
     };
+    let receipt_sealed = (!accepted.is_empty()).then(|| {
+        super::stage_receipt::sealed_stage_receipt_matches(found, &assigned.stage, &accepted)
+    });
     let max_rounds = rule.and_then(|r| r.max_rounds);
     let round_count = max_rounds
         .map(|_| super::stage_receipt::stage_round_count(found, opening, &assigned.stage));
@@ -1147,9 +1178,9 @@ fn evaluate_dispatch_inner(
             Some(hint),
         )
     } else if receipt_missing {
-        let schema_name = required_receipt_schema.as_deref().unwrap_or_default();
+        let schema_names = accepted.join("` or `");
         let reason = format!(
-            "stage `{}` of work {} requires a sealed receipt matching `{schema_name}`, and none has been recorded via `canon works hand --stage {} --receipt <path>`",
+            "stage `{}` of work {} requires a sealed receipt matching `{schema_names}`, and none has been recorded via `canon works hand --stage {} --receipt <path>`",
             assigned.stage, found.id, assigned.stage
         );
         let hint = format!(
@@ -1189,6 +1220,114 @@ fn evaluate_dispatch_inner(
         },
         deny_kind,
     ))
+}
+
+/// Says early what a hand-over into a stage leaves for later: the receipt the next stage asks for, and, into `build`, the
+/// steps of the change's workflows that lead to it and are unfinished. The hand-over stands.
+pub(crate) fn warn_ahead(place: &Place, found: &Found, handed: &WorkHandOver) {
+    let (Some(stage), Some((_, opening))) = (handed.stage.as_deref(), found.work.opening()) else {
+        return;
+    };
+    // the settings and changes of the repository read in place of one that is not checked out are not the work's
+    if is_cross_repo_fallback(place, found) {
+        return;
+    }
+    let repo_dir = work_repo_path(place, found);
+    let checked = warn_next_receipt(repo_dir, found, opening, handed, stage).and_then(|()| {
+        if stage == BUILD_STEP {
+            warn_build_early(repo_dir, opening)
+        } else {
+            Ok(())
+        }
+    });
+    if let Err(err) = checked {
+        let message = format!(
+            "could not read what work {} asks for after this hand-over: {}",
+            found.id,
+            err.message()
+        );
+        if err.code().starts_with("REPO_") {
+            crate::json_out::warn("LEDGER_UNREADABLE", message);
+        } else {
+            crate::json_out::warn("CONFIG_INVALID", message);
+        }
+    }
+}
+
+fn warn_next_receipt(
+    repo: &Path,
+    found: &Found,
+    opening: &WorkOpening,
+    handed: &WorkHandOver,
+    stage: &str,
+) -> Result<(), CliError> {
+    let Some(next) = opening
+        .stages
+        .iter()
+        .skip_while(|s| s.stage != stage)
+        .nth(1)
+    else {
+        return Ok(());
+    };
+    let wf_config = crate::workflow::define::config(repo)?;
+    let Some(rule) = find_rule(&wf_config, opening, &next.stage) else {
+        return Ok(());
+    };
+    let sealed = |schema: &str| {
+        found
+            .work
+            .events
+            .iter()
+            .filter_map(|event| match &event.content {
+                WorkContent::HandOver(hand) => hand.receipt.as_ref(),
+                _ => None,
+            })
+            .chain(&handed.receipt)
+            .any(|receipt| receipt.schema.as_deref() == Some(schema))
+    };
+    let mut missing = required_receipt_schemas_for_actor(rule, &next.owner);
+    missing.retain(|schema| !sealed(schema));
+    if !missing.is_empty() {
+        crate::json_out::warn(
+            "WORK_NEXT_STAGE_RECEIPT",
+            format!(
+                "stage `{}` comes after `{stage}` and asks `{}` for a receipt matching `{}`, which work {} has not sealed: `canon works hand --stage {}` will need `--receipt <path>`",
+                next.stage,
+                next.owner,
+                missing.join("`, `"),
+                found.id,
+                next.stage
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn warn_build_early(repo: &Path, opening: &WorkOpening) -> Result<(), CliError> {
+    let changes = super::close::candidate_changes(repo, opening, &[], None);
+    if changes.is_empty() {
+        return Ok(());
+    }
+    let records = Snapshot::new(&repo.join(canon_store::storage::LEDGER_ROOT));
+    let flows = FlowChangesIndex::lazy();
+    let ctx = Context::load(repo, &records, &flows)?;
+    if !ctx.defs.configured {
+        return Ok(());
+    }
+    for change in &changes {
+        let (followed, released) = handover_workflows(repo, &ctx, change)?;
+        for workflow in followed.iter().filter(|w| !released.contains(*w)) {
+            // a tag may name a version the repository does not have; `canon gate check` says so
+            let Some(effective) = ctx.defs.effective.get(workflow) else {
+                continue;
+            };
+            if let Some(message) = build_early(change, effective, &ctx.progress(change, effective)?)
+            {
+                crate::json_out::warn("WORKFLOW_BUILD_EARLY", message);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Enforce stage order on `works hand --stage`: only the active stage or the immediately next stage in the opening plan may be handed to

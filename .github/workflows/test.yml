@@ -1199,7 +1199,7 @@ jobs:
         working-directory: packages/cli
         run: bun test
 
-      - name: oxlint and oxfmt check (packages/*)
+      - name: oxlint (packages/*, examples) and oxfmt check (packages/*)
         run: |
           bun run lint
           bun run fmt:check

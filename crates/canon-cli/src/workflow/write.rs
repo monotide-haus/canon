@@ -28,7 +28,7 @@ use serde::Serialize;
 
 use super::commands::{VersionState, check_report, version_states};
 use super::define::{Definitions, Effective, LOCK_FILE, Step};
-use super::progress::{StepProgress, StepStatus, WorkflowProgress};
+use super::progress::{BUILD_STEP, StepProgress, StepStatus, WorkflowProgress, build_early};
 use super::record::{Context, step_subject};
 use super::roles::{Judged, RoleConflict};
 use crate::advisory::Tolerance;
@@ -887,9 +887,9 @@ fn write_event(
     event.envelope.advisory = tolerance.mark();
     let mut events = ctx.change_events(change);
     // What the writer is told the record will not do, asked before the record is written so that a failure writes nothing.
-    let mut notices = notices(repo, &ctx, &events, call)?;
+    let mut warnings = notices(repo, &ctx, &events, call)?;
     if let Some(notice) = retroactive_notice {
-        notices.push(notice);
+        warnings.push(notice);
     }
     events.push(event.clone());
     let released = super::commands::released_of(&ctx, change, &events);
@@ -897,28 +897,38 @@ fn write_event(
     if let (Some(judged), Some(effective)) = (&judged, effective_of) {
         judged.check_write(effective, &event)?;
     }
-    persist(repo, &event, dry_run)?;
-    tolerance.say(call.command());
-    for (code, message) in notices {
-        crate::json_out::warn(code, message);
-    }
-    let step = match (effective_of, &event.step) {
-        (Some(effective), Some(step)) => {
+    // where the change stands once the record is written
+    let progress = match effective_of {
+        Some(effective) => {
             let level = ctx.level(change)?;
             let selection = super::progress::selected(effective, level.as_ref());
-            super::progress::covered(
+            let progress = super::progress::covered(
                 repo,
                 &ctx.defs,
                 effective,
                 &events,
                 level.as_ref(),
                 &selection,
-            )
-            .status(step)
-            .cloned()
+            );
+            if event.event == WorkflowEventKind::Done
+                && event.step.as_deref() == Some(BUILD_STEP)
+                && let Some(message) = build_early(change, effective, &progress)
+            {
+                warnings.push(("WORKFLOW_BUILD_EARLY", format!("warning: {message}")));
+            }
+            Some(progress)
         }
-        _ => None,
+        None => None,
     };
+    persist(repo, &event, dry_run)?;
+    tolerance.say(call.command());
+    for (code, message) in warnings {
+        crate::json_out::warn(code, message);
+    }
+    let step = progress
+        .as_ref()
+        .zip(event.step.as_deref())
+        .and_then(|(progress, step)| progress.status(step).cloned());
     let reopened = match (&judged, effective_of, &event.step) {
         (Some(_), Some(effective), Some(step)) if event.event == WorkflowEventKind::Done => {
             let before = events

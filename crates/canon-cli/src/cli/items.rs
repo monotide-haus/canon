@@ -38,6 +38,9 @@ pub struct ItemListArgs {
     /// Only the items in this state; the first that fits an item: `dropped` and `note` (nothing to build) as a line says, `in_work` when an open work is about it, `built` when a finished work, all scenarios right below it or the last survey show it, `deferred` until its day has passed, `open` for all others
     #[arg(long, value_enum, value_name = "STATE")]
     pub item_state: Option<crate::works::items::ItemState>,
+    /// Only the sections of the design that do not go together with what is built: written and not built yet, built in part, or built and since then changed in the text or in the code alone
+    #[arg(long)]
+    pub out_of_step: bool,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[command(flatten)]

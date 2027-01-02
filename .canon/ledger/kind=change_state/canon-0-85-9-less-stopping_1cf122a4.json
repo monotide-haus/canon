@@ -1,0 +1,34 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "brief-approver-0859",
+    "role": "orchestrator",
+    "session_id": "01a2d4fd-d158-7404-9c84-f7bb66797aa3"
+  },
+  "approver": "journey",
+  "at": "2027-01-02T06:09:07.615488178Z",
+  "authority": "delegation:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784#orchestrator",
+  "brief_digest": "sha256:aeb43677f4a5b66fdfff21075f6024cf2819e55550eb88430616c041e8508bf8",
+  "brief_read": {
+    "contract": {
+      "kind": "fix",
+      "sections": {
+        "Fix": "sha256:ee79c923befb4cc9581a7b8d54a926f97546a1643ca4c46b8fcdada81808bc7f",
+        "Problem": "sha256:6437ff201db4bf48eb75fb5239e89e1eb6a2832b121857b27939b50951080912",
+        "Verification": "sha256:6d66fd9f47860c7ec8c4d985adadd0f8baf769a89e7d68f5b363f2840bdf40eb"
+      }
+    },
+    "touches": []
+  },
+  "change_id": "canon-0-85-9-less-stopping",
+  "code_tree": "2183935757d8f039a77f5d5e74dcdf188a9bc2f7",
+  "digest": "sha256:cbf7c1ca6067ea952ee676780e9e6c802c5a0cfd75ccdc831b1f343600cd8ae4",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 1 approve, no open blocker (review 01MBAG6Q280G3W765RVWWX8CVW)",
+  "review_id": "01MBAG6Q280G3W765RVWWX8CVW",
+  "schema": 3,
+  "state": "approved",
+  "untouched": [],
+  "words": "clean plan review: round 1 approve, no open blocker (review 01MBAG6Q280G3W765RVWWX8CVW)"
+}

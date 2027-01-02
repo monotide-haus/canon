@@ -175,12 +175,15 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         };
         Ok((Some(held.number), vec![WorkContent::HandOver(hand_over)]))
     })?;
-    if let Some(WorkContent::HandOver(WorkHandOver {
-        how: HandOver::Given { brief, .. },
-        ..
-    })) = events.first().map(|event| &event.content)
+    if let Some(WorkContent::HandOver(
+        handed @ WorkHandOver {
+            how: HandOver::Given { brief, .. },
+            ..
+        },
+    )) = events.first().map(|event| &event.content)
     {
         warn_missing(&repo, brief);
+        super::stages::warn_ahead(&call.place, &call.found, handed);
     }
     Ok((call.report(&events)?, new))
 }

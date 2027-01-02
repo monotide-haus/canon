@@ -14,13 +14,18 @@
 //!
 //! | ground for `built` | |
 //! |---|---|
-//! | a work | a finished build, fix or documentation about it delivered its `code` or `text` |
+//! | a work | a finished build, fix or documentation about it delivered its `code` or `text`; of a section of the design, a finished build or fix that delivered its `code` |
 //! | scenarios | there is one or more right below it, and all are built ([`crate::items`]); of a scenario, it is built itself |
 //! | a row | the last finished survey that has it in its list says `done` with a proof |
 //!
 //! An item whose name or place changed keeps what was said and done under its old ids. One that became another item, or one of
 //! several, does not: what was finished is to be looked at again ([`Judged::not_looked_at_since`]), and only a work that is
 //! still open goes on with it.
+//!
+//! The text of a design is no proof that it is built, so a work that delivered only text leaves its section as it was. How far
+//! a section is built beside what is written of it is in [`design`].
+
+pub mod design;
 
 use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -208,6 +213,10 @@ struct About {
     is_open: bool,
     /// Whether it is finished and delivered code or text.
     has_delivered: bool,
+    /// Whether it is a build or a fix.
+    builds: bool,
+    /// Whether it is a finished build or fix that delivered code.
+    has_code: bool,
     opened_at: Option<DateTime<Utc>>,
     ended_at: Option<DateTime<Utc>>,
 }
@@ -221,11 +230,21 @@ struct Surveyed {
     work: String,
     /// The proof of a row that is done.
     proof: Option<String>,
+    /// Whether the row says that the item is not built.
+    is_open: bool,
+    /// When the survey ended.
+    at: Option<DateTime<Utc>>,
+    /// The commit of this repository the survey was true for.
+    commit: Option<String>,
 }
 
 /// What the states of the items of a repository stand on, read once.
 #[derive(Debug, Default)]
 pub struct States {
+    /// The name of the repository of the items.
+    here: String,
+    /// The files of the source `design`.
+    design_files: HashSet<String>,
     lines: Lines,
     works: HashMap<String, Vec<About>>,
     /// The last row about each item.
@@ -280,6 +299,11 @@ impl States {
         };
         let lines = lines.marked(items);
         states.below = scenarios::below(items, &lines);
+        let sections = items
+            .items
+            .iter()
+            .filter(|item| design::is_design(&item.id));
+        states.design_files = sections.filter_map(|item| item.path.clone()).collect();
         states.sources.clone_from(&items.rows);
         states.closed.clone_from(&items.closed);
         if let Some(place) = place {
@@ -294,9 +318,12 @@ impl States {
             states.rows = rows(place)?;
             states.private_not_counted = private_not_counted(place)?;
         }
-        let here = place.map_or("this repository", |place| place.here.as_str());
+        states.here = place
+            .map_or("this repository", |place| &place.here)
+            .to_string();
+        let here = states.here.clone();
         let not_read = |reason: String| NotCompared {
-            repository: here.to_string(),
+            repository: here.clone(),
             source: None,
             work: None,
             reason,
@@ -437,19 +464,23 @@ impl States {
         let names = self.lines.names(item);
         let mut works = self.about(&names);
         works.retain(|about| !is_apart(about.repository.as_deref(), &about.id));
-        if self.lines.dropped(item).is_some()
-            || self.lines.is_retired(item)
-            || matches!(
-                self.word(item).map(|line| &line.content),
-                Some(ItemContent::Note { .. })
-            )
-        {
+        if self.is_not_to_build(item) {
             return Vec::new();
         }
         self.grounds(item, &names, &works)
             .into_iter()
             .filter_map(|ground| Some((self.since(&works, &ground)?, ground)))
             .collect()
+    }
+
+    /// Whether `item` is dropped, or the last word about it is that there is nothing to build.
+    fn is_not_to_build(&self, item: &str) -> bool {
+        self.lines.dropped(item).is_some()
+            || self.lines.is_retired(item)
+            || matches!(
+                self.word(item).map(|line| &line.content),
+                Some(ItemContent::Note { .. })
+            )
     }
 
     /// The last line that says that there is nothing to build of `item`, or that puts it off.
@@ -497,12 +528,24 @@ impl States {
             .is_none_or(|source| !source.is_by_scenarios && !is_held_open(source))
     }
 
-    /// The finished works among `works`, and the row of the last survey that lists one of `names`.
-    fn worked(&self, names: &[&str], works: &BTreeSet<&About>) -> Vec<Ground> {
-        let delivered = works.iter().filter(|about| about.has_delivered);
-        let mut found: Vec<Ground> = delivered.map(|about| of_work(about)).collect();
+    /// The row of the last survey that lists one of `names`.
+    fn surveyed(&self, names: &[&str]) -> Option<&Surveyed> {
         let surveyed = names.iter().filter_map(|name| self.rows.get(*name));
-        if let Some(row) = surveyed.max_by_key(|row| row.order) {
+        surveyed.max_by_key(|row| row.order)
+    }
+
+    /// The finished works among `works` that built `item`, and the row of the last survey that lists one of `names`.
+    fn worked(&self, item: &str, names: &[&str], works: &BTreeSet<&About>) -> Vec<Ground> {
+        let is_design = design::is_design(item);
+        let delivered = works.iter().filter(|about| {
+            if is_design {
+                about.has_code
+            } else {
+                about.has_delivered
+            }
+        });
+        let mut found: Vec<Ground> = delivered.map(|about| of_work(about)).collect();
+        if let Some(row) = self.surveyed(names) {
             found.extend(row.proof.as_ref().map(|proof| Ground::Row {
                 work: row.work.clone(),
                 repository: row.repository.clone(),
@@ -522,7 +565,7 @@ impl States {
         let beside = if self.is_built_by_works(item) {
             Vec::new()
         } else {
-            self.worked(names, works)
+            self.worked(item, names, works)
         };
         let under = self.under(item, names);
         let below = if source.is_by_scenarios {
@@ -601,7 +644,7 @@ impl States {
         if !source.is_some_and(is_held_open) {
             let by_scenarios = source.is_some_and(|source| source.is_by_scenarios);
             if !by_scenarios {
-                built = self.worked(names, works);
+                built = self.worked(item, names, works);
             }
             // the scenarios stand between the works and the row of a survey
             let row = built.pop_if(|ground| matches!(ground, Ground::Row { .. }));
@@ -745,15 +788,19 @@ fn elsewhere(place: &Place, repository: String) -> Option<String> {
     (repository != place.here).then_some(repository)
 }
 
+/// Whether a row of `work` is a build or a fix that delivered code. Of the works alone such a one builds a section of the design.
+pub(crate) const BUILT_CODE: &str = "(work.kind IN ('build', 'fix') AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.row = 'code' AND result.place <> 'passed_to'))";
+
 /// The works about each item that were not withdrawn. A private work counts for whoever may write in its repository: for another
 /// one the state would say what the work is about.
 fn works(place: &Place) -> Result<HashMap<String, Vec<About>>, DbError> {
-    let mut found = place.db.conn().prepare_cached(
+    let mut found = place.db.conn().prepare_cached(&format!(
         "SELECT target.item, repository.name, work.private, work.id, work.state = 'open', work.state = 'closed' AND work.kind IN ('build', 'fix', 'documentation')
-           AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.row IN ('code', 'text') AND result.place <> 'passed_to'), work.opened_at, work.ended_at
+           AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.row IN ('code', 'text') AND result.place <> 'passed_to'), work.opened_at, work.ended_at,
+           work.kind IN ('build', 'fix'), {BUILT_CODE}
          FROM target JOIN work ON work.key = target.work JOIN repository ON repository.id = work.repository
-         WHERE target.repository = ?1 AND work.state <> 'withdrawn'",
-    )?;
+         WHERE target.repository = ?1 AND work.state <> 'withdrawn'"
+    ))?;
     let mut found = found.query([&place.here])?;
     let mut works: HashMap<String, Vec<About>> = HashMap::new();
     while let Some(row) = found.next()? {
@@ -766,11 +813,15 @@ fn works(place: &Place) -> Result<HashMap<String, Vec<About>>, DbError> {
             let at = text.and_then(|at| DateTime::parse_from_rfc3339(&at).ok());
             Ok(at.map(|at| at.to_utc()))
         };
+        let has_delivered = row.get::<_, Option<bool>>(5)?.unwrap_or_default();
+        let builds = row.get::<_, Option<bool>>(8)?.unwrap_or_default();
         works.entry(row.get(0)?).or_default().push(About {
             repository: elsewhere(place, repository),
             id: row.get(3)?,
             is_open: row.get(4)?,
-            has_delivered: row.get::<_, Option<bool>>(5)?.unwrap_or_default(),
+            has_delivered,
+            builds,
+            has_code: has_delivered && row.get(9)?,
             opened_at: time(6)?,
             ended_at: time(7)?,
         });
@@ -780,8 +831,16 @@ fn works(place: &Place) -> Result<HashMap<String, Vec<About>>, DbError> {
 
 /// What the last finished survey that lists an item says of it.
 fn rows(place: &Place) -> Result<HashMap<String, Surveyed>, DbError> {
+    let mut commits = place.db.conn().prepare_cached(
+        "SELECT event.work, json_extract(event.body, '$.as_of.commit') FROM event JOIN work ON work.key = event.work
+         WHERE work.state = 'closed' AND work.kind = 'survey' AND json_extract(event.body, '$.as_of.commit') IS NOT NULL
+         ORDER BY event.place",
+    )?;
+    let commits: HashMap<i64, String> = commits
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let mut found = place.db.conn().prepare_cached(
-        "SELECT row.id, repository.name, work.private, work.id, row.state, row.proof
+        "SELECT row.id, repository.name, work.private, work.id, row.state, row.proof, work.ended_at, work.key
          FROM row JOIN work ON work.key = row.work JOIN repository ON repository.id = work.repository
          WHERE row.repository = ?1 AND row.state IS NOT NULL AND work.state = 'closed' AND work.kind = 'survey'
          ORDER BY work.ended_at, work.id",
@@ -796,11 +855,22 @@ fn rows(place: &Place) -> Result<HashMap<String, Surveyed>, DbError> {
         }
         let state: String = row.get(4)?;
         let proof: Option<String> = row.get(5)?;
+        let ended_at: Option<String> = row.get(6)?;
+        let repository = elsewhere(place, repository);
         let surveyed = Surveyed {
             order,
-            repository: elsewhere(place, repository),
             work: row.get(3)?,
             proof: proof.filter(|_| state == "done"),
+            is_open: state == "open",
+            at: ended_at
+                .and_then(|at| DateTime::parse_from_rfc3339(&at).ok())
+                .map(|at| at.to_utc()),
+            // the commit of a survey opened elsewhere is one of that repository
+            commit: match repository {
+                None => commits.get(&row.get(7)?).cloned(),
+                Some(_) => None,
+            },
+            repository,
         };
         rows.insert(row.get::<_, String>(0)?, surveyed);
         order += 1;
@@ -848,6 +918,8 @@ mod tests {
             id: id.into(),
             is_open,
             has_delivered: !is_open,
+            builds: true,
+            has_code: !is_open,
             opened_at: Some("2026-12-01T10:00:00Z".parse().unwrap()),
             ended_at: (!is_open).then(|| "2026-12-02T10:00:00Z".parse().unwrap()),
         }
@@ -869,6 +941,9 @@ mod tests {
             repository: None,
             work: "survey".into(),
             proof: Some(proof.into()),
+            is_open: false,
+            at: None,
+            commit: None,
         });
         States {
             lines,

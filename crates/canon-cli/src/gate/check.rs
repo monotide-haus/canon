@@ -387,6 +387,9 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             Err(error) => return Answer::refused(error),
         }
     }
+    // A feature file with no scenario yet fails the check of the change it is of, whichever records were judged.
+    let stubs = crate::gate::stubs::judge(&repo, diff_read.as_ref(), true);
+    found.extend(stubs.violations);
     // With an old key left no level can be told: by its default a rule reports what the policy may have turned off.
     if gate_context.policy.lint.has_old_keys() {
         found.retain(|violation| !violation.is_lint());
@@ -427,6 +430,10 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         let shown: String = notice.shown.iter().map(|l| format!("  {l}\n")).collect();
         crate::say_raw!(json, "\nadvisory: {}\n{shown}", notice.message);
         advisories.push(advisory(notice.kind, notice.message, notice.items));
+    }
+    if let Some(untold) = stubs.untold {
+        crate::say_raw!(json, "{}", format_untold_stubs(&untold));
+        advisories.push(untold);
     }
     let formal_changes = canon_gate::formal_changes_scoped(&gate_context, ours);
     if !formal_changes.is_empty() {
@@ -1111,11 +1118,20 @@ fn answer_unlinked(
     json: bool,
 ) -> Answer {
     let records_missing = missing.map(|missing| missing.told);
+    // no file with no scenario is of a pull request with no change
+    let advisories: Vec<GateAdvisory> = crate::gate::stubs::judge(repo, None, false)
+        .untold
+        .into_iter()
+        .collect();
+    for untold in &advisories {
+        crate::say_raw!(json, "{}", format_untold_stubs(untold));
+    }
     if raised.is_empty() {
         let data = GateCheckReport {
             clean: true,
             asked: GateAsked::of(Some(asked), Verdict::None, Vec::new()),
             records_missing,
+            advisories,
             ..GateCheckReport::default()
         };
         return Answer::of(None, data, serde_json::Value::Null);
@@ -1148,9 +1164,20 @@ fn answer_unlinked(
             .then(|| warned.into_iter().map(violation_row).collect()),
         advisory_mode,
         records_missing,
+        advisories,
         ..GateCheckReport::default()
     };
     Answer::of(failure, data, serde_json::Value::Null)
+}
+
+/// The advisory of the feature files with no scenario that are of no change the check can tell, as a person reads it.
+fn format_untold_stubs(untold: &GateAdvisory) -> String {
+    let lines: String = untold
+        .items
+        .iter()
+        .map(|name| format!("  {name}\n"))
+        .collect();
+    format!("\nadvisory: {}:\n{lines}", untold.message)
 }
 
 fn read_by(judged: Option<&Judged>) -> Reads {

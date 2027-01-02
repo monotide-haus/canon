@@ -274,8 +274,13 @@ pub(crate) fn run_add_all(
     }
 
     let ledger_root = gate_context.ctx.ledger_root.clone();
-    // 0.58: one tag for every record of the batch, checked in every change the batch's scenarios belong to.
-    let tag = {
+    // 0.58: one tag for every record of the batch, checked in every change the batch's scenarios belong to. A run of the
+    // whole suite in CI was made in no step of one change, so it needs none (0.85.9). Only a server knows that CI calls: it
+    // checked the job's identity, and in a checkout anybody can set the variables.
+    let is_known_ci = ci.is_some() && crate::served::served();
+    let tag = if is_known_ci && args.workflow.is_none() && args.step.is_none() {
+        None
+    } else {
         let flows = crate::brief_check::FlowChangesIndex::lazy();
         let mut changes: Vec<ChangeId> = Vec::new();
         for &i in &kept {

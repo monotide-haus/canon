@@ -1170,6 +1170,12 @@ fn inventory_sync_47_an_unrefreshable_root_fails_the_gate_the_ship_guard_and_sta
         "{}",
         stdout(&gate)
     );
+    let named = feature.strip_prefix(repo).unwrap().display().to_string();
+    assert!(
+        stdout(&gate).contains(&named),
+        "the file is named: {}",
+        stdout(&gate)
+    );
 
     let ship = canon(
         repo,
@@ -1201,6 +1207,450 @@ fn inventory_sync_47_an_unrefreshable_root_fails_the_gate_the_ship_guard_and_sta
             "subjects", "move", "demo", "--to", "shipped", "--actor", "lead",
         ],
     );
+}
+
+/// A repo whose one spec root holds a feature with a scenario and one with its `Feature:` line alone.
+fn repo_with_a_stub() -> tempfile::TempDir {
+    let dir = init_repo();
+    ok(
+        dir.path(),
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "game.run.01",
+            "--title",
+            "A run ends",
+            "--case",
+            "failure",
+        ],
+    );
+    ok(
+        dir.path(),
+        &[
+            "features",
+            "create",
+            "--id",
+            "game.later",
+            "--title",
+            "Later",
+        ],
+    );
+    dir
+}
+
+const STUB: &str = ".canon/specs/kind=feature/area=game/later.feature";
+
+/// A feature with no scenario yet is left out of the index, which takes the rest of its root, and fails only the change
+/// it is of: here it is on the default branch, so a branch that does not touch it passes and is told of it.
+#[test]
+fn a_feature_with_no_scenario_is_left_out_of_the_index_and_fails_no_other_change() {
+    let dir = repo_with_a_stub();
+    let repo = dir.path();
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "specs"]);
+    git(repo, &["branch", "-M", "main"]);
+    let base = git(repo, &["rev-parse", "HEAD"]).trim().to_string();
+
+    let sync = ok(repo, &["inventory", "sync"]);
+    assert!(
+        stdout(&sync).contains("[left-out] kind=feature/area=game/later.feature"),
+        "{}",
+        stdout(&sync)
+    );
+    let indexed = scenario_records(repo);
+    assert_eq!(indexed.len(), 1, "{indexed:?}");
+    assert_eq!(indexed[0]["scenario_id"], "game.run.01");
+    let doc: serde_json::Value =
+        serde_json::from_slice(&ok(repo, &["inventory", "sync", "--json"]).stdout).unwrap();
+    assert_eq!(doc["data"]["clean"], true, "{doc:#}");
+    assert_eq!(
+        doc["data"]["roots"][0]["leftOut"],
+        serde_json::json!(["kind=feature/area=game/later.feature"]),
+        "{doc:#}"
+    );
+
+    git(repo, &["checkout", "-qb", "unrelated"]);
+    std::fs::write(repo.join("notes.txt"), "hello\n").unwrap();
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "notes"]);
+    // a CI clone has no index: the root is indexed from its files
+    std::fs::remove_dir_all(repo.join(".canon/ledger/kind=scenario")).unwrap();
+    let range = format!("{base}..HEAD");
+    for args in [&["gate", "check"][..], &["gate", "check", "--diff", &range]] {
+        let gate = ok(repo, args);
+        assert!(
+            stdout(&gate).contains("advisory:") && stdout(&gate).contains(STUB),
+            "{args:?}: {}",
+            stdout(&gate)
+        );
+    }
+}
+
+/// The change that holds the stub fails, by the working tree and by the range of its commits, and passes with the first
+/// scenario.
+#[test]
+fn the_gate_of_the_change_that_holds_a_feature_with_no_scenario_fails_and_names_it() {
+    let dir = init_repo();
+    let repo = dir.path();
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "init"]);
+    git(repo, &["branch", "-M", "main"]);
+    let base = git(repo, &["rev-parse", "HEAD"]).trim().to_string();
+    git(repo, &["checkout", "-qb", "later"]);
+    ok(
+        repo,
+        &[
+            "features",
+            "create",
+            "--id",
+            "game.later",
+            "--title",
+            "Later",
+        ],
+    );
+    let fails = |args: &[&str]| {
+        let gate = canon(repo, args);
+        assert_eq!(
+            gate.status.code(),
+            Some(1),
+            "{args:?}: {}{}",
+            stdout(&gate),
+            stderr(&gate)
+        );
+        assert!(
+            stdout(&gate).contains("uncovered-cell root") && stdout(&gate).contains(STUB),
+            "{args:?}: {}",
+            stdout(&gate)
+        );
+    };
+    // new in the working tree
+    fails(&["gate", "check"]);
+    // committed on its branch
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "stub"]);
+    fails(&["gate", "check"]);
+    let range = format!("{base}..HEAD");
+    fails(&["gate", "check", "--diff", &range]);
+
+    ok(
+        repo,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "game.later.01",
+            "--title",
+            "It comes",
+            "--case",
+            "failure",
+        ],
+    );
+    let gate = ok(repo, &["gate", "check"]);
+    assert!(
+        !stdout(&gate).contains("no scenario yet"),
+        "{}",
+        stdout(&gate)
+    );
+}
+
+/// A feature file whose scenarios were taken out is no fresh one while the index still has them: its root is refused and
+/// the file named, by the sync, the gate and the check of a pull request, so that no scenario leaves the index unsaid.
+/// Restoring the file or removing it goes on as ever.
+#[test]
+fn an_emptied_feature_file_refuses_its_root_and_is_named() {
+    let dir = init_repo();
+    let repo = dir.path();
+    for args in [
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "game.run.01",
+            "--title",
+            "A run ends",
+            "--case",
+            "failure",
+        ][..],
+        &[
+            "subjects", "create", "--id", "demo", "--domain", "game", "--title", "Demo",
+        ],
+        &[
+            "changes",
+            "create",
+            "--id",
+            "tidy",
+            "--subject",
+            "demo",
+            "--title",
+            "Tidy",
+            "--change-kind",
+            "fix",
+            "--actor",
+            "planner",
+            "--session",
+            "plan-1",
+        ],
+        &[
+            "changes",
+            "link",
+            "tidy",
+            "--url",
+            "https://github.com/acme/widget/pull/9",
+            "--actor",
+            "impl",
+            "--session",
+            "impl-1",
+        ],
+        &["inventory", "sync"],
+    ] {
+        ok(repo, args);
+    }
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "specs"]);
+    let file = ".canon/specs/kind=feature/area=game/run.feature";
+    let clean = std::fs::read_to_string(repo.join(file)).unwrap();
+    let header: String = clean
+        .lines()
+        .take(2)
+        .map(|line| format!("{line}\n"))
+        .collect();
+    std::fs::write(repo.join(file), header).unwrap();
+
+    // the sync refuses the call, the gate fails its check
+    for (args, code) in [
+        (&["inventory", "sync"][..], 2),
+        (&["gate", "check"], 1),
+        (&["gate", "check", "--pull-request", "acme/widget#9"], 1),
+    ] {
+        let out = canon(repo, args);
+        assert_eq!(
+            out.status.code(),
+            Some(code),
+            "{args:?}: {}{}",
+            stdout(&out),
+            stderr(&out)
+        );
+        assert!(
+            stdout(&out).contains("kind=feature/area=game/run.feature"),
+            "{args:?}: {}",
+            stdout(&out)
+        );
+    }
+    let records = scenario_records(repo);
+    assert!(
+        records.len() == 1 && records[0].get("removed").is_none(),
+        "a refused root writes no tombstone: {records:?}"
+    );
+
+    std::fs::write(repo.join(file), &clean).unwrap();
+    ok(repo, &["inventory", "sync"]);
+    std::fs::remove_file(repo.join(file)).unwrap();
+    ok(repo, &["inventory", "sync"]);
+    assert!(
+        scenario_records(repo).iter().any(|r| r["removed"] == true),
+        "a removed file's scenarios are marked removed"
+    );
+}
+
+/// A clone has no scenario index, so git alone tells an emptied file: with the history, by the scenarios the file held at
+/// an earlier commit; a shallow clone cannot tell what the branch changed, and the file fails there too.
+#[test]
+fn an_emptied_feature_file_fails_the_gate_of_a_full_and_of_a_shallow_clone() {
+    let origin = init_repo();
+    let repo = origin.path();
+    git(repo, &["branch", "-M", "main"]);
+    ok(
+        repo,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "game.run.01",
+            "--title",
+            "A run ends",
+            "--case",
+            "failure",
+        ],
+    );
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "specs"]);
+    let file = ".canon/specs/kind=feature/area=game/run.feature";
+    let clean = std::fs::read_to_string(repo.join(file)).unwrap();
+    let header: String = clean
+        .lines()
+        .take(2)
+        .map(|line| format!("{line}\n"))
+        .collect();
+    std::fs::write(repo.join(file), header).unwrap();
+    git(repo, &["commit", "-q", "-am", "empty"]);
+
+    let clones = tempfile::tempdir().unwrap();
+    let url = format!("file://{}", repo.display());
+    git(clones.path(), &["clone", "-q", &url, "full"]);
+    git(
+        clones.path(),
+        &["clone", "-q", "--depth", "1", &url, "shallow"],
+    );
+    for (clone, why) in [
+        ("full", "held scenarios at an earlier commit"),
+        ("shallow", "in a shallow clone"),
+    ] {
+        let gate = canon(&clones.path().join(clone), &["gate", "check"]);
+        assert_eq!(
+            gate.status.code(),
+            Some(1),
+            "{clone}: {}{}",
+            stdout(&gate),
+            stderr(&gate)
+        );
+        assert!(
+            stdout(&gate).contains(file) && stdout(&gate).contains(why),
+            "{clone}: {}",
+            stdout(&gate)
+        );
+    }
+}
+
+/// With `canon.yaml` below the top of the git work tree, the range and the working tree name files from the top: the
+/// change that adds the stub fails all the same.
+#[test]
+fn a_feature_with_no_scenario_below_the_top_of_the_work_tree_fails_its_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let top = dir.path();
+    git(top, &["init", "-q"]);
+    git(top, &["commit", "-q", "--allow-empty", "-m", "x"]);
+    git(top, &["branch", "-M", "main"]);
+    let app = top.join("app");
+    std::fs::create_dir(&app).unwrap();
+    ok(&app, &["init", "--repo", ".", "--no-policy"]);
+    git(top, &["add", "-A"]);
+    git(top, &["commit", "-q", "-m", "init"]);
+    let base = git(top, &["rev-parse", "HEAD"]).trim().to_string();
+    git(top, &["checkout", "-qb", "later"]);
+    ok(
+        &app,
+        &[
+            "features",
+            "create",
+            "--id",
+            "game.later",
+            "--title",
+            "Later",
+        ],
+    );
+    let range = format!("{base}..HEAD");
+    let fails = |args: &[&str]| {
+        let gate = canon(&app, args);
+        assert_eq!(
+            gate.status.code(),
+            Some(1),
+            "{args:?}: {}{}",
+            stdout(&gate),
+            stderr(&gate)
+        );
+        assert!(stdout(&gate).contains(STUB), "{args:?}: {}", stdout(&gate));
+    };
+    fails(&["gate", "check"]);
+    git(top, &["add", "-A"]);
+    git(top, &["commit", "-q", "-m", "stub"]);
+    fails(&["gate", "check"]);
+    fails(&["gate", "check", "--diff", &range]);
+}
+
+/// A scenario or a rule written with a keyword the scan reads no header from is not "no scenario yet": the root is refused,
+/// so that nothing is left out of the index unsaid.
+#[test]
+fn a_feature_written_with_another_gherkin_keyword_is_refused_not_left_out() {
+    let dir = init_repo();
+    let repo = dir.path();
+    ok(
+        repo,
+        &[
+            "features",
+            "create",
+            "--id",
+            "game.later",
+            "--title",
+            "Later",
+        ],
+    );
+    let stub = std::fs::read_to_string(repo.join(STUB)).unwrap();
+    for keyword in ["Example", "Scenario Template", "Rule"] {
+        std::fs::write(
+            repo.join(STUB),
+            format!("{stub}\n  {keyword}: it comes\n    Given a step\n"),
+        )
+        .unwrap();
+        let sync = canon(repo, &["inventory", "sync"]);
+        assert_eq!(sync.status.code(), Some(2), "{keyword}: {}", stdout(&sync));
+        assert!(
+            stdout(&sync).contains("ABORTED") && !stdout(&sync).contains("[left-out]"),
+            "{keyword}: {}",
+            stdout(&sync)
+        );
+    }
+}
+
+/// What fails the gate of a change stops its ship too.
+#[test]
+fn a_subject_does_not_ship_while_the_change_holds_a_feature_with_no_scenario() {
+    let dir = init_repo();
+    let repo = dir.path();
+    std::fs::create_dir_all(repo.join(".canon")).unwrap();
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n",
+    );
+    ok(
+        repo,
+        &[
+            "subjects", "create", "--id", "demo", "--domain", "game", "--title", "Demo", "--actor",
+            "lead",
+        ],
+    );
+    ok(
+        repo,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "game.run.01",
+            "--title",
+            "A run ends",
+            "--subject",
+            "demo",
+            "--case",
+            "failure",
+        ],
+    );
+    ok(repo, &evidence("game.run.01"));
+    for state in ["specced", "building", "verifying"] {
+        ok(
+            repo,
+            &["subjects", "move", "demo", "--to", state, "--actor", "lead"],
+        );
+    }
+    ok(
+        repo,
+        &[
+            "features",
+            "create",
+            "--id",
+            "game.later",
+            "--title",
+            "Later",
+        ],
+    );
+    let ship = [
+        "subjects", "move", "demo", "--to", "shipped", "--actor", "lead",
+    ];
+    let refused = canon(repo, &ship);
+    assert_eq!(refused.status.code(), Some(2), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains(STUB), "{}", stderr(&refused));
+
+    std::fs::remove_file(repo.join(STUB)).unwrap();
+    ok(repo, &ship);
 }
 
 /// inventory.sync.45: `canon inventory sync` and every writer's refresh

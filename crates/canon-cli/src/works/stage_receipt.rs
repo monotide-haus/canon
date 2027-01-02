@@ -436,7 +436,7 @@ pub(crate) fn sealed_stage_receipt<'a>(
 }
 
 /// Whether the latest sealed receipt for `stage_id` names one of the schemas the claiming/receiving actor may hold the stage
-/// with: the actor's own, or the one of the stage, which is for every allowed actor.
+/// with: the actor's own, one its entry lets it hold with, or the one of the stage, which is for every allowed actor.
 pub(crate) fn sealed_stage_receipt_matches(
     found: &Found,
     stage_id: &str,

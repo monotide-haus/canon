@@ -128,6 +128,8 @@ pub struct RootSyncOutcome {
     /// writes); unlike a config fault it aborts only THIS root, so
     /// sibling roots still materialize and the CLI still exits `1`.
     pub sync_errors: Vec<String>,
+    /// The feature files with no scenario yet, relative to the root: they are not indexed, and abort nothing.
+    pub left_out: Vec<PathBuf>,
     /// Fail-SOFT per-scenario tag diagnostics (s36 task 6.2): a
     /// malformed `@subject:<id>` value (rejected by [`SubjectId`](canon_model::SubjectId)'s
     /// grammar) or two-or-more `@subject:` tags on one scenario. Unlike

@@ -476,27 +476,30 @@ fn standing_blocks(found: &Found) -> Vec<(WorkEventId, String)> {
         .collect()
 }
 
-fn is_design_target(target: &str) -> bool {
-    let Some((head, _)) = target.split_once('#') else {
-        return false;
-    };
-    let source = head.rsplit_once(':').map_or(head, |(_, source)| source);
-    source == "design"
-}
-
-fn needs_workflow(opening: &WorkOpening) -> bool {
+/// Whether a work of this kind closes only with a started workflow. What a documentation delivers is text: the checks of the
+/// repository judged it before it was merged, and the section it is about stays not built ([`super::item_state::design`]). One
+/// that delivers code of the design as well builds, whatever it is called.
+fn needs_workflow(opening: &WorkOpening, results: &[WorkResult]) -> bool {
+    let is_of_design =
+        |target: &String| super::item_state::design::is_design(&ItemRef::parse(target, "").item);
     match opening.work_kind {
         WorkKind::Build => true,
-        WorkKind::Documentation => opening
-            .targets
-            .iter()
-            .any(|target| is_design_target(target)),
+        WorkKind::Documentation => {
+            opening.targets.iter().any(is_of_design) && delivers_code(results)
+        }
         WorkKind::Fix
         | WorkKind::Research
         | WorkKind::Experiment
         | WorkKind::Proof
         | WorkKind::Survey => false,
     }
+}
+
+/// Whether `results` hold code that was not passed on to another work.
+fn delivers_code(results: &[WorkResult]) -> bool {
+    results.iter().any(|result| {
+        result.row == Deliverable::Code && !matches!(result.is, ResultPlace::PassedTo(_))
+    })
 }
 
 fn push_unique_change(out: &mut Vec<ChangeId>, change: ChangeId) {
@@ -594,7 +597,7 @@ fn evidence_changes(repo: &Path, reference: &str) -> Vec<ChangeId> {
     out
 }
 
-fn candidate_changes(
+pub(crate) fn candidate_changes(
     repo: &Path,
     opening: &WorkOpening,
     results: &[WorkResult],
@@ -1021,12 +1024,13 @@ fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]
 
 /// The repositories a work of a hub without code is delivered in, when none of them asks for a workflow: each either does not
 /// set `workflows.required: true` or is none that the caller may read on this server. Of the two last nothing tells them
-/// apart. Empty when one asks, and when the work names none or has code of which nobody can say where it is.
+/// apart. None at all for a work that names none and delivers no code. `None` when one asks, and when the work has code of
+/// which nobody can say where it is.
 fn repositories_without_workflows(
     place: &Place,
     opening: &WorkOpening,
     results: &[WorkResult],
-) -> Result<Vec<String>, CliError> {
+) -> Result<Option<Vec<String>>, CliError> {
     let is_code_of_nowhere = |result: &WorkResult| {
         result.row == Deliverable::Code
             && match &result.is {
@@ -1036,9 +1040,13 @@ fn repositories_without_workflows(
             }
     };
     if results.iter().any(is_code_of_nowhere) {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let repositories = referenced_repos(place, opening, results);
+    // code of the hub itself, which holds none
+    if repositories.is_empty() && delivers_code(results) {
+        return Ok(None);
+    }
     for name in &repositories {
         let mut readable = place.covered.iter().filter(|held| held.readable);
         let asks = match readable.find(|held| held.name.eq_ignore_ascii_case(name)) {
@@ -1049,18 +1057,18 @@ fn repositories_without_workflows(
             None => false,
         };
         if asks {
-            return Ok(Vec::new());
+            return Ok(None);
         }
     }
-    Ok(repositories)
+    Ok(Some(repositories))
 }
 
-/// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
+/// Enforces that qualifying works (`build`) have a started workflow
 /// when `canon.yaml` sets `workflows.required: true` (0.77.1), plus structural `fix`-vs-new-feature guard (0.79).
 ///
 /// Supports cross-repo workflow verification via `--change <owner>/<repo>:<slug>` and automatic target-repo
 /// resolution when closing works in a records-only hub repository (`without_code`) (0.83). Such a hub asks for a workflow
-/// only where a repository the work is delivered in asks for one.
+/// only where a repository the work is delivered in asks for one, and for code of which nobody can say where it is.
 ///
 /// Returns `Ok(None)` when allowed normally, `Ok(Some(warning))` when the work was opened before
 /// `workflows.works_since` or no repository it is delivered in asks for a workflow, and closes with
@@ -1128,7 +1136,7 @@ fn check_workflow_started(
     } else {
         None
     };
-    if !needs_workflow(opening) && args.change.is_none() && fix_signal.is_none() {
+    if !needs_workflow(opening, results) && args.change.is_none() && fix_signal.is_none() {
         return Ok(None);
     }
     if check_repo_changes_started(&place.repo, true, &candidates)? {
@@ -1144,16 +1152,20 @@ fn check_workflow_started(
                 }
             }
         }
-        let without = if args.change.is_none() {
-            repositories_without_workflows(place, opening, results)?
-        } else {
-            Vec::new()
-        };
-        if !without.is_empty() {
+        if args.change.is_none()
+            && let Some(without) = repositories_without_workflows(place, opening, results)?
+        {
+            let why = if without.is_empty() {
+                "it names no repository and delivers no code".to_string()
+            } else {
+                format!(
+                    "`{}` sets no `workflows.required: true`, or is none you may read on this server",
+                    without.join("`, `")
+                )
+            };
             return Ok(Some(format!(
-                "no workflow applied to work {}: `{}` sets no `workflows.required: true`, or is none you may read on this server, so closing proceeds and records `workflow_unstarted: true`",
-                found.id,
-                without.join("`, `")
+                "no workflow applied to work {}: {why}, so closing proceeds and records `workflow_unstarted: true`",
+                found.id
             )));
         }
     }

@@ -29,6 +29,8 @@ import {
   readRepoBoard,
   readVaultResearch,
   type BoardBurnup,
+  type BoardDesign,
+  type BoardDesignSection,
   type BoardWork,
   type DailyWorkCount,
   type PortfolioBoard,
@@ -275,6 +277,209 @@ function PlanActualOverview({
           </CardContent>
         </Card>
       </div>
+    </section>
+  );
+}
+
+/** The groups of the design's list, in the order it is read, each with the number that counts it. */
+const DESIGN_GROUPS = [
+  {
+    key: "text",
+    label: "Text changed after build",
+    number: "textChangedSince",
+    variant: "soft",
+    tone: "warning",
+  },
+  {
+    key: "code",
+    label: "Code changed after build",
+    number: "codeChangedSince",
+    variant: "soft",
+    tone: "warning",
+  },
+  {
+    key: "partly_built",
+    label: "Partly built",
+    number: "partlyBuilt",
+    variant: "soft",
+    tone: "neutral",
+  },
+  {
+    key: "text_first",
+    label: "Written only",
+    number: "textFirst",
+    variant: "outline",
+    tone: "neutral",
+  },
+] as const;
+
+const DESIGN_ROWS = 20;
+
+function designGroup({ progress, textAhead }: BoardDesignSection) {
+  if (progress !== "built") return progress;
+  return textAhead?.length ? "text" : "code";
+}
+
+/** The line under a row's title: its document, and on a code row the first file that changed. */
+function designWhere({ path, codeChanged = [] }: BoardDesignSection, group: string): string {
+  const [file, ...more] = group === "code" ? codeChanged : [];
+  const changed = file
+    ? `${file.slice(file.lastIndexOf("/") + 1)}${more.length ? ` +${more.length}` : ""}`
+    : undefined;
+  return [path, changed].filter(Boolean).join(" · ");
+}
+
+function DesignSection({ design }: { design: BoardDesign }) {
+  const [filter, setFilter] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const rows = useMemo(
+    () =>
+      DESIGN_GROUPS.flatMap((group) =>
+        design.outOfStep
+          .filter((section) => designGroup(section) === group.key)
+          .map((section) => ({ section, group, where: designWhere(section, group.key) })),
+      ),
+    [design.outOfStep],
+  );
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return rows.filter(
+      ({ section, group, where }) =>
+        (filter === "all" || group.key === filter) &&
+        (!needle ||
+          section.title.toLowerCase().includes(needle) ||
+          where.toLowerCase().includes(needle)),
+    );
+  }, [rows, filter, query]);
+
+  const kpis: KpiStripItem[] = [
+    {
+      key: "built",
+      label: "Built",
+      value: String(design.built),
+      // the two changed since are parts of `Built`, so they stand in its card
+      changeLabel: (
+        <span className="flex flex-wrap gap-1">
+          {DESIGN_GROUPS.slice(0, 2).map((group) => (
+            <Badge
+              key={group.key}
+              variant={design[group.number] > 0 ? group.variant : "outline"}
+              tone={design[group.number] > 0 ? group.tone : "neutral"}
+            >
+              {`${group.label} ${design[group.number]}`}
+            </Badge>
+          ))}
+        </span>
+      ),
+    },
+    { key: "partly", label: "Partly built", value: String(design.partlyBuilt) },
+    { key: "in-work", label: "In progress", value: String(design.inWork) },
+    { key: "written", label: "Written only", value: String(design.textFirst) },
+    { key: "unchecked", label: "Not checked", value: String(design.unchecked) },
+  ];
+
+  return (
+    <section aria-label="Design and build" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base/6 font-semibold">Design and build</h2>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {count(design.sections, "section")}
+        </span>
+      </div>
+      {/* `Built` holds two parts and takes two columns: of six where there is room, a whole row on a phone */}
+      <KpiStrip
+        items={kpis}
+        locale="en"
+        className="@xs:[&_li:first-child]:col-span-2 @2xl:[&_ul]:grid-cols-6"
+      />
+
+      {rows.length === 0 ? (
+        <Card>
+          <CardContent className="py-4 text-xs text-muted-foreground">
+            Design and build go together.
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div role="group" aria-label="Filter sections" className="flex flex-wrap gap-1.5">
+              {[
+                { key: "all", text: "All" },
+                ...DESIGN_GROUPS.map((group) => ({
+                  key: group.key,
+                  text: `${group.label} ${design[group.number]}`,
+                })),
+              ].map((option) => (
+                <Button
+                  key={option.key}
+                  size="sm"
+                  variant={filter === option.key ? "default" : "outline"}
+                  onPress={() => setFilter(option.key)}
+                >
+                  {option.text}
+                </Button>
+              ))}
+            </div>
+            <SearchField
+              label="Filter design sections"
+              value={query}
+              className="w-full max-w-xs"
+              onChange={setQuery}
+            />
+          </div>
+          {filtered.length === 0 ? (
+            <EmptyState
+              size="fill"
+              title="No matching sections"
+              action={
+                <Button
+                  variant="outline"
+                  onPress={() => {
+                    setFilter("all");
+                    setQuery("");
+                  }}
+                >
+                  Show all sections
+                </Button>
+              }
+            />
+          ) : (
+            <Card>
+              <CardContent className="py-2">
+                <ul className="@container flex flex-col divide-y">
+                  {filtered.slice(0, DESIGN_ROWS).map(({ section, group, where }) => (
+                    <li
+                      key={section.id}
+                      data-design-section={section.id}
+                      className="flex flex-col items-start gap-1.5 py-2.5 first:pt-1 last:pb-1 wrap-anywhere @lg:flex-row @lg:justify-between @lg:gap-4"
+                    >
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span
+                          lang={langOf(section.title)}
+                          className="text-sm font-medium break-keep"
+                        >
+                          {section.title}
+                        </span>
+                        {where ? (
+                          <span className="text-xs text-muted-foreground">{where}</span>
+                        ) : null}
+                      </div>
+                      <Badge variant={group.variant} tone={group.tone} className="shrink-0">
+                        {group.label}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+                {filtered.length > DESIGN_ROWS ? (
+                  <p className="border-t pt-2 mt-1 text-xs text-muted-foreground tabular-nums">
+                    {`Showing first ${DESIGN_ROWS} of ${filtered.length} sections. Refine the search filter to narrow results.`}
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+          )}
+        </>
+      )}
     </section>
   );
 }
@@ -1014,6 +1219,8 @@ export function RepoBoardPage({ repository, initial }: { repository: string; ini
         unestimatedOpen={board.summary.alerts?.unestimatedOpen ?? 0}
         calibration={board.calibration}
       />
+
+      {board.design ? <DesignSection design={board.design} /> : null}
 
       {board.blockers.length > 0 ? (
         <section aria-label="Blockers" className="flex flex-col gap-2">

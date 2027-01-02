@@ -1,0 +1,24 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "planner"
+  },
+  "at": "2027-01-02T05:57:08.317390855Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_ids": [
+    "canon-0-64-works",
+    "canon-0-68-unsearched-works",
+    "canon-0-69-leftover-works",
+    "canon-0-75-board",
+    "canon-0-85-9-design-in-step"
+  ],
+  "digest": "sha256:4d0035713d46b13f1d8443e04528b162341c4ced5eb26ce8e252f30d241be9e7",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "subject_id": "works",
+  "summary": "",
+  "title": "Works: opened, held and closed on one graph"
+}

@@ -10,9 +10,9 @@ use canon_store::git_tier::GitTier;
 use canon_store::snapshot::Snapshot;
 
 use super::InventoryError;
-use super::corpus::{ScannedScenario, scan_feature_corpus_detailed};
+use super::corpus::{ScannedScenario, fresh_stubs, scan_feature_corpus_detailed};
 use super::index::{fold_index, latest_index, lock_index, removed_from_corpus};
-use super::plan::{plan_checked_root, plan_one_root, root_refusal, subject_of};
+use super::plan::{held_scenarios, plan_checked_root, plan_one_root, root_refusal, subject_of};
 use super::roots::SpecRoot;
 use super::sync::{SyncCtx, corpus_ids, sync_one_root};
 use crate::context::resolve_repo_root;
@@ -69,6 +69,51 @@ pub(crate) fn scenario_owners(repo: &Path) -> Vec<(String, Option<String>)> {
     owners
 }
 
+/// The feature files with no scenario yet of every root, each with its root, without the emptied ones the index still has
+/// scenarios of: their root is refused for those ([`root_refusal`]). None where the settings or the index cannot be read,
+/// which the checks tell.
+pub(crate) fn fresh_stubs_of(repo: &Path) -> Vec<(ProjectId, PathBuf)> {
+    if !repo.join("canon.yaml").is_file() {
+        return Vec::new();
+    }
+    let Ok(ctx) = SyncCtx::from_repo(repo) else {
+        return Vec::new();
+    };
+    let Ok(roots) = ctx.spec_roots(None) else {
+        return Vec::new();
+    };
+    let stubs: Vec<(&SpecRoot, PathBuf)> = roots
+        .iter()
+        .flat_map(|root| {
+            fresh_stubs(&root.root)
+                .into_iter()
+                .map(move |stub| (root, stub))
+        })
+        .collect();
+    if stubs.is_empty() {
+        return Vec::new();
+    }
+    let Ok(latest) = latest_index(&GitTier::new(&ctx.ledger_root)) else {
+        return Vec::new();
+    };
+    let scans: Vec<Vec<ScannedScenario>> = roots
+        .iter()
+        .map(|root| scan_feature_corpus_detailed(&root.root))
+        .collect();
+    let corpus = corpus_ids(&roots, &scans);
+    stubs
+        .into_iter()
+        .filter(|(root, stub)| {
+            let gone: Vec<&ScenarioId> = removed_from_corpus(&latest, &root.id, &corpus[&root.id])
+                .into_iter()
+                .map(|scenario| &scenario.scenario_id)
+                .collect();
+            held_scenarios(root, stub, &gone).is_empty()
+        })
+        .map(|(root, stub)| (root.id.clone(), root.root.join(stub)))
+        .collect()
+}
+
 /// What [`overlay_index_only`] lays an index over a context for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Overlay {
@@ -90,6 +135,12 @@ fn overlay_index_only(ctx: &mut GateContext, what: Overlay) -> bool {
         return true;
     };
     let (old, mut roots) = split_pre_0_17(&sync.repo, roots);
+    // a file with no scenario is told fresh from emptied by the whole index alone, which picked records do not hold
+    if what == (Overlay::Picked { current: false })
+        && roots.iter().any(|root| !fresh_stubs(&root.root).is_empty())
+    {
+        return false;
+    }
     let mut whole = old.is_empty();
     if what == Overlay::Migration {
         roots.extend(old.into_iter().map(|(root, _)| SpecRoot {
@@ -227,7 +278,7 @@ fn stale_roots_against(
 }
 
 /// At most three of `items`, then how many more.
-fn first_three(items: &[String]) -> String {
+pub(crate) fn first_three(items: &[String]) -> String {
     match items.len() {
         0..=3 => items.join(", "),
         n => format!("{}, +{} more", items[..3].join(", "), n - 3),
@@ -443,6 +494,8 @@ pub struct UnrefreshableRoot {
     pub id: ProjectId,
     pub violations: usize,
     pub sync_errors: usize,
+    /// The files the violations and sync errors are about, as a message names them, in path order.
+    pub files: Vec<String>,
     /// Why the root is refused for its layout ([`pre_0_17_detail`]):
     /// `Some` for a root still holding `.feature` files under the
     /// pre-0.17 `features/` directory, whatever the index holds.
@@ -460,10 +513,15 @@ impl UnrefreshableRoot {
         let detail = match &self.pre_0_17 {
             Some(detail) => format!("{prefix}{detail}; until then its scenarios are not graded"),
             None => format!(
-                "{prefix}the scenario index for spec root `{}` is stale and could not be refreshed ({} format violation(s), {} sync error(s)), so its changed .feature files are not graded; `canon inventory sync` lists the problems to fix",
+                "{prefix}the scenario index for spec root `{}` is stale and could not be refreshed ({} format violation(s), {} sync error(s){}), so its changed .feature files are not graded; `canon inventory sync` lists the problems to fix",
                 self.id.as_str(),
                 self.violations,
-                self.sync_errors
+                self.sync_errors,
+                if self.files.is_empty() {
+                    String::new()
+                } else {
+                    format!(" in {}", first_three(&self.files))
+                }
             ),
         };
         canon_gate::Violation::new(
@@ -539,23 +597,36 @@ pub fn unrefreshable_roots(repo: &Path, records: &Snapshot) -> Vec<Unrefreshable
             id: root.id,
             violations: 0,
             sync_errors: 0,
+            files: Vec::new(),
             pre_0_17: Some(detail),
         })
         .collect();
     let Ok(existing) = records.ledger(RecordKind::Scenario) else {
         return refused;
     };
-    let (stale, _) = stale_roots_against(&fold_index(existing), &roots);
+    let latest = fold_index(existing);
+    let (stale, _) = stale_roots_against(&latest, &roots);
     refused.extend(stale.iter().filter_map(|stale| {
-        let (violations, sync_errors) = root_refusal(&stale.root, &stale.scanned);
-        (!violations.is_empty() || !sync_errors.is_empty()).then(|| UnrefreshableRoot {
+        let mut refusal = root_refusal(&stale.root, &stale.scanned);
+        refusal.keep_emptied(&stale.root, &stale.removed.iter().collect::<Vec<_>>());
+        refusal.refuses().then(|| UnrefreshableRoot {
             id: stale.root.id.clone(),
-            violations: violations.len(),
-            sync_errors: sync_errors.len(),
+            violations: refusal.violations.len(),
+            sync_errors: refusal.sync_errors.len(),
+            files: refusal
+                .files
+                .iter()
+                .map(|path| file_name(&ctx.repo, &stale.root.root.join(path)))
+                .collect(),
             pre_0_17: None,
         })
     }));
     refused
+}
+
+/// How a message names the file at `path`: from the repository, where it lies in it; on a server by the id of its text.
+pub(crate) fn file_name(repo: &Path, path: &Path) -> String {
+    crate::served::text_at(repo, path.strip_prefix(repo).unwrap_or(path)).into_owned()
 }
 
 #[cfg(test)]

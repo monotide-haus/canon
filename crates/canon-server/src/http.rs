@@ -145,6 +145,8 @@ struct Noted {
     caller: Option<String>,
     repository: Option<Repository>,
     operation: Option<String>,
+    /// Of a read whose answers are kept: whether this one was.
+    kept: Option<bool>,
 }
 
 fn header<'h>(headers: &'h [(String, String)], name: &str) -> Option<&'h str> {
@@ -565,7 +567,7 @@ impl Front {
             let session_origin = header(headers, SESSION_ORIGIN_HEADER).map(str::trim);
             let role = decoded(headers, ROLE_HEADER)?;
             let files = files?;
-            self.operations.call(Invocation {
+            let invocation = Invocation {
                 repository,
                 operation: id,
                 input: document,
@@ -580,7 +582,8 @@ impl Front {
                 key: key.as_deref(),
                 files,
                 output,
-            })
+            };
+            self.operations.call_noting(invocation, &mut noted.kept)
         })();
         let replied = answered.and_then(|answer| {
             if run_form {
@@ -724,19 +727,20 @@ impl Front {
 
 fn finish(request: tiny_http::Request, reply: Reply, started: Instant, noted: &Noted) {
     let path = request.url().split('?').next().unwrap_or_default();
-    eprintln!(
-        "{}",
-        json!({
-            "event": "request",
-            "method": request.method().as_str(),
-            "path": path,
-            "status": reply.status,
-            "ms": u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            "caller": noted.caller,
-            "repository": noted.repository.as_ref().map(Repository::to_string),
-            "operation": noted.operation,
-        })
-    );
+    let mut line = json!({
+        "event": "request",
+        "method": request.method().as_str(),
+        "path": path,
+        "status": reply.status,
+        "ms": u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        "caller": noted.caller,
+        "repository": noted.repository.as_ref().map(Repository::to_string),
+        "operation": noted.operation,
+    });
+    if let Some(kept) = noted.kept {
+        line["kept"] = kept.into();
+    }
+    eprintln!("{line}");
     let length = usize::try_from(reply.body.length()).ok();
     let body: Box<dyn Read + Send> = match reply.body {
         Body::Bytes(bytes) => Box::new(Cursor::new(bytes)),

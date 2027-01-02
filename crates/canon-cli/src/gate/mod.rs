@@ -101,6 +101,7 @@ mod collect;
 mod hooks;
 mod promote;
 mod report;
+mod stubs;
 mod task;
 mod text;
 
@@ -117,6 +118,7 @@ pub use report::{
     GateAlcoaSummary, GateAsked, GateCheckReport, GateLowered, GatePassedOver, GatePullRequest,
     GateRemovedProperty, GateTriggerClaim, GateViolation, GateWaivedRequirement,
 };
+pub(crate) use stubs::held_stubs;
 pub(crate) use task::typed_evidence_contract_for_task;
 pub use task::{TaskDoneReport, parse_task_number, run_task};
 

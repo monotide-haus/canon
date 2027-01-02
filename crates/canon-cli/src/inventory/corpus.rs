@@ -25,6 +25,27 @@ pub fn scan_feature_corpus(root: &Path) -> Vec<(ScenarioId, String, SpecDigest)>
         .map(|s| (s.scenario_id, s.title, s.source_digest))
         .collect()
 }
+
+/// The `.feature` files of the spec root at `root` that hold their `Feature:` line and no scenario yet
+/// ([`canon_fmt::check::is_fresh_feature_stub`]), relative to it and in path order. They are left out of the scenario
+/// index.
+pub(crate) fn fresh_stubs(root: &Path) -> Vec<PathBuf> {
+    let mut stubs: Vec<PathBuf> = canon_fmt::util::feature_files(root)
+        .filter(|path| {
+            feature_file_scan(path).is_some_and(|file| {
+                // only a file with no scenario is read again
+                file.scan.scenario_ids.is_empty()
+                    && std::fs::read_to_string(path).is_ok_and(|text| {
+                        canon_fmt::check::is_fresh_feature_stub(&text, &file.scan)
+                    })
+            })
+        })
+        .map(|path| canon_fmt::util::relative(root, &path))
+        .collect();
+    stubs.sort();
+    stubs
+}
+
 /// One scanned `.feature` scenario before materialization: the paired
 /// `(scenario_id, title, source_digest)` plus raw axis/namespace tags
 /// the scan lexed for it (s36/s49).

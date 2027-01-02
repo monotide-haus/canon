@@ -20,9 +20,9 @@ use canon_policy::SchemaRegistry;
 use chrono::{DateTime, NaiveDate, Utc};
 
 use self::helpers::{
-    BoardWorkLookup, ChangeMeta, build_subjects, collect_live_changes, has_unverified_target,
-    held_closed, is_work_held_up, push_unread, quiet_bucket, read_git_tags, read_milestone_events,
-    read_raw_roadmap_extras, resolve_roadmap_path, standing_block_targets,
+    BoardWorkLookup, ChangeMeta, build_design, build_subjects, collect_live_changes,
+    has_unverified_target, held_closed, is_work_held_up, push_unread, quiet_bucket, read_git_tags,
+    read_milestone_events, read_raw_roadmap_extras, resolve_roadmap_path, standing_block_targets,
 };
 use crate::cli::top::BoardArgs;
 use crate::cli_error::{CliError, CliErrorExt as _, refused};
@@ -1292,6 +1292,10 @@ pub(crate) fn build_for_repo(
         &place.here,
         &work_rows,
     ));
+    let (design, unread_commits) = build_design(repo, &place.items.items, &states);
+    for out in unread_commits {
+        push_unread(&mut unread, &mut unread_seen, out);
+    }
 
     Ok(BoardReport {
         as_of,
@@ -1300,6 +1304,7 @@ pub(crate) fn build_for_repo(
         summary,
         works,
         milestones,
+        design,
         subjects,
         directives,
         blockers,
@@ -1351,6 +1356,19 @@ fn print_human(report: &BoardReport) {
         "  milestones: {} done, {} late, {} unknown / {} total",
         s.milestones_done, s.milestones_late, s.milestones_unknown, s.milestones_total
     );
+    if let Some(design) = &report.design {
+        println!(
+            "  design: {} built ({} whose text changed since, {} whose code alone did), {} partly built, {} being built, {} written only, {} not checked / {} sections",
+            design.built,
+            design.text_changed_since,
+            design.code_changed_since,
+            design.partly_built,
+            design.in_work,
+            design.text_first,
+            design.unchecked,
+            design.sections
+        );
+    }
     println!(
         "  subjects: {} total ({} blocked)  directives: {} open / {} total  blockers: {}",
         s.subjects_total,

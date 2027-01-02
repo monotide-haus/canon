@@ -17,18 +17,64 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::Deserialize as _;
 use serde_json::Value;
 
-use super::types::BoardSubject;
+use super::types::{BoardDesign, BoardDesignSection, BoardSubject};
 use crate::cli_error::CliError;
-use crate::items::{Fate, Lines};
+use crate::items::{Fate, Lines, States};
 use crate::roadmap::count::{ChangeSeen, Unread, WorkSeen};
 use crate::roadmap::{DEFAULT_CANON_ROADMAP_PATH, contained_text};
 use crate::status::{StatusReport, SubjectSummary};
 use crate::works::compare::{DIRECTIVE, ItemRef};
 use crate::works::db::one_moment;
-use crate::works::items::{Items, is_issue};
+use crate::works::items::design::Progress;
+use crate::works::items::{Item, Items, is_issue};
 use crate::works::place::{Place, db_error};
 use crate::works::report::Wait;
 use crate::works::{find, view};
+
+/// How the design among `items` and what is built of it stand, and what could not be read for it; no board without a section
+/// that is to be built.
+pub(crate) fn build_design(
+    repo: &Path,
+    items: &[Item],
+    states: &States,
+) -> (Option<BoardDesign>, Vec<Unread>) {
+    let mut designs = states.designs(repo, items);
+    let mut board = BoardDesign::default();
+    for item in items {
+        let Some(design) = designs.sections.remove(&item.id) else {
+            continue;
+        };
+        board.sections += 1;
+        match design.progress {
+            Progress::Built => {
+                board.built += 1;
+                if !design.text_ahead.is_empty() {
+                    board.text_changed_since += 1;
+                } else if !design.code_changed.is_empty() {
+                    board.code_changed_since += 1;
+                }
+            }
+            Progress::PartlyBuilt => board.partly_built += 1,
+            Progress::InWork => board.in_work += 1,
+            Progress::TextFirst => board.text_first += 1,
+            Progress::Unchecked => board.unchecked += 1,
+        }
+        if design.is_out_of_step() {
+            board.out_of_step.push(BoardDesignSection {
+                id: item.id.clone(),
+                title: item.title.clone(),
+                path: item.path.clone(),
+                line: item.line,
+                design,
+            });
+        }
+    }
+    let unread = designs.not_compared.into_iter().map(|out| Unread {
+        name: out.repository,
+        reason: out.reason,
+    });
+    ((board.sections > 0).then_some(board), unread.collect())
+}
 
 /// Optional metadata read directly from the raw roadmap JSON document for each milestone.
 /// Does not read manual `doneAt`; completion timestamps are derived from closed works, shipped

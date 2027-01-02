@@ -50,10 +50,10 @@ mod anchors;
 mod setting;
 
 pub use anchors::anchors_of;
-use anchors::{cited_targets, heading_level, heading_of, resolve_from};
 pub(crate) use anchors::{
-    cited_words, headings_of, id_at_end, linked_parts, normalize, percent_decoded,
+    Heading, cited_words, headings_of, id_at_end, linked_parts, normalize, percent_decoded,
 };
+use anchors::{cited_targets, heading_level, heading_of, resolve_from};
 pub use setting::{ConditionalRule, Design, ModuleMap, Problem, RequireRefs};
 
 /// The advisory of a configured design path that matches no tracked file.

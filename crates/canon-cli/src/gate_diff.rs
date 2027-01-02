@@ -319,7 +319,7 @@ fn begins(repo: &Path, range: &str) -> Begins {
 }
 
 /// Candidate refs for the repository's default branch tip, in priority order.
-const DEFAULT_BRANCH_REFS: [&str; 5] = [
+pub(crate) const DEFAULT_BRANCH_REFS: [&str; 5] = [
     "refs/remotes/origin/HEAD",
     "refs/remotes/origin/main",
     "refs/remotes/origin/master",

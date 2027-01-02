@@ -232,6 +232,32 @@ export interface WorkCalibrateReport {
   classes: ReferenceClassCalibration[];
 }
 
+/** A section of the design that does not go together with what is built. */
+export interface BoardDesignSection {
+  id: string;
+  title: string;
+  path?: string;
+  progress: "built" | "partly_built" | "in_work" | "text_first" | "unchecked";
+  /** What says that its text is newer than what is built. */
+  textAhead?: { kind: "work" | "line"; id: string }[];
+  /** The files it was found built by that changed since, while its text did not. */
+  codeChanged?: string[];
+}
+
+/** How the design and what is built of it stand, over its sections that are to be built. */
+export interface BoardDesign {
+  sections: number;
+  /** Those of `textChangedSince` and `codeChangedSince` among them. */
+  built: number;
+  partlyBuilt: number;
+  inWork: number;
+  textFirst: number;
+  unchecked: number;
+  textChangedSince: number;
+  codeChangedSince: number;
+  outOfStep: BoardDesignSection[];
+}
+
 export interface RepoBoard {
   asOf: string;
   repository: string;
@@ -248,6 +274,8 @@ export interface RepoBoard {
   };
   daily?: DailyWorkCount[];
   workflowSkips?: WorkflowSkipSummary[];
+  /** Absent without a section of the design that is to be built. */
+  design?: BoardDesign;
 }
 
 export interface PortfolioRepo {

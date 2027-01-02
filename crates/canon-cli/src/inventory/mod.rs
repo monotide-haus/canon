@@ -53,7 +53,9 @@ pub use refresh::{
     UnrefreshableRoot, overlay_stale_index, pre_0_17_detail, refresh_stale_index,
     unrefreshable_roots,
 };
-pub(crate) use refresh::{overlay_migration_index, overlay_picked, scenario_owners};
+pub(crate) use refresh::{
+    file_name, fresh_stubs_of, overlay_migration_index, overlay_picked, scenario_owners,
+};
 pub use report::{InventoryRootReport, InventorySyncReport, format_human, format_json};
 pub use roots::{
     SpecRoot, check_spec_root, load_spec_roots, require_spec_root, resolve_project_id,

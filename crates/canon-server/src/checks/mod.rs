@@ -11,6 +11,10 @@
 //!   after a growing pause; GitHub's own pauses are kept.
 //! - **Repair.** At the start, and when a repository has not been heard of for a while, its open pull requests are read from
 //!   GitHub: the webhook may be off, and GitHub does not send a lost delivery again.
+//! - **Merge queue.** GitHub's merge queue waits for the required checks on a commit it built itself. The push of its branch
+//!   names the pull request, and that commit is judged as the head is, then and with every later news of the pull request.
+//!   The webhook alone tells of it: with the webhook off, or after a restart, nothing is posted there and the queue gives the
+//!   pull request up when its time for the check is over.
 //! - **Conclusions.** `unverifiable` is `action_required`, not `neutral`: a required check that is `neutral` lets a commit
 //!   be merged, and nobody has judged this one
 //!   (<https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging>).
@@ -135,6 +139,8 @@ pub enum Task {
         to: String,
     },
     Pull(Repository, u64),
+    /// The commit the merge queue built for a pull request, named to [`Checks::queued`].
+    Queued(Repository, u64),
     /// A pull request merged into `repository`: advance linked answering directives to `merged` (never `done`).
     PullMerged {
         repository: Repository,
@@ -157,6 +163,7 @@ impl Task {
             | Task::Written(repository)
             | Task::Commit { repository, .. }
             | Task::Pull(repository, _)
+            | Task::Queued(repository, _)
             | Task::PullMerged { repository, .. }
             | Task::TagReleased { repository, .. } => repository,
         }
@@ -164,7 +171,10 @@ impl Task {
 
     /// Whether there can be any number of these.
     fn is_counted(&self) -> bool {
-        matches!(self, Task::Commit { .. } | Task::Pull(..))
+        matches!(
+            self,
+            Task::Commit { .. } | Task::Pull(..) | Task::Queued(..)
+        )
     }
 }
 
@@ -270,15 +280,20 @@ struct Known {
     read: Option<i64>,
     afresh: Option<i64>,
     pulls: BTreeMap<u64, Pull>,
-    /// The check run on each head, as GitHub is known to have it.
+    /// The commit the merge queue built last for a pull request, by its number.
+    queued: BTreeMap<u64, String>,
+    /// The check run on each of these commits, as GitHub is known to have it.
     posted: BTreeMap<String, Posted>,
 }
 
 impl Known {
-    /// Forget the check runs of heads no open pull request has.
+    /// Forget the check runs of commits that are no open pull request's head and that the queue did not build.
     fn tidy(&mut self) {
-        let heads: BTreeSet<&str> = self.pulls.values().map(|pull| pull.head.as_str()).collect();
-        self.posted.retain(|head, _| heads.contains(head.as_str()));
+        let heads = self.pulls.values().map(|pull| pull.head.as_str());
+        let built = self.queued.values().map(String::as_str);
+        let commits: BTreeSet<&str> = heads.chain(built).collect();
+        self.posted
+            .retain(|commit, _| commits.contains(commit.as_str()));
     }
 
     /// The other open pull requests of the commit `head`.
@@ -322,7 +337,8 @@ pub struct Checks {
     workers: usize,
     queue: Mutex<Queue>,
     /// Per-repository state; accessed only briefly under the mutex (never across I/O), and mutated
-    /// for a given repository only by the single worker holding its [`BusyGuard`].
+    /// for a given repository only by the single worker holding its [`BusyGuard`], but for `queued`,
+    /// which the webhook writes too.
     known: Mutex<BTreeMap<Repository, Known>>,
     /// Next allowed timestamp for a GitHub check-run write call (respects [`BETWEEN_POSTS`] without
     /// holding a lock across sleep or HTTP).
@@ -409,6 +425,39 @@ impl Checks {
         let now = self.app.now();
         self.queue().heard.insert(repository.clone(), now);
         self.put(tasks, Duration::ZERO, again, true);
+    }
+
+    /// The merge queue built `commit` to merge the pull request `number` by, and waits for the check there. This returns at
+    /// once.
+    pub(crate) fn queued(&self, repository: &Repository, number: u64, commit: &str) {
+        self.known()
+            .entry(repository.clone())
+            .or_default()
+            .queued
+            .insert(number, commit.to_string());
+        self.heard(
+            repository,
+            vec![Task::Queued(repository.clone(), number)],
+            false,
+        );
+    }
+
+    /// The branch of the queue's `commit` for the pull request `number` is deleted: later news of the pull request does not
+    /// judge that commit again.
+    pub(crate) fn unqueued(&self, repository: &Repository, number: u64, commit: &str) {
+        let mut map = self.known();
+        // the queue's next branch may have been told of first: its commit stays
+        if let Some(known) = map.get_mut(repository)
+            && known.queued.get(&number).is_some_and(|held| held == commit)
+        {
+            known.queued.remove(&number);
+        }
+    }
+
+    fn queued_commit(&self, repository: &Repository, number: u64) -> Option<String> {
+        self.known()
+            .get(repository)
+            .and_then(|known| known.queued.get(&number).cloned())
     }
 
     fn queue(&self) -> MutexGuard<'_, Queue> {
@@ -595,7 +644,17 @@ impl Checks {
                 }
                 Ok(())
             }
-            Task::Pull(repository, number) => self.look_at(gate, repository, *number, again),
+            Task::Pull(repository, number) => {
+                // what is news of a pull request is news of the commit the queue built for it
+                if self.queued_commit(repository, *number).is_some() {
+                    let built = Task::Queued(repository.clone(), *number);
+                    self.add([built], Duration::ZERO, false);
+                }
+                self.look_at(gate, repository, *number, again)
+            }
+            Task::Queued(repository, number) => {
+                self.look_at_queued(gate, repository, *number, again)
+            }
             Task::PullMerged {
                 repository,
                 number,
@@ -676,6 +735,15 @@ impl Checks {
                         .map(|number| Task::Pull(repository.clone(), number)),
                 );
             }
+            known
+                .queued
+                .retain(|number, _| known.pulls.contains_key(number));
+            // a commit of the queue whose check run could not be posted is news too
+            let unposted = known
+                .queued
+                .iter()
+                .filter(|(_, commit)| !known.posted.contains_key(*commit));
+            news.extend(unposted.map(|(number, _)| Task::Queued(repository.clone(), *number)));
             known.tidy();
             known.read = Some(now);
             if all {
@@ -784,12 +852,7 @@ impl Checks {
         if let Some(old_head) = old_head {
             self.parted(repository, number, &old_head);
         }
-        // the gate fetches the head, and calls one it cannot get unverifiable
-        let answer = self
-            .range(repository, &base, &head)
-            .and_then(|range| gate.judge(repository, question(repository, number, &head, range)));
-        let judged = Judged::read(answer.as_ref().ok(), &head);
-        let is_open = judged.verdict == Verdict::Unverifiable;
+        let (judged, open) = self.judge(gate, repository, number, &head, &base);
         {
             let mut map = self.known();
             let known = map.entry(repository.clone()).or_default();
@@ -800,14 +863,76 @@ impl Checks {
         self.post(repository, &head, *again)?;
         // what is asked again from here on is no new run
         *again = false;
-        if is_open {
-            // what is posted says so; ask again, because the answer may be there later
-            let why = answer.err().unwrap_or_else(|| "unverifiable".to_string());
-            return Err(Trouble::Unreachable(format!(
-                "pull request {number} is not judged: {why}"
-            )));
+        open.map_or(Ok(()), Err)
+    }
+
+    /// Bring the check run on the commit the merge queue built for the pull request `number` up to date. It is judged as the
+    /// head is: over the same base and for the same linked changes.
+    fn look_at_queued(
+        &self,
+        gate: &dyn Gate,
+        repository: &Repository,
+        number: u64,
+        again: &mut bool,
+    ) -> Result<(), Trouble> {
+        let Some(commit) = self.queued_commit(repository, number) else {
+            return Ok(());
+        };
+        let not_judged = |why: &str| {
+            log(
+                repository,
+                &json!({"pullRequest": number, "commit": commit, "notJudged": why}),
+            );
+        };
+        let base = match self.app.pull(repository, number) {
+            Ok(Some(pull)) => pull.base,
+            Ok(None) => {
+                not_judged("the pull request is not open");
+                return self.gone(repository, number);
+            }
+            Err(trouble @ Trouble::NotThere(_)) => {
+                not_judged(&trouble.to_string());
+                return self.gone(repository, number);
+            }
+            Err(trouble) => return Err(trouble),
+        };
+        // the queue makes commits of its own, and the check run of a head is of the pull requests that have it
+        let is_head = self
+            .known()
+            .get(repository)
+            .is_some_and(|known| known.pulls.values().any(|pull| pull.head == commit));
+        if is_head {
+            not_judged("it is the head of an open pull request");
+            return Ok(());
         }
-        Ok(())
+        let (judged, open) = self.judge(gate, repository, number, &commit, &base);
+        let run = check_run(&self.url, repository, &commit, &[(number, &judged)]);
+        self.send(repository, &commit, &run, &[number], *again)?;
+        *again = false;
+        open.map_or(Ok(()), Err)
+    }
+
+    /// What the gate says of the pull request `number` at `commit`, and, when it could not judge it, why it is to be asked
+    /// again.
+    fn judge(
+        &self,
+        gate: &dyn Gate,
+        repository: &Repository,
+        number: u64,
+        commit: &str,
+        base: &str,
+    ) -> (Judged, Option<Trouble>) {
+        // the gate fetches the commit, and calls one it cannot get unverifiable
+        let answer = self
+            .range(repository, base, commit)
+            .and_then(|range| gate.judge(repository, question(repository, number, commit, range)));
+        let judged = Judged::read(answer.as_ref().ok(), commit);
+        // what is posted says so; ask again, because the answer may be there later
+        let open = (judged.verdict == Verdict::Unverifiable).then(|| {
+            let why = answer.err().unwrap_or_else(|| "unverifiable".to_string());
+            Trouble::Unreachable(format!("pull request {number} is not judged: {why}"))
+        });
+        (judged, open)
     }
 
     /// The pull request is not open any more.
@@ -815,6 +940,7 @@ impl Checks {
         let removed_head = {
             let mut map = self.known();
             let known = map.entry(repository.clone()).or_default();
+            known.queued.remove(&number);
             known.pulls.remove(&number).map(|pull| pull.head)
         };
         if let Some(head) = removed_head {
@@ -861,7 +987,7 @@ impl Checks {
     /// Post the verdict on `head`. A check run is of a commit, so pull requests with the same head share one: it is the
     /// worst of their verdicts, and there is none before each has its own.
     fn post(&self, repository: &Repository, head: &str, again: bool) -> Result<(), Trouble> {
-        let (run, mark, pr_numbers, cached) = {
+        let (run, pr_numbers) = {
             let mut map = self.known();
             let known = map.entry(repository.clone()).or_default();
             let mut judged = Vec::new();
@@ -878,21 +1004,36 @@ impl Checks {
                 return Ok(());
             }
             let run = check_run(&self.url, repository, head, &judged);
-            let mark = run["external_id"].as_str().unwrap_or_default().to_string();
             let pr_numbers: Vec<u64> = judged.iter().map(|(number, _)| *number).collect();
-            let cached = known.posted.get(head).cloned();
-            (run, mark, pr_numbers, cached)
+            (run, pr_numbers)
         };
+        self.send(repository, head, &run, &pr_numbers, again)
+    }
+
+    /// Have GitHub hold `run`, which is of `pr_numbers`, as the check run of `commit`, unless it does already.
+    fn send(
+        &self,
+        repository: &Repository,
+        commit: &str,
+        run: &Value,
+        pr_numbers: &[u64],
+        again: bool,
+    ) -> Result<(), Trouble> {
+        let mark = run["external_id"].as_str().unwrap_or_default();
+        let cached = self
+            .known()
+            .get(repository)
+            .and_then(|known| known.posted.get(commit).cloned());
         let there = match cached {
             Some(posted) => Some(posted),
-            None => self.app.check_run(repository, head, NAME)?,
+            None => self.app.check_run(repository, commit, NAME)?,
         };
         if let Some(there) = there.as_ref().filter(|there| !again && there.mark == mark) {
             self.known()
                 .entry(repository.clone())
                 .or_default()
                 .posted
-                .insert(head.to_string(), there.clone());
+                .insert(commit.to_string(), there.clone());
             return Ok(());
         }
         // GitHub may take the run and its answer be lost: until it says so, what it has is not known
@@ -900,20 +1041,21 @@ impl Checks {
             .entry(repository.clone())
             .or_default()
             .posted
-            .remove(head);
+            .remove(commit);
         self.pace_post();
         // asked for again, GitHub expects a new run; else the old verdict goes with its run
         let replaces = there.filter(|_| !again).map(|there| there.id);
-        let id = self.app.post_check_run(repository, replaces, &run)?;
+        let id = self.app.post_check_run(repository, replaces, run)?;
         log(
             repository,
-            &json!({"commit": head, "conclusion": run["conclusion"], "pullRequests": pr_numbers}),
+            &json!({"commit": commit, "conclusion": run["conclusion"], "pullRequests": pr_numbers}),
         );
+        let mark = mark.to_string();
         self.known()
             .entry(repository.clone())
             .or_default()
             .posted
-            .insert(head.to_string(), Posted { id, mark });
+            .insert(commit.to_string(), Posted { id, mark });
         Ok(())
     }
 }
@@ -930,10 +1072,14 @@ pub(crate) fn log(repository: &Repository, what: &Value) {
     );
 }
 
+/// Whether `sha` names a commit: a branch or tag that is deleted goes to the commit of zeros, which is none.
+pub(crate) fn is_commit(sha: &str) -> bool {
+    is_sha(sha) && sha.bytes().any(|byte| byte != b'0')
+}
+
 /// The task of a push from `from` to `to`, or of a check asked for `to`; `None` when `to` is no commit.
 pub fn commit_task(repository: &Repository, from: &str, to: &str) -> Option<Task> {
-    let is_commit = is_sha(to) && to.bytes().any(|byte| byte != b'0');
-    is_commit.then(|| Task::Commit {
+    is_commit(to).then(|| Task::Commit {
         repository: repository.clone(),
         from: from.to_string(),
         to: to.to_string(),
@@ -947,8 +1093,7 @@ pub fn pull_merged_task(
     rev: &str,
     head_branch: Option<String>,
 ) -> Option<Task> {
-    let is_commit = is_sha(rev) && rev.bytes().any(|byte| byte != b'0');
-    is_commit.then(|| Task::PullMerged {
+    is_commit(rev).then(|| Task::PullMerged {
         repository: repository.clone(),
         number,
         rev: rev.to_string(),
@@ -958,8 +1103,7 @@ pub fn pull_merged_task(
 
 /// The task of a pushed tag; `None` when `tag` is empty or `rev` is no commit (deleted tag).
 pub fn tag_released_task(repository: &Repository, tag: &str, rev: &str) -> Option<Task> {
-    let is_commit = is_sha(rev) && rev.bytes().any(|byte| byte != b'0');
-    (!tag.trim().is_empty() && is_commit).then(|| Task::TagReleased {
+    (!tag.trim().is_empty() && is_commit(rev)).then(|| Task::TagReleased {
         repository: repository.clone(),
         tag: tag.to_string(),
         rev: rev.to_string(),

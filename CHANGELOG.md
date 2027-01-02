@@ -2,6 +2,35 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.85.9 (2027-01-02)
+
+Show where the design and what is built do not go together, and let a work that only wrote the design close on its text.
+
+### Added
+
+- `canon items list` says of each section of the source `design` how far it is built beside what is written of it: `built`, `partly_built`, `in_work`, `text_first` (written, not built yet) or `unchecked`. `--out-of-step` lists the sections that do not go together with what is built, among them those whose text changed since they were built, and those whose code changed since a survey found them built while their text did not. It is computed from the works, surveys, lines and commits there are: nobody records anything for it, and it refuses nothing.
+- `canon board` counts the same under `design` and lists those sections, and the repository's board page has a section `Design and build` with the numbers and the list.
+- An entry of `require_receipt_schema_by_actor` takes `hold_schemas`: further schemas with which the actor may hold the stage, without being able to seal one of them (#565). Where every actor of a stage has an entry, another allowed actor can now hold and hand on a work the first one sealed. A canon older than 0.85.9 refuses a `canon.yaml` with this member: upgrade every checkout and the server first.
+- `canon works hand` warns (`WORK_NEXT_STAGE_RECEIPT`) when the stage after the one handed into will ask for a receipt the work has not sealed. Handing into the stage `build`, and `canon workflows done` of the step `build`, warn (`WORKFLOW_BUILD_EARLY`) while steps that lead to it are unfinished. Nothing is refused.
+- `canon-server`: GitHub's merge queue can require the check `canon`. The commit GitHub's queue makes for a pull request gets the verdict of that pull request, judged at that commit; a queue branch somebody else pushes gets none. Turn on the rule `Only merge non-failing pull requests` with it.
+- `canon-server`: the request log says with `kept` whether the answer of `works.get` came from what the server had kept.
+- `canon works open`: a refused stage assignment names every owner that does not fit, not the first alone.
+
+### Changed
+
+- A finished work that delivered only text no longer makes a section of the source `design` `built`: a `build` or a `fix` that delivered its code does, its scenarios, or a survey with a proof. A milestone that counted such a section as built counts it as left. Items of other sources are built by a documentation as before.
+- `canon works close` no longer asks a `documentation` work on a section of the design for a started workflow.
+
+### Fixed
+
+- `canon works close` in a repository of records alone (`without_code`) closes a work that names no repository and delivers no code without a started workflow, with `workflowUnstarted: true` and a warning that says so (#573). Code of which nobody can tell where it is still asks for one.
+- `canon-server`: `canon evidence add-all --from-ci` from a job that signed in with its GitHub identity needs no `--workflow` and `--step` under `workflows.required: true`: a run of the whole suite was made in no step of one change, and such a repository refused it. Every other record still needs them.
+- A feature file with no scenario yet no longer stops its spec root (#572): `canon inventory sync` leaves it out and names it, and `canon gate check` fails for the change that holds it alone and warns otherwise. In a checkout without the history (`fetch-depth: 1`) the gate cannot tell whose it is and fails. A file that lost the scenarios it had is refused as before. A gate that fails over a stale index names the files that stop it.
+
+### Rollback
+
+- Records and the database keep their form. To roll back `canon-server`, pin the `0.85.8` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.85.8`.
+
 ## 0.85.8 (2027-01-02)
 
 Let a merged pull request move the directives of its work, as 0.83 meant to. This release also carries everything of 0.85.7, which was never published.

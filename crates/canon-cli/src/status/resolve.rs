@@ -469,6 +469,7 @@ fn resolve_with(
                 workflows: &derived.workflows,
                 flow_scenarios: &derived.flow_scenarios,
                 unrefreshable: &std::cell::OnceCell::new(),
+                stubs: &std::cell::OnceCell::new(),
             },
         };
         for (subject, summary) in by_priority {

@@ -74,6 +74,8 @@ ATIP_EXTRA_PATHS = (
 
 LAUNCHER_PATHS = (
     "scripts/design-lint.mjs",
+    # The job lints it, beside the packages.
+    "examples/platformer/",
     "packages/cli/",
     "packages/dashboard/",
     "packages/website/",

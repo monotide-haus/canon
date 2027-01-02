@@ -871,6 +871,50 @@ fn works_hold_06_a_work_written_down_without_the_server_opens_once() {
 }
 
 #[test]
+fn the_request_log_says_whether_a_read_of_a_work_was_kept() {
+    let server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap();
+    // a question of its own: the client of the holder took a copy of the work, without its events, when it opened it
+    let events = ["get", id, "--events"];
+    assert_eq!(server.done(BO, &events), server.done(BO, &events));
+    server.done(BO, &["list"]);
+
+    // a line is written before its answer is sent, and read from the pipe a moment later
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let requests = loop {
+        let requests: Vec<Value> = server
+            .log
+            .lock()
+            .unwrap()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|line| line["event"] == "request")
+            .collect();
+        if requests
+            .iter()
+            .any(|line| line["operation"] == "works.list")
+        {
+            break requests;
+        }
+        assert!(std::time::Instant::now() < deadline, "{requests:?}");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    let of = |operation: &str| -> Vec<Option<bool>> {
+        requests
+            .iter()
+            .filter(|line| line["operation"] == operation)
+            .map(|line| line.get("kept").and_then(Value::as_bool))
+            .collect()
+    };
+    // the copy first, then the same question twice
+    assert_eq!(of("works.get"), [Some(false), Some(false), Some(true)]);
+    // what is not kept says nothing of it
+    assert_eq!(of("works.list"), [None]);
+    assert_eq!(of("works.open"), [None]);
+}
+
+#[test]
 fn works_hold_07_a_draft_that_comes_too_late_stays_on_the_machine() {
     let mut server = Server::with_machines();
     // a person reads the answer: the number of the hold is known from it as well

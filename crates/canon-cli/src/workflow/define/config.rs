@@ -242,6 +242,16 @@ pub fn validate_work_stages(
                         ),
                     ));
                 }
+                for (k, schema) in entry.hold_schemas.iter().enumerate() {
+                    if !crate::workflow::artifact::fits_path(schema) {
+                        return Err((
+                            format!("{sbase}/require_receipt_schema_by_actor/{j}/hold_schemas/{k}"),
+                            format!(
+                                "`hold_schemas` schema path `{schema}` must be a relative path inside the repository without `..`"
+                            ),
+                        ));
+                    }
+                }
             }
             if let Some(max_rounds) = stage.max_rounds
                 && max_rounds == 0
