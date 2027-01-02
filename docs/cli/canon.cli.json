@@ -104569,18 +104569,13 @@
           },
           {
             "code": "REVIEW_ROUND_CONFLICT",
-            "fix": "Read the reason: past the cap, escalate to the human and record the round with --escalation; otherwise record the round the message names.",
-            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, lower than a round already recorded in the stage, a new round on an unedited brief, or a first code round numbered past the cap; nothing was written (the reason, `OVER_CAP`, `BACKWARD`, `SAME_TEXT` or `FIRST_ROUND`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
+            "fix": "Read the reason: past the cap, escalate to the human and record the round with --escalation; backward or on the same text, record the round the message names.",
+            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, lower than a round already recorded in the stage, or a new round on an unedited brief; nothing was written (the reason, `OVER_CAP`, `BACKWARD` or `SAME_TEXT`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
             "reasons": [
               {
                 "fix": "Record the round the message names: the highest one again (a finding, or a plan review of a digest already reviewed at it) or the next one.",
                 "meaning": "the round is lower than the highest round already recorded for the change in its stage (plan reviews and plan-stage findings, or code-stage findings, staged ones included), or a plan review repeats the highest plan round for a brief digest no plan review of that round bound; an escalation does not lift it",
                 "reason": "BACKWARD"
-              },
-              {
-                "fix": "Record it as code round 1; where earlier code rounds found nothing, record a note that says so for the last of them, then this round.",
-                "meaning": "the round is past the cap, names no escalation and is the first code round of the change: plan and code rounds are counted apart, so it carries the number of the plan rounds or a slip",
-                "reason": "FIRST_ROUND"
               },
               {
                 "fix": "Escalate to the human, then record the round again with `--escalation <ref>` naming the decision (`GT-<number>`, `MEM-<id>` or an `https://` URL).",
@@ -106115,7 +106110,7 @@
           {
             "code": "REVIEW_ROUND_CONFLICT",
             "fix": "Send the open findings to the human and record the next round with --escalation; after the mode ends `canon gate check` fails on the round.",
-            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, lower than a round already recorded in the stage, a new round on an unedited brief, or a first code round numbered past the cap; nothing was written (the reason, `OVER_CAP`, `BACKWARD`, `SAME_TEXT` or `FIRST_ROUND`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
+            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, lower than a round already recorded in the stage, or a new round on an unedited brief; nothing was written (the reason, `OVER_CAP`, `BACKWARD` or `SAME_TEXT`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
           },
           {
             "code": "REVIEW_ROUND_OVER_CAP",

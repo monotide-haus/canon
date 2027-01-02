@@ -4,7 +4,7 @@
 //! The checks run in one order for both commands: the arguments (the shape of `--escalation`, a validator), the policy
 //! ([`read_cap`]), whether the escalation lifts anything ([`check_escalation_needed`], `ESCALATION_UNNEEDED`: it reads the
 //! policy and the arguments alone, so it comes before the identical-repeat path and a repeat never hides it), the
-//! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`), the same text (`SAME_TEXT`) and a first code round past the cap (`FIRST_ROUND`).
+//! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`) and the same text (`SAME_TEXT`).
 //! While the rule is off no review state is read for the cap.
 //!
 //! Where the rule was turned on later (0.61.5) the limit of a stage depends on the rounds recorded before it
@@ -649,24 +649,6 @@ pub fn check(
                 &format!("{id}#{stage}.{round}"),
             ) {
                 Ok(()) => return Ok(None),
-                // The stages are counted apart, so a first code round past the cap mostly carries the number of the plan
-                // rounds, and nothing could take it back once it is recorded. Code rounds that found nothing record none.
-                Err(error)
-                    if error.code() == "REVIEW_ROUND_CONFLICT"
-                        && ask.stage == FindingStage::Code
-                        && highest.is_none() =>
-                {
-                    return Err(crate::cli_error::refused(
-                        "REVIEW_ROUND_CONFLICT",
-                        format!("change `{id}` has no code round recorded, and round {round} is past {}; plan and code rounds are counted apart, and nothing was written", limit.named(" review rounds per stage")),
-                    )
-                    .reason("FIRST_ROUND")
-                    .field("/round")
-                    .hint(atip::Hint::text(format!(
-                        "the first review of the code is `--round 1`; where earlier code rounds found nothing, record a `note` that says so with `--round {}` first, then this round",
-                        limit.round
-                    ))));
-                }
                 Err(error) if error.code() == "REVIEW_ROUND_CONFLICT" => {
                     return Ok(Some(OverCapWarning {
                         message: format!(

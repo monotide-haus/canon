@@ -837,7 +837,7 @@ the next round on it. A verdict you correct on a brief nobody edited is recorded
 after round 3 with P0 or P1 findings still open, the orchestrator stops and reports to the owner. With `max_rounds: <n>` in that rule
 (the starter policy of `canon init` sets 3) canon counts the rounds of each stage, plan reviews and plan-stage findings together:
 a round past `<n>` is recorded with a warning, and the gate, a delegated approval and shipping refuse the change until the human decides and the round is recorded with
-`--escalation <GT-<number>|MEM-<id>|https://…>`. A round lower than one already recorded is refused (`BACKWARD`), and so is a first code round numbered past `<n>` (`FIRST_ROUND`): the first code review is code round 1 however many plan rounds there were. An
+`--escalation <GT-<number>|MEM-<id>|https://…>`. A round lower than one already recorded is refused (`BACKWARD`). Plan and code rounds are counted apart: the first code review is code round 1 however many plan rounds there were. An
 `--escalation` on a round within the cap is refused (`ESCALATION_UNNEEDED`). A plan review is not a chore's sign-off (`reviews change`).
 
 ## Record

@@ -5,7 +5,7 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 ## 0.85.10
 
 - `workflows.work_stages.<profile>.for_repositories` narrows the works a profile's `work_kinds` activates it for to those that name one of these repositories.
-- A first code review numbered past the cap is refused (`FIRST_ROUND`): after four plan rounds it is code round 1, not 5. A real round past the cap is recorded as before (#576).
+- The guides say what happens to a review round past the cap since 0.85.5: it is recorded with a warning, and the merge, a delegated approval and shipping wait for the decision of a person.
 
 ## 0.85.9 (2027-01-02)
 
