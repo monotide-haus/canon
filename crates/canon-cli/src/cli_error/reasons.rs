@@ -1061,7 +1061,7 @@ pub(crate) const REVIEW_ROUND_CONFLICT_REASONS: &[ReasonInfo] = &[
     ReasonInfo {
         reason: "FIRST_ROUND",
         meaning: "the round is past the cap, names no escalation and is the first code round of the change: plan and code rounds are counted apart, so it carries the number of the plan rounds or a slip",
-        fix: "Record it as code round 1.",
+        fix: "Record it as code round 1; where earlier code rounds found nothing, record a note that says so for the last of them, then this round.",
     },
     ReasonInfo {
         reason: "OVER_CAP",

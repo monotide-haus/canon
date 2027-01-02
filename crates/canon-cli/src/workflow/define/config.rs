@@ -277,6 +277,22 @@ pub fn validate_work_stages(
         if let Some(order) = &profile.require_work_order {
             validate_work_order_rule(&format!("{base}/require_work_order"), order)?;
         }
+        let is_named = |name: &String| {
+            name.split_once('/').is_some_and(|(owner, name)| {
+                !owner.is_empty() && !name.is_empty() && !name.contains('/')
+            })
+        };
+        if let Some((j, name)) = profile
+            .for_repositories
+            .iter()
+            .enumerate()
+            .find(|(_, name)| !is_named(name))
+        {
+            return Err((
+                format!("{base}/for_repositories/{j}"),
+                format!("`{name}` is not a repository as `<owner>/<name>`"),
+            ));
+        }
         if !profile.for_repositories.is_empty() && profile.work_kinds.is_empty() {
             return Err((
                 format!("{base}/for_repositories"),

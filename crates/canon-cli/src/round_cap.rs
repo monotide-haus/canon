@@ -628,19 +628,6 @@ pub fn check(
         let over = tolerance
             .levels()?
             .judge(RuleId::REVIEW_ROUNDS, At::Now, |_| round > limit.round);
-        // The stages are counted apart, so a first code round past the cap carries the number of the plan rounds, or a slip,
-        // and nothing could take it back once it is recorded. A later round may leave some out: a code review that found
-        // nothing records none.
-        let is_first_code = ask.stage == FindingStage::Code && highest.is_none();
-        if is_first_code && round > limit.round && ask.escalation.is_none() {
-            return Err(crate::cli_error::refused(
-                "REVIEW_ROUND_CONFLICT",
-                format!("change `{id}` has no code round yet, so its first is not round {round}; plan and code rounds are counted apart, and nothing was written"),
-            )
-            .reason("FIRST_ROUND")
-            .field("/round")
-            .hint(atip::Hint::text("record it with `--round 1`, the first code round")));
-        }
         if matches!(over, Outcome::Broken(_)) && ask.escalation.is_none() {
             let refusal = crate::cli_error::refused(
                 "REVIEW_ROUND_CONFLICT",
@@ -662,6 +649,24 @@ pub fn check(
                 &format!("{id}#{stage}.{round}"),
             ) {
                 Ok(()) => return Ok(None),
+                // The stages are counted apart, so a first code round past the cap mostly carries the number of the plan
+                // rounds, and nothing could take it back once it is recorded. Code rounds that found nothing record none.
+                Err(error)
+                    if error.code() == "REVIEW_ROUND_CONFLICT"
+                        && ask.stage == FindingStage::Code
+                        && highest.is_none() =>
+                {
+                    return Err(crate::cli_error::refused(
+                        "REVIEW_ROUND_CONFLICT",
+                        format!("change `{id}` has no code round recorded, and round {round} is past {}; plan and code rounds are counted apart, and nothing was written", limit.named(" review rounds per stage")),
+                    )
+                    .reason("FIRST_ROUND")
+                    .field("/round")
+                    .hint(atip::Hint::text(format!(
+                        "the first review of the code is `--round 1`; where earlier code rounds found nothing, record a `note` that says so with `--round {}` first, then this round",
+                        round - 1
+                    ))));
+                }
                 Err(error) if error.code() == "REVIEW_ROUND_CONFLICT" => {
                     return Ok(Some(OverCapWarning {
                         message: format!(

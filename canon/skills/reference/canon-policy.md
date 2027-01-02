@@ -196,7 +196,9 @@ lint:
   what a reviewer saw is never lost, and `canon gate check`, `canon briefs approve --delegated` and
   `canon subjects move --to shipped` refuse the change until the round names the decision of a person. A first code
   round numbered past the cap (round 5 after four plan rounds) is refused with
-  `REVIEW_ROUND_CONFLICT` reason `FIRST_ROUND`: it is round 1. So is a round lower than the highest one recorded in
+  `REVIEW_ROUND_CONFLICT` reason `FIRST_ROUND`: the first review of the code is round 1. Code rounds that found nothing
+  leave no record, so after those a `note` for the last of them comes first. At `warn` and in advisory mode it is recorded.
+  Also refused is a round lower than the highest one recorded in
   the stage (staged findings included) with reason `BACKWARD`. A plan review may repeat the highest plan round only for a brief digest already reviewed at it; a finding
   may always repeat it. A plan review of a brief nobody edited since the highest round, not even outside the contract, is no new round
   (`SAME_TEXT`): a corrected verdict is recorded at the same round, the earlier review is kept and the newest counts. With

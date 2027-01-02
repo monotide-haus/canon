@@ -524,9 +524,6 @@ fn a_verdict_corrected_on_the_same_text_is_no_new_round() {
     assert!(cap_subjects(r).is_empty());
 }
 
-/// review.round-cap.02: each malformed setting of `review-rounds` is one violation that names its entry, and it and an unparsable policy make
-/// both write commands refuse with `CONFIG_INVALID` reason `POLICY`, writing nothing. An unparsable policy is one `review-round-cap`
-/// violation too (the gate never reads it as no cap), so the ship guard refuses an over-cap round under it.
 #[test]
 fn a_first_code_review_numbered_past_the_cap_is_refused_and_a_real_fourth_is_recorded() {
     let dir = repo();
@@ -540,12 +537,16 @@ fn a_first_code_review_numbered_past_the_cap_is_refused_and_a_real_fourth_is_rec
     );
     let hint = json_of(&first)["error"]["hint"]["text"].clone();
     assert!(hint.as_str().unwrap().contains("--round 1"), "{hint}");
+    assert!(hint.as_str().unwrap().contains("--round 4"), "{hint}");
     assert!(finding(r, CHANGE, 1, 1, &[]).status.success());
     // rounds 2 and 3 found nothing, so nothing of them is recorded
     assert!(finding(r, CHANGE, 4, 1, &[]).status.success());
     assert_eq!(cap_subjects(r), ["add-login#code.4"]);
 }
 
+/// review.round-cap.02: each malformed setting of `review-rounds` is one violation that names its entry, and it and an unparsable policy make
+/// both write commands refuse with `CONFIG_INVALID` reason `POLICY`, writing nothing. An unparsable policy is one `review-round-cap`
+/// violation too (the gate never reads it as no cap), so the ship guard refuses an over-cap round under it.
 #[test]
 fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_writes_and_is_one_violation()
  {
@@ -2039,7 +2040,6 @@ fn gate_advisory_14_a_round_past_the_cap_is_written_and_a_backward_one_is_not() 
     let repo = dir.path();
     advisory::set_mode(repo, 10, 0);
     let passed = json!([{"code": "REVIEW_ROUND_CONFLICT", "reason": "OVER_CAP", "subject": "add-login#code.4"}]);
-    assert!(finding(repo, CHANGE, 1, 1, &[]).status.success());
     let out = finding(repo, CHANGE, 4, 1, &[]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(
