@@ -281,11 +281,13 @@ fn holding_receipt_schemas<'a>(rule: &'a WorkStageRule, actor: &str) -> Vec<&'a 
     out
 }
 
-/// Active profiles for `(surface, work_kind)` from `workflows.work_stages`, deduplicated in key order.
+/// Active profiles for `(surface, work_kind)` from `workflows.work_stages`, deduplicated in key order. `repositories` are
+/// those the work names: a profile with `for_repositories` is activated by the kind only for a work that names one of them.
 pub(crate) fn active_profiles<'a>(
     wf_config: &'a Config,
     surface: Option<&str>,
     kind: WorkKind,
+    repositories: &[String],
 ) -> Vec<(&'a str, &'a WorkStageProfile)> {
     let mut matched: BTreeMap<&'a str, &'a WorkStageProfile> = BTreeMap::new();
     if let Some(surface) = surface.filter(|s| *s != SURFACE_NONE)
@@ -294,11 +296,30 @@ pub(crate) fn active_profiles<'a>(
         matched.insert(k.as_str(), profile);
     }
     for (k, profile) in &wf_config.work_stages {
-        if profile.work_kinds.contains(&kind) {
+        let named = |wanted: &String| {
+            let mut names = repositories.iter();
+            names.any(|name| name.eq_ignore_ascii_case(wanted))
+        };
+        let concerns =
+            profile.for_repositories.is_empty() || profile.for_repositories.iter().any(named);
+        if profile.work_kinds.contains(&kind) && concerns {
             matched.insert(k.as_str(), profile);
         }
     }
     matched.into_iter().collect()
+}
+
+/// The [`active_profiles`] of a work that is open.
+pub(crate) fn profiles_of<'a>(
+    wf_config: &'a Config,
+    opening: &WorkOpening,
+) -> Vec<(&'a str, &'a WorkStageProfile)> {
+    active_profiles(
+        wf_config,
+        opening.surface.as_deref(),
+        opening.work_kind,
+        opening.for_repositories.as_deref().unwrap_or_default(),
+    )
 }
 
 fn has_surface_profiles(wf_config: &Config) -> bool {
@@ -332,6 +353,7 @@ pub(crate) fn validate_open(
     wf_config: &Config,
     kind: WorkKind,
     args: &WorkOpenArgs,
+    repositories: &[String],
     opener: &str,
     claims_on_open: bool,
 ) -> Result<ValidatedStages, CliError> {
@@ -386,7 +408,7 @@ pub(crate) fn validate_open(
         intake.insert(key.to_string(), value.to_string());
     }
 
-    let profiles = active_profiles(wf_config, args.surface.as_deref(), kind);
+    let profiles = active_profiles(wf_config, args.surface.as_deref(), kind, repositories);
     if profiles.is_empty() {
         let receipt = args
             .prior_art_receipt
@@ -748,7 +770,7 @@ pub(crate) fn find_rule<'a>(
     opening: &WorkOpening,
     stage_id: &str,
 ) -> Option<&'a WorkStageRule> {
-    for (_, profile) in active_profiles(wf_config, opening.surface.as_deref(), opening.work_kind) {
+    for (_, profile) in profiles_of(wf_config, opening) {
         if let Some(rule) = profile.stages.iter().find(|r| r.id == stage_id) {
             return Some(rule);
         }

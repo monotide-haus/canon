@@ -441,6 +441,11 @@ A `workflows.work_stages` profile in `canon.yaml` can enforce a prior-art receip
   not an object whose values are all empty strings, empty arrays/objects, or `null`); empty-shell receipts and schema
   violations are refused with `WORK_STAGE_RECEIPT_INVALID` at `/priorArtReceipt`.
 
+A profile with `for_repositories: [<owner>/<name>, …]` is activated by its `work_kinds` only for a work that names one of
+them with `--for-repository` (0.85.10), so a repository that records the works of many can ask for a receipt before the
+builds of one. `--surface <profile>` still activates it by name. `for_repositories` without `work_kinds` is refused.
+It is for a repository without code of its own: elsewhere a work names no repository, and the setting matches none.
+
 ## Stage receipts (`workflows.work_stages.<profile>.stages[]`)
 
 - `require_receipt_schema: <repo-relative-path>` makes `canon works hand --stage <id>` into the stage ask for a

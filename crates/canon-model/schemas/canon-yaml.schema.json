@@ -1106,6 +1106,14 @@
             "type": "string"
           }
         },
+        "for_repositories": {
+          "description": "Repositories (`<owner>/<name>`) whose works `work_kinds` activates this profile for (0.85.10): a work that names one of them with `--for-repository`. Empty: every work of the kind.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
         "require_close_receipt_schema": {
           "description": "Optional repository-relative path to a self-contained Draft 2020-12 JSON Schema required on `canon works close --receipt <path>` for works matching this profile (0.82).",
           "type": [
