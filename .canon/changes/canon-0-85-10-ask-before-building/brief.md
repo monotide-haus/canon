@@ -27,3 +27,5 @@ User names: for_repositories, work_kinds, --for-repository, --surface
 - Through the real binary: a build for the repository without the receipt, with a wrong one and with a right one.
 - A build that names two repositories, a build of another one, and a `fix` of the same one.
 - ==**The full test suite, and the gate of this repository.**==
+
+Approved: journey 2027-01-02T10:49:34Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MBAZYF3WVWGV8KQYZVFVDBFT)" (delegated to orchestrator secretariat under policy sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784 after review 01MBAZYF3WVWGV8KQYZVFVDBFT) (code tree 913eb874813c495c5935a0a9a126161aa81bd46c) (brief sha256:876db069907fd1c9f74f70dfd73f289efcc58d1e866f02323c6d6cf88ba1cf30)
