@@ -324,7 +324,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-deny
-        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2.91.16
         with:
           tool: cargo-deny
 
@@ -357,9 +357,9 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2.91.16
         with:
-          tool: cargo-nextest@0.9.152
+          tool: cargo-nextest@0.9.155
 
       - name: Key the dependencies' build
         id: deps
@@ -420,9 +420,9 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2.91.16
         with:
-          tool: cargo-nextest@0.9.152
+          tool: cargo-nextest@0.9.155
 
       - name: Key the dependencies' build
         id: deps
@@ -501,7 +501,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: monotide-haus/ci/.github/workflows/rust.yml@bc3667b3994f1a97c429a2ef56408b309f2d1fd8 # v1.12.0
+    uses: monotide-haus/ci/.github/workflows/rust.yml@96b338e48d0e1411b02fbd1c9d2d80097b87cba8 # v1.17.0
     with:
       runs-on: '["ubuntu-26.04"]'
       cache: github
@@ -535,9 +535,9 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2.91.16
         with:
-          tool: cargo-nextest@0.9.152
+          tool: cargo-nextest@0.9.155
 
       - name: Key the dependencies' build
         id: deps
@@ -704,9 +704,9 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        uses: taiki-e/install-action@81b89d44df846439960c6ad4e5581e1a72ab5ba7 # v2.91.16
         with:
-          tool: cargo-nextest@0.9.152
+          tool: cargo-nextest@0.9.155
 
       # The built tests and the canon binary, by what they are built from: a push of records alone builds nothing.
       - name: Key the build of the tests
