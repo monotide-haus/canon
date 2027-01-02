@@ -537,7 +537,7 @@ fn a_first_code_review_numbered_past_the_cap_is_refused_and_a_real_fourth_is_rec
     );
     let hint = json_of(&first)["error"]["hint"]["text"].clone();
     assert!(hint.as_str().unwrap().contains("--round 1"), "{hint}");
-    assert!(hint.as_str().unwrap().contains("--round 4"), "{hint}");
+    assert!(hint.as_str().unwrap().contains("--round 3"), "{hint}");
     assert!(finding(r, CHANGE, 1, 1, &[]).status.success());
     // rounds 2 and 3 found nothing, so nothing of them is recorded
     assert!(finding(r, CHANGE, 4, 1, &[]).status.success());

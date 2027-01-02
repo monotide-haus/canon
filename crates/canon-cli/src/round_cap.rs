@@ -664,7 +664,7 @@ pub fn check(
                     .field("/round")
                     .hint(atip::Hint::text(format!(
                         "the first review of the code is `--round 1`; where earlier code rounds found nothing, record a `note` that says so with `--round {}` first, then this round",
-                        round - 1
+                        limit.round
                     ))));
                 }
                 Err(error) if error.code() == "REVIEW_ROUND_CONFLICT" => {

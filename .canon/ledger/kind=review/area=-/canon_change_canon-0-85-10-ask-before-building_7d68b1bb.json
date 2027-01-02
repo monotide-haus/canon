@@ -1,0 +1,41 @@
+{
+  "activity": "change-review",
+  "actor": {
+    "agent_id": "review-0910",
+    "role": "reviewer",
+    "session_id": "01a2d5ee-7633-757f-9ef1-ec7379f4feb1",
+    "session_origin": "harness"
+  },
+  "at": "2027-01-02T10:35:14.797710204Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "brief_read": {
+    "contract": {
+      "kind": "fix",
+      "sections": {
+        "Fix": "sha256:24be4f916a7a1e2709677d8fb09e1e4a43a46618d1751d8d7a960cef02c7f880",
+        "Problem": "sha256:82b9bed35aae9c4c1ab8622bf7202c1b6afec41bbe6c2c1f515f379fc7b8a440",
+        "Verification": "sha256:e2a71b1b369c35fcd0f26d2a0249787355d0d242bde17e291a939491c97e1a58"
+      }
+    },
+    "touches": []
+  },
+  "change_id": "canon-0-85-10-ask-before-building",
+  "code_tree": "5bcc8e2c5c23a8adeddb70c95db93b937bf051ca",
+  "digest": "sha256:30ef56b006078867f9efd850666ef83a7ef888c900425ef7a7331eb2ca4827fd",
+  "kind": "review",
+  "pin": "8cb83da53ea34df6480d48dabb4316d3333a0db4",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "0853dff61c74afc3c09fa01eb40a19e9a9f9a25dd4fa7a528eaecfc440e1174d",
+    "scenario_digest_scope": "brief"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-85-10-ask-before-building/brief.md"
+  },
+  "review_id": "01MBAZFHFFFF9HND45CTQSSDHQ",
+  "reviewer": "review-0910",
+  "reviewer_harness": "omp",
+  "schema": 3,
+  "worktree_dirty": false
+}
