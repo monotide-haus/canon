@@ -26,7 +26,7 @@
     "vite": "^8.4.6"
   },
   "overrides": {
-    "@xmldom/xmldom": "^0.8.15",
+    "@xmldom/xmldom": "^0.9.0",
     "baseline-browser-mapping": "^2.11.0",
     "browserslist": "^4.28.7",
     "nanoid": "^3.3.18",
