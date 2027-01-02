@@ -59,7 +59,7 @@ regex = { workspace = true }
 # Which of two workflow versions is the newer (`canon workflows retire`, 0.62).
 semver.workspace = true
 # The derived search index (`canon search`, `canon trace`): SQLite with FTS5 and its trigram tokenizer, built from the records on demand.
-rusqlite = { version = "0.43", features = ["backup", "bundled"] }
+rusqlite = { version = "0.44", features = ["backup", "bundled"] }
 ulid.workspace = true
 thiserror = { workspace = true }
 # The embedded dashboard app is stored gzip-compressed and decompressed for a browser that does not accept gzip.
@@ -68,7 +68,7 @@ flate2 = { workspace = true }
 # No-follow directory handles (`openat(O_NOFOLLOW)`/`unlinkat`) for the legacy
 # `.codex/skills` cleanup in `skills/legacy_codex.rs`. Already in the lockfile via tempfile.
 # Man pages (`examples/canon-man.rs`), generated at packaging only: the `man` feature is never on for the shipped binary.
-clap_mangen = { version = "0.2", optional = true }
+clap_mangen = { version = "0.3", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1.4", features = ["fs"] }
@@ -80,7 +80,7 @@ libc = "0.2"
 # measurement: `gate check` 1.00 s on musl against 0.76 s on glibc, 0.64 s with jemalloc). Only musl targets carry it: no other target's
 # dependency tree or binary contains it. The aarch64 musl release row builds it with 64K pages (`JEMALLOC_SYS_WITH_LG_PAGE=16`, publish.yml).
 [target.'cfg(target_env = "musl")'.dependencies]
-tikv-jemallocator = "0.6"
+tikv-jemallocator = "0.8"
 
 [build-dependencies]
 flate2 = { workspace = true }
@@ -93,7 +93,7 @@ ring.workspace = true
 # the canon server of tests/remote_client.rs
 tiny_http.workspace = true
 tempfile.workspace = true
-zstd = { version = "0.13", default-features = false }
+zstd = { version = "0.14", default-features = false }
 
 [lints]
 workspace = true
