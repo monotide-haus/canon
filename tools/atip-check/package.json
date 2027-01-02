@@ -3,6 +3,6 @@
   "version": "0.85.8",
   "private": true,
   "dependencies": {
-    "@monotide/atip-check": "0.18.0"
+    "@monotide/atip-check": "0.31.1"
   }
 }
