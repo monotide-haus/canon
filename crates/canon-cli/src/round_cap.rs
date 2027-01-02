@@ -608,6 +608,9 @@ pub fn check(
                 && ask.text.is_some()
                 && state
                     .plan_reviews_at(ask.change, highest)
+                    .filter(|review| {
+                        review.plan.as_ref().map(|plan| plan.digest.as_str()) == ask.digest
+                    })
                     .filter_map(|review| review.brief_read.as_ref())
                     .any(|read| read.text.as_deref() == ask.text)
         });
