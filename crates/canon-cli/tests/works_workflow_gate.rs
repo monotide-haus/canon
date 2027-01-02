@@ -212,7 +212,7 @@ fn works_close_11_a_build_without_a_workflow_is_refused() {
 }
 
 #[test]
-fn works_items_14_close_10_a_work_that_wrote_the_design_closes_and_builds_nothing() {
+fn works_items_14_works_close_10_a_work_that_wrote_the_design_closes_and_builds_nothing() {
     let shop = workflow_shop(None);
     let report = shop.ok(
         "ada",
