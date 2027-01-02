@@ -4,7 +4,8 @@
     "github>monotide-haus/ci//renovate/default"
   ],
   "ignorePaths": [
-    "scripts/test-fixtures/**"
+    "scripts/test-fixtures/**",
+    "packages/cli/test/**"
   ],
   "packageRules": [
     {

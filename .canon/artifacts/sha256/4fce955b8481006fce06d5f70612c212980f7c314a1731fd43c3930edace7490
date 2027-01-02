@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="9" skipped="0" failures="0" errors="0" uuid="d3508485-a67b-4d5c-bf39-45043d34044d" timestamp="2027-01-02T07:39:11.031+00:00" time="11.977">
+    <testsuite name="canon-cli" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="works::item_state::design::tests::works_items_18_a_built_section_is_partly_built_while_one_below_it_is_only_written" classname="canon-cli" timestamp="2027-01-02T07:39:11.037+00:00" time="0.041"/>
+        <testcase name="works::item_state::design::tests::works_items_17_what_says_last_how_text_and_build_stand_counts" classname="canon-cli" timestamp="2027-01-02T07:39:11.037+00:00" time="0.042"/>
+    </testsuite>
+    <testsuite name="canon-cli::item_lines" tests="2" skipped="0" errors="0" failures="0">
+        <testcase name="works_items_16_a_commit_that_does_not_read_is_named_and_lists_no_section" classname="canon-cli::item_lines" timestamp="2027-01-02T07:39:11.037+00:00" time="2.248"/>
+        <testcase name="works_items_15_a_surveyed_section_whose_code_changed_alone_is_out_of_step" classname="canon-cli::item_lines" timestamp="2027-01-02T07:39:11.037+00:00" time="4.019"/>
+    </testsuite>
+    <testsuite name="canon-cli::works_workflow_gate" tests="5" skipped="0" errors="0" failures="0">
+        <testcase name="works_close_11_a_build_without_a_workflow_is_refused" classname="canon-cli::works_workflow_gate" timestamp="2027-01-02T07:39:11.037+00:00" time="2.266"/>
+        <testcase name="works_close_14_a_documentation_that_delivers_code_of_the_design_needs_a_workflow" classname="canon-cli::works_workflow_gate" timestamp="2027-01-02T07:39:11.037+00:00" time="3.173"/>
+        <testcase name="works_items_14_close_10_a_work_that_wrote_the_design_closes_and_builds_nothing" classname="canon-cli::works_workflow_gate" timestamp="2027-01-02T07:39:11.080+00:00" time="3.456"/>
+        <testcase name="works_close_12_a_hub_closes_a_work_that_names_no_repository_and_delivers_no_code" classname="canon-cli::works_workflow_gate" timestamp="2027-01-02T07:39:11.037+00:00" time="3.966"/>
+        <testcase name="works_close_13_a_hub_asks_for_a_workflow_only_where_a_repository_it_delivers_in_asks_for_one" classname="canon-cli::works_workflow_gate" timestamp="2027-01-02T07:39:11.037+00:00" time="11.970"/>
+    </testsuite>
+</testsuites>

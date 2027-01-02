@@ -361,6 +361,31 @@ fn directives_works_05_a_recorded_number_with_the_prefix_is_read_without_it_and_
 }
 
 #[test]
+fn what_wrote_a_section_of_the_design_alone_did_not_settle_its_directive() {
+    let shop = shop();
+    mark(&shop, "41/1", &["settled", "--into", "design#login"]);
+    let mut open = vec!["works", "open", "design#login", "--title", "Write it"];
+    open.extend(["--work-kind", "documentation", "--deliver", "text=ada"]);
+    open.extend([
+        "--deliver",
+        "review=none",
+        "--closest",
+        "text=docs/design.md",
+    ]);
+    let opened = shop.ok("ada", &open);
+    let mut close = vec!["works", "close", opened["id"].as_str().unwrap()];
+    close.extend([
+        "--delivered",
+        "text=docs/design.md",
+        "--what-changed",
+        "Wrote it",
+    ]);
+    shop.ok("ada", &close);
+    let part = get(&shop, "41/1");
+    assert_eq!(part["into"][0]["counted"][0]["state"], "open", "{part:#}");
+}
+
+#[test]
 fn directives_mark_01_a_settled_directive_is_done_once_its_item_is_built() {
     let shop = shop();
     let line = mark(&shop, "41/1", &["settled", "--into", "design#login"]);

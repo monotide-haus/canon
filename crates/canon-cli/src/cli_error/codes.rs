@@ -240,7 +240,7 @@ pub(crate) const CODES: &[CodeInfo] = &[
     CodeInfo::of("REVIEW_ARTIFACT_STALE", Condition::Stale, "a review artifact changed after it was bound, so its bytes no longer match the digest taken first", "Bind the file again so the digest is taken from its current bytes.", &[]),
     CodeInfo::of("REVIEW_ARTIFACT_UNAVAILABLE", Condition::Unavailable, "a review artifact exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call); nothing was bound", "Wait a moment, then run the command again.", &[]),
     CodeInfo::of("REVIEW_DENIED", Condition::Denied, "the signed review was refused because the reviewer has no session or shares a session with the target evidence or change author; nothing was written", "Have an independent reviewer in its own separate session record the review.", REVIEW_DENIED_REASONS),
-    CodeInfo::of("REVIEW_ROUND_CONFLICT", Condition::Conflict, "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, or lower than a round already recorded in the stage; nothing was written (the reason, `OVER_CAP` or `BACKWARD`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it", "Read the reason: past the cap, escalate to the human and record the round with --escalation; backward, record the round the message names.", REVIEW_ROUND_CONFLICT_REASONS),
+    CodeInfo::of("REVIEW_ROUND_CONFLICT", Condition::Conflict, "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, lower than a round already recorded in the stage, or a new round on an unedited brief; nothing was written (the reason, `OVER_CAP`, `BACKWARD` or `SAME_TEXT`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it", "Read the reason: past the cap, escalate to the human and record the round with --escalation; backward or on the same text, record the round the message names.", REVIEW_ROUND_CONFLICT_REASONS),
     CodeInfo::of("ROADMAP_CHECK_FAILED", Condition::Failed, "`roadmap check` ran and its answer is that the roadmap or the status file does not hold; data.violations names each", "Fix each violation listed in data.violations, then run `canon roadmap check` again.", &[]).verdict(),
     CodeInfo::of("ROADMAP_INVALID", Condition::Invalid, "the roadmap file is there and does not read as a roadmap of schema version 2", "`canon roadmap check` says what is wrong; fix the file.", &[]),
     CodeInfo::of("ROADMAP_UNAVAILABLE", Condition::Unavailable, "`works list --milestone` names a milestone of a roadmap that was not read, so nobody can say which works are its; the message names the repository and why", "Run the command again once the roadmap can be read; `canon works list --milestone unknown` shows the works nobody can say it of.", &[]),
@@ -668,7 +668,7 @@ pub(crate) const WARNINGS: &[WarningInfo] = &[
     },
     WarningInfo {
         code: "REVIEW_ROUND_CONFLICT",
-        meaning: "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, or lower than a round already recorded in the stage; nothing was written (the reason, `OVER_CAP` or `BACKWARD`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
+        meaning: "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, lower than a round already recorded in the stage, or a new round on an unedited brief; nothing was written (the reason, `OVER_CAP`, `BACKWARD` or `SAME_TEXT`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
         fix: "Send the open findings to the human and record the next round with --escalation; after the mode ends `canon gate check` fails on the round.",
     },
     WarningInfo {
@@ -802,6 +802,11 @@ pub(crate) const WARNINGS: &[WarningInfo] = &[
         fix: "In a new version file, make a branch skippable or join the branches, then run `canon workflows lock`.",
     },
     WarningInfo {
+        code: "WORKFLOW_BUILD_EARLY",
+        meaning: "the step `build` was taken up (`workflows done` recorded it, or `works hand` handed a work into the stage `build`) while a step of the workflow whose `next` is `build` is unfinished; the message names the change and the steps. Nothing is refused and no record is added",
+        fix: "Finish the named steps (`canon workflows status <change>` shows them) before going on with the build.",
+    },
+    WarningInfo {
         code: "WORKFLOW_CONDITION_UNCHECKED",
         meaning: "`workflows check` found a `notNeededWhen` that can leave out a step with a `verify` or a `role`: whoever records what decides the condition then removes an independent check. The definition is used as written",
         fix: "Nothing to do when that is meant; else drop the condition from the step in a new version file, then run `canon workflows lock`.",
@@ -905,6 +910,11 @@ pub(crate) const WARNINGS: &[WarningInfo] = &[
         code: "WORK_KEPT_SENT",
         meaning: "an opening or a draft that this machine kept has been sent, and canon took it; the message names the work",
         fix: "Nothing to do.",
+    },
+    WarningInfo {
+        code: "WORK_NEXT_STAGE_RECEIPT",
+        meaning: "`works hand` handed a work into a stage and the stage after it requires a receipt schema the work has not sealed; the message names that stage and the schema. The work is handed over",
+        fix: "Have the receipt ready for `canon works hand --stage <next> --receipt <path>`.",
     },
     WarningInfo {
         code: "WORK_OFF_ROADMAP_UNUSED",

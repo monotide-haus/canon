@@ -473,3 +473,124 @@ fn gate_pr_autodiff_fails_closed_on_malformed_canon_yaml_for_unlinked_pr() {
     );
     assert_ne!(doc["data"]["verdict"], "none", "{doc:#}");
 }
+
+/// A feature with no scenario yet fails the check of the pull request whose files hold it, and of no other.
+#[test]
+fn a_feature_with_no_scenario_fails_the_pull_request_that_holds_it_alone() {
+    let (dir, _base) = setup_repo("main", false);
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "core", "--title", "Shop",
+        ],
+    );
+    for (change, number) in [("add-later", "9"), ("fix-cart", "11")] {
+        ok(
+            r,
+            &[
+                "changes",
+                "create",
+                "--actor",
+                "planner-1",
+                "--session",
+                "plan-s1",
+                "--id",
+                change,
+                "--subject",
+                "shop",
+                "--title",
+                change,
+                "--change-kind",
+                "fix",
+            ],
+        );
+        ok(
+            r,
+            &[
+                "changes",
+                "link",
+                change,
+                "--url",
+                &format!("https://github.com/acme/shop/pull/{number}"),
+                "--actor",
+                "impl-1",
+                "--session",
+                "impl-s1",
+            ],
+        );
+    }
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "changes"]);
+    let check = |pull: &str, head: &str| {
+        run(
+            r,
+            &[
+                "gate",
+                "check",
+                "--pull-request",
+                pull,
+                "--rev",
+                head,
+                "--json",
+            ],
+        )
+    };
+    let stub = ".canon/specs/kind=feature/area=cart/later.feature";
+
+    git(r, &["checkout", "-qb", "feat/later"]);
+    ok(
+        r,
+        &[
+            "features",
+            "create",
+            "--id",
+            "cart.later",
+            "--title",
+            "Later",
+        ],
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "stub"]);
+    let head = git(r, &["rev-parse", "HEAD"]);
+    let holding = check("acme/shop#9", &head);
+    assert_eq!(holding.status.code(), Some(1));
+    let doc = json(&holding);
+    assert_eq!(doc["data"]["verdict"], "fail", "{doc:#}");
+    assert!(
+        doc["data"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["message"].as_str().is_some_and(|m| m.contains(stub))),
+        "{doc:#}"
+    );
+
+    // once it is on the default branch, another pull request passes and is told of it
+    git(r, &["checkout", "-q", "main"]);
+    git(r, &["merge", "-q", "--ff-only", "feat/later"]);
+    git(r, &["checkout", "-qb", "fix/cart"]);
+    let other = commit_file(r, "notes.txt", "hello\n", "notes");
+    let quiet = ok(
+        r,
+        &[
+            "gate",
+            "check",
+            "--pull-request",
+            "acme/shop#11",
+            "--rev",
+            &other,
+            "--json",
+        ],
+    );
+    let doc = json(&quiet);
+    assert_eq!(doc["data"]["verdict"], "pass", "{doc:#}");
+    assert!(
+        doc["data"]["advisories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["kind"] == "feature_without_scenario" && a["items"][0] == stub),
+        "{doc:#}"
+    );
+}

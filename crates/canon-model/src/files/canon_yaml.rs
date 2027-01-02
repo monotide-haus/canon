@@ -376,6 +376,10 @@ pub struct ActorReceiptSchemaRule {
     /// Repository-relative path to a self-contained Draft 2020-12 JSON Schema.
     #[schemars(length(min = 1))]
     pub schema: String,
+    /// Further schema paths with which a matching actor may hold the stage (claim it, pass `canon works check-dispatch`, and hand the work on). The actor seals none of them: a receipt given to `canon works hand` for it still satisfies `schema`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(inner(length(min = 1)))]
+    pub hold_schemas: Vec<String>,
 }
 
 /// One stage rule inside `workflows.work_stages.<profile>.stages` (0.81).

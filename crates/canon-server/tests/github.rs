@@ -933,22 +933,151 @@ fn push_merge(fixture: &Fixture, number: u64, parent: &str) -> String {
 }
 
 fn push_head(fixture: &Fixture, number: u64, parent: &str, make: impl FnOnce(&Path)) -> String {
+    push_to(fixture, &format!("refs/pull/{number}/head"), parent, make)
+}
+
+/// What `make` commits on top of `parent`, on the code host as `name` (a full ref): its id.
+fn push_to(fixture: &Fixture, name: &str, parent: &str, make: impl FnOnce(&Path)) -> String {
     let work = fixture.work();
     git(&work, &["switch", "-q", "--detach", parent]);
     make(&work);
     let made = git(&work, &["rev-parse", "HEAD"]);
     git(&work, &["switch", "-q", "main"]);
     let host = fixture.host().display().to_string();
-    git(
-        &work,
-        &[
-            "push",
-            "-q",
-            &host,
-            &format!("{made}:refs/pull/{number}/head"),
-        ],
-    );
+    git(&work, &["push", "-q", &host, &format!("{made}:{name}")]);
     made
+}
+
+/// A branch of the merge queue, named `branch` below its prefix, with a commit of its own on top of `parent`: its ref and
+/// the commit.
+fn queue_branch(fixture: &Fixture, branch: &str, parent: &str) -> (String, String) {
+    let name = format!("refs/heads/gh-readonly-queue/{branch}");
+    let commit = push_to(fixture, &name, parent, |work| {
+        fs::write(work.join("queued.txt"), format!("{branch}\n")).unwrap();
+        git(work, &["add", "-A"]);
+        git(work, &["commit", "-q", "-m", "queued"]);
+    });
+    (name, commit)
+}
+
+/// What GitHub sends when its merge queue moved `name` from `before` to `after`.
+fn pushed(name: &str, before: &str, after: &str) -> Value {
+    json!({"ref": name, "before": before, "after": after, "repository": {"full_name": "Acme/Widget"},
+        "sender": {"login": "github-merge-queue[bot]"}})
+}
+
+#[test]
+fn server_github_the_commit_of_the_merge_queue_gets_the_check_of_its_pull_request() {
+    let server = Server::started();
+    let (head, main) = (server.fixture.reviewed.clone(), server.fixture.main.clone());
+    let none = "0".repeat(40);
+    server.link("changes.link", 1);
+    server.wait_for(&head, "success", "Pass: 1 change");
+
+    let (name, first) = queue_branch(&server.fixture, &format!("main/pr-1-{main}"), &main);
+    assert_eq!(
+        server.deliver("q1", "push", &pushed(&name, &none, &first)),
+        202
+    );
+    server.wait_for(&first, "success", "Pass: 1 change");
+    let held = server.github.held();
+    assert_eq!(held.runs.last().unwrap()["name"], held.runs[0]["name"]);
+    drop(held);
+
+    // what turns the pull request red turns the commit of the queue red
+    let mut found = finding(2, 1, &head);
+    found["severity"] = json!("blocker");
+    found["introducedUnknown"] = json!(true);
+    server.act(REPOSITORY, "findings.create", "reviewer", "rev", found);
+    server.wait_for(&head, "failure", "Fail: ");
+    server.wait_for(&first, "failure", "Fail: ");
+
+    // the base branch may hold slashes
+    let branch = format!("release/2.x/pr-1-{main}");
+    let (name, second) = queue_branch(&server.fixture, &branch, &main);
+    assert_eq!(
+        server.deliver("q2", "push", &pushed(&name, &none, &second)),
+        202
+    );
+    server.wait_for(&second, "failure", "Fail: ");
+
+    // a commit whose branch the queue deleted is not judged again
+    assert_eq!(
+        server.deliver("gone", "push", &pushed(&name, &second, &none)),
+        202
+    );
+    server.link("changes.unlink", 1);
+    server.wait_for(&head, "success", "Nothing judged");
+    std::thread::sleep(QUIET);
+    assert_eq!(server.github.check(&second).unwrap().0, "failure");
+}
+
+#[test]
+fn server_github_a_queue_branch_that_names_no_open_pull_request_gets_no_check() {
+    let mut server = Server::prepare();
+    let main = server.fixture.main.clone();
+    let none = "0".repeat(40);
+    let other = push_note(&server.fixture, 2, &main);
+    server.github.held().pulls.push((2, other.clone()));
+    server.start();
+    server.link("changes.link", 1);
+    server.wait_for(&server.fixture.reviewed, "success", "Pass: 1 change");
+    server.wait_for(&other, "success", "Nothing judged");
+
+    let (unnamed, first) = queue_branch(&server.fixture, "main/next", &main);
+    let (unread, second) = queue_branch(&server.fixture, &format!("main/pr-9-{main}"), &main);
+    assert_eq!(
+        server.deliver("a", "push", &pushed(&unnamed, &none, &first)),
+        202
+    );
+    assert_eq!(
+        server.deliver("b", "push", &pushed(&unread, &none, &second)),
+        202
+    );
+    // a branch that names one pull request at the head of another leaves that one its own verdict
+    let borrowed = format!("refs/heads/gh-readonly-queue/main/pr-1-{main}");
+    assert_eq!(
+        server.deliver("c", "push", &pushed(&borrowed, &none, &other)),
+        202
+    );
+    // the queue's own names, pushed by a person
+    let (forged, third) = queue_branch(&server.fixture, &format!("main/pr-1-{other}"), &main);
+    let mut by_person = pushed(&forged, &none, &third);
+    by_person["sender"]["login"] = json!("someone");
+    assert_eq!(server.deliver("p", "push", &by_person), 202);
+    server.wait("the log says why", Duration::from_secs(30), || {
+        let log = server.log();
+        [
+            "its name says no pull request",
+            "GitHub has no",
+            "it is the head of an open pull request",
+            "GitHub's merge queue did not push it",
+        ]
+        .iter()
+        .all(|why| log.contains(why))
+    });
+    // only now: what is deleted before the server looked at it is not looked at
+    assert_eq!(
+        server.deliver("d", "push", &pushed(&unread, &second, &none)),
+        202
+    );
+    std::thread::sleep(QUIET);
+    for commit in [&first, &second, &third] {
+        assert_eq!(server.github.check(commit), None);
+    }
+    let kept = server.github.check(&other).unwrap();
+    assert!(kept.1.starts_with("Nothing judged"), "{kept:?}");
+
+    // a plain push is looked at as before
+    let moved = push_head(&server.fixture, 3, &other, |work| {
+        fs::write(work.join("more.txt"), "more words\n").unwrap();
+        git(work, &["add", "-A"]);
+        git(work, &["commit", "-q", "-m", "more"]);
+    });
+    server.github.held().pulls[1].1 = moved.clone();
+    let plain = pushed("refs/heads/page", &other, &moved);
+    assert_eq!(server.deliver("e", "push", &plain), 202);
+    server.wait_for(&moved, "success", "Nothing judged");
 }
 
 const UNLINKED: &str = "Fail: no open change is linked for 1 workflow trigger";

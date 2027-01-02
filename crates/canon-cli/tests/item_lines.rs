@@ -771,6 +771,154 @@ fn milestones_lines_04_of_two_surveys_the_row_of_the_last_one_counts() {
     assert_eq!(state(&shop, "design#login"), "open");
 }
 
+/// Records the survey `id`, which found the login of the design built by `src/session.rs` as `commit` had it.
+fn survey_login(shop: &Shop, id: &str, day: u32, commit: &str) {
+    let at = format!("2026-12-{day}T10:00:00Z");
+    let list = json!([{"id": "design#login"}]);
+    shop.record(id, 1, &json!({"event": "open", "work_kind": "survey", "title": "t", "targets": ["standing#features"], "list": list}));
+    let rows = json!([{"id": "design#login", "state": "done", "proof": "read: session.rs:1"}]);
+    shop.record(id, 2, &json!({"event": "close", "at": at, "results": [], "rows": rows, "as_of": {"commit": commit, "at": at}}));
+}
+
+#[test]
+fn works_items_15_a_surveyed_section_whose_code_changed_alone_is_out_of_step() {
+    let shop = shop();
+    let commit = |message: &str| {
+        git(shop.repo(), &["add", "docs", "src"]);
+        git(shop.repo(), &["commit", "-qm", message]);
+    };
+    let head = || git(shop.repo(), &["rev-parse", "HEAD"]);
+    let apart = || {
+        let listed = shop.ok("ada", &["items", "list", "--out-of-step"]);
+        listed["items"].as_array().unwrap().clone()
+    };
+    survey_login(&shop, "w1", 10, &head());
+    assert!(apart().is_empty());
+
+    write(shop.repo(), "src/session.rs", "fn session() { open() }\n");
+    commit("the code alone");
+    let found = apart();
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(
+        found[0]["design"],
+        json!({"progress": "built", "codeChanged": ["src/session.rs"]})
+    );
+    let board = shop.ok("ada", &["board"]);
+    assert_eq!(board["design"]["codeChangedSince"], 1);
+
+    // whoever changed the text as well worked on both
+    let design = std::fs::read_to_string(shop.repo().join("docs/design.md")).unwrap();
+    let written = design.replace("{#login}\n", "{#login}\n\nA sign-in opens a session.\n");
+    write(shop.repo(), "docs/design.md", &written);
+    commit("the text too");
+    assert!(apart().is_empty());
+
+    // the next survey starts again from its own commit
+    survey_login(&shop, "w2", 11, &head());
+    write(shop.repo(), "src/session.rs", "fn session() {}\n");
+    commit("the code again");
+    assert_eq!(apart().len(), 1);
+
+    // a section added below it, and another name of the file, leave its own text as it was
+    let below = written.replace(
+        "opens a session.\n",
+        "opens a session.\n\n### Codes {#codes}\n",
+    );
+    assert_ne!(below, written);
+    write(shop.repo(), "docs/design.md", &below);
+    commit("a section below");
+    assert_eq!(apart().len(), 1);
+    write(shop.repo(), "docs/design.md", &written);
+    git(shop.repo(), &["mv", "docs/design.md", "docs/shop.md"]);
+    commit("another name");
+    assert_eq!(apart().len(), 1);
+}
+
+#[test]
+fn works_items_17_a_built_section_whose_text_was_changed_is_listed_until_somebody_looked() {
+    let shop = shop();
+    let finish = |id: &str, kind: &str, day: u32, result: &Value| {
+        let about = json!({"event": "open", "at": format!("2026-12-{day}T08:00:00Z"), "work_kind": kind, "title": "t", "targets": ["design#login"]});
+        shop.record(id, 1, &about);
+        shop.record(id, 2, &json!({"event": "close", "at": format!("2026-12-{day}T09:00:00Z"), "results": [result]}));
+    };
+    let apart = || {
+        let listed = shop.ok("ada", &["items", "list", "--out-of-step"]);
+        listed["items"].as_array().unwrap().clone()
+    };
+    finish(
+        "w1",
+        "build",
+        10,
+        &json!({"row": "code", "commit": "3f2a91bc"}),
+    );
+    assert!(apart().is_empty());
+
+    finish(
+        "w2",
+        "documentation",
+        11,
+        &json!({"row": "text", "commit": "4f2a91bc"}),
+    );
+    let found = apart();
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0]["state"], "built");
+    let wrote = json!([{"kind": "work", "id": "w2"}]);
+    assert_eq!(
+        found[0]["design"],
+        json!({"progress": "built", "textAhead": wrote})
+    );
+    let board = shop.ok("ada", &["board"]);
+    assert_eq!(board["design"]["textChangedSince"], 1);
+    assert_eq!(board["design"]["outOfStep"][0]["id"], "design#login");
+
+    let head = git(shop.repo(), &["rev-parse", "HEAD"]);
+    survey_login(&shop, "w3", 12, &head);
+    assert!(apart().is_empty());
+
+    let mut mark = vec!["items", "mark", "design#login", "changed"];
+    mark.extend(["--decision", "decision:login-steps"]);
+    shop.ok("ada", &mark);
+    let found = apart();
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0]["design"]["textAhead"][0]["kind"], "line");
+
+    let later = json!({"event": "open", "at": "2099-01-01T08:00:00Z", "work_kind": "build", "title": "t", "targets": ["design#login"]});
+    shop.record("w4", 1, &later);
+    shop.record("w4", 2, &json!({"event": "close", "at": "2099-01-01T09:00:00Z", "results": [{"row": "code", "commit": "5f2a91bc"}]}));
+    assert!(apart().is_empty());
+}
+
+#[test]
+fn works_items_16_a_commit_that_does_not_read_is_named_and_lists_no_section() {
+    let shop = shop();
+    let gone = "0".repeat(40);
+    survey_login(&shop, "w1", 10, &gone);
+    write(shop.repo(), "src/session.rs", "fn session() { open() }\n");
+    git(shop.repo(), &["commit", "-qam", "the code alone"]);
+    let listed = shop.ok("ada", &["items", "list", "--out-of-step"]);
+    assert_eq!(listed["items"], json!([]));
+    let unread = listed["notCompared"][0]["reason"].as_str().unwrap();
+    assert!(unread.contains(&gone), "{unread}");
+    let board = shop.ok("ada", &["board"]);
+    assert_eq!(board["design"]["codeChangedSince"], 0);
+    assert!(board["unread"].to_string().contains(&gone), "{board:#}");
+
+    // what a record holds there never reaches git as an option
+    survey_login(&shop, "w2", 11, "--output=taken");
+    let listed = shop.ok("ada", &["items", "list", "--out-of-step"]);
+    let unread = listed["notCompared"][0]["reason"].as_str().unwrap();
+    assert!(unread.contains("no full commit id"), "{unread}");
+    let mut files = std::fs::read_dir(shop.repo()).unwrap();
+    assert!(files.all(|file| {
+        !file
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with("taken")
+    }));
+}
+
 /// The scenarios of the change `add-login`, whose brief links the login of the design: `count` of them, each with evidence, and
 /// the change approved. None is reviewed yet and nothing shipped.
 fn with_scenarios(count: u32) -> Shop {
@@ -1110,7 +1258,7 @@ fn milestones_lines_07_a_repository_without_lines_answers_as_before() {
         listed,
         json!({
             "id": "design#login", "source": "design", "title": "Login", "above": ["design#shop"],
-            "path": "docs/design.md", "line": 3, "state": "open"
+            "path": "docs/design.md", "line": 3, "state": "open", "design": {"progress": "unchecked"}
         })
     );
     assert!(!shop.repo().join(paths::LEDGER_DIR).join(LINES).exists());

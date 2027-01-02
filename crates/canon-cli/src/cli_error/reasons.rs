@@ -1063,6 +1063,11 @@ pub(crate) const REVIEW_ROUND_CONFLICT_REASONS: &[ReasonInfo] = &[
         meaning: "the round is past the policy's `max_rounds` for its stage and the call names no escalation; the team rule sends the open blockers to the human after the last round",
         fix: "Escalate to the human, then record the round again with `--escalation <ref>` naming the decision (`GT-<number>`, `MEM-<id>` or an `https://` URL).",
     },
+    ReasonInfo {
+        reason: "SAME_TEXT",
+        meaning: "a plan review names a round above the highest plan round while the whole brief is the text a review of that round read, with no escalation: nothing was edited, so it is no new round",
+        fix: "Record the verdict again at the highest round; the earlier review is kept and the newest counts.",
+    },
 ];
 
 pub(crate) const FINDING_ROLE_DENIED_REASONS: &[ReasonInfo] = &[ReasonInfo {

@@ -22,6 +22,7 @@ use crate::cli_error::{CliError, failed};
 use crate::items::{Fate, Ground, ItemState, Lines, States};
 use crate::roadmap::count::{Tree, Unread, count};
 use crate::works::db::DbError;
+use crate::works::item_state::{BUILT_CODE, design::is_design};
 use crate::works::items::{Items, LeftOut};
 use crate::works::place::Place;
 
@@ -311,7 +312,7 @@ struct Works {
 impl Works {
     fn read(place: &Place, repository: &str, ids: &[String]) -> Result<Works, DbError> {
         let mut about = place.db.conn().prepare_cached(&format!(
-            "SELECT {}
+            "SELECT {BUILT_CODE}, {}
              FROM target JOIN work ON work.key = target.work JOIN repository ON repository.id = work.repository
              WHERE target.repository = ?1 AND target.item = ?2 AND work.state <> 'withdrawn'",
             work_columns()
@@ -320,13 +321,14 @@ impl Works {
         for id in ids {
             let mut rows = about.query([repository, id])?;
             while let Some(row) = rows.next()? {
-                let (work, is_private) = work(row, 0)?;
+                let builds = !is_design(id) || row.get(0)?;
+                let (work, is_private) = work(row, 1)?;
                 if !place.shows(&work.repository, is_private) {
                     continue;
                 }
                 if work.state == WorkState::Open {
                     works.open.push(work);
-                } else if work.has_delivered {
+                } else if work.has_delivered && builds {
                     works.delivered.push(work);
                 }
             }

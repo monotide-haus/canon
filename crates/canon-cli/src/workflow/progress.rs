@@ -26,7 +26,7 @@ use std::path::Path;
 use canon_model::files::workflow::{
     RetroactivePolicy, ScaleFile, ScaleLevel, StepSelection, StepSelector, VerifyMode,
 };
-use canon_model::{VerifyVerdict, WorkflowEvent, WorkflowEventId, WorkflowEventKind};
+use canon_model::{ChangeId, VerifyVerdict, WorkflowEvent, WorkflowEventId, WorkflowEventKind};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -115,6 +115,56 @@ impl WorkflowProgress {
     pub fn status(&self, step: &str) -> Option<&StepProgress> {
         self.steps.iter().find(|s| s.step == step)
     }
+}
+
+/// The step whose predecessors are asked about when it is taken up: by a `workflows done` of it, and by a hand-over into
+/// the work stage of the same name.
+pub const BUILD_STEP: &str = "build";
+
+/// What is said of [`BUILD_STEP`] taken up while steps that lead to it are unfinished: those that name it in `next` and do
+/// not require it. One that does, directly or through others, points back from after it: a revise loop. `None` when none is.
+pub fn build_early(
+    change: &ChangeId,
+    effective: &Effective,
+    progress: &WorkflowProgress,
+) -> Option<String> {
+    let open: Vec<&str> = effective
+        .steps
+        .iter()
+        .filter(|step| step.next.iter().any(|next| next == BUILD_STEP))
+        .filter(|step| !requires_step(effective, step, BUILD_STEP))
+        .filter(|step| {
+            progress
+                .status(&step.id)
+                .is_some_and(|found| !found.status.satisfies())
+        })
+        .map(|step| step.id.as_str())
+        .collect();
+    (!open.is_empty()).then(|| {
+        format!(
+            "change `{}` takes up `{BUILD_STEP}` of `{}` with unfinished steps that lead to it: `{}`",
+            change.as_str(),
+            effective.workflow,
+            open.join("`, `")
+        )
+    })
+}
+
+/// Whether `step` of `effective` requires `other`, directly or through the steps it requires.
+fn requires_step(effective: &Effective, step: &Step, other: &str) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut todo: Vec<&str> = step.requires.iter().map(String::as_str).collect();
+    while let Some(id) = todo.pop() {
+        if id == other {
+            return true;
+        }
+        if seen.insert(id)
+            && let Some(step) = effective.step(id)
+        {
+            todo.extend(step.requires.iter().map(String::as_str));
+        }
+    }
+    false
 }
 
 #[derive(Debug, Clone, Default)]

@@ -246,6 +246,38 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
         "{body}"
     );
 
+    // Two owners that do not fit are named in one refusal.
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "open",
+            "design#payment",
+            "--work-kind",
+            "fix",
+            "--surface",
+            "screen",
+            "--stage-owner",
+            "mockup=product-owner",
+            "--stage-owner",
+            "implement=nobody-here",
+            "--intake",
+            "requester=product-owner",
+            "--intake",
+            "order=docs/design.md",
+            "--no-claim",
+            "--actor",
+            "product-owner",
+            "--session",
+            "s-1",
+        ],
+    );
+    assert_eq!(code, 2, "{body}");
+    let said = body["error"]["message"].as_str().unwrap();
+    for stage in ["`mockup`", "`implement`"] {
+        assert!(said.contains(stage), "{stage} in {said}");
+    }
+
     // 6. Screen work without order/requester fails with WORK_STAGE_INPUT_REQUIRED.
     let (code, body) = run_json(
         repo.path(),
@@ -1196,4 +1228,350 @@ workflows:
         warnings.iter().any(|w| w["code"] == "CONFIG_INVALID"),
         "expected CONFIG_INVALID warning: {got}"
     );
+}
+
+/// `mockup` → `approval` → `build`: `alice` and `delegate` may hold the approval, each with a receipt of their own, and
+/// the work is about the change `login`, whose workflow leads to `build` from `design` and from `api`.
+fn write_approval_repo() -> TempDir {
+    let repo = init_temp_repo();
+    let write = |path: &str, text: &str| {
+        let path = repo.path().join(path);
+        fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        fs::write(path, text).expect("write fixture");
+    };
+    for name in ["final", "provisional", "build"] {
+        write(
+            &format!(".canon/schemas/{name}.schema.json"),
+            &format!(
+                r#"{{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","required":["{name}"]}}"#
+            ),
+        );
+        write(&format!("{name}.json"), &format!(r#"{{"{name}":true}}"#));
+    }
+    write(
+        "canon.yaml",
+        r#"storage:
+  mode: local
+items:
+  sources:
+    - {id: changes, headings: "docs/*.md"}
+workflows:
+  root: .canon/workflows
+  work_stages:
+    screen:
+      stages:
+        - id: mockup
+          allowed_actors: ["agent:designer"]
+        - id: approval
+          allowed_actors: ["person:alice", "agent:delegate"]
+          require_receipt_schema_by_actor:
+            - actor: "person:alice"
+              schema: .canon/schemas/final.schema.json
+            - actor: "agent:delegate"
+              schema: .canon/schemas/provisional.schema.json
+        - id: build
+          allowed_actors: ["agent:builder"]
+          require_receipt_schema: .canon/schemas/build.schema.json
+"#,
+    );
+    let mut steps = String::new();
+    for (id, requires, next) in [
+        ("design", "", "api, build, copy"),
+        ("api", "design", "build"),
+        ("build", "design", "review"),
+        ("review", "build", "build, release"),
+        ("release", "review", ""),
+        // listed after `build`, and leads to it
+        ("copy", "design", "build"),
+    ] {
+        steps.push_str(&format!(
+            "  - {{id: {id}, title: {id}, evidence: {{required: false, kind: path}}, requires: [{requires}], next: [{next}]}}\n"
+        ));
+    }
+    write(
+        ".canon/workflows/feature/1.0.0.yaml",
+        &format!(
+            "schema: workflow/1\nid: feature\nversion: 1.0.0\ntitle: Feature\nsteps:\n{steps}"
+        ),
+    );
+    write(".canon/changes/login/brief.md", "# Login\n");
+    write(
+        "docs/changes.md",
+        "# Changes\n\n## Login {#login}\n\nLogin.\n\n## Signup {#signup}\n\nSignup.\n",
+    );
+    write(
+        "handover.md",
+        "## Done\nAll.\n\n## Next\nGo on.\n\n## Facts\nNone.\n\n## Changes\nNone.\n\n## References\nNone.\n",
+    );
+    let (code, body) = run_json(repo.path(), &["workflows", "lock"]);
+    assert_eq!(code, 0, "{body}");
+    git(repo.path(), &["add", "-A"]);
+    git(repo.path(), &["commit", "-qm", "configure approval stages"]);
+    repo
+}
+
+fn record_step(repo: &Path, step: &str) -> Value {
+    let (code, body) = run_json(
+        repo,
+        &[
+            "workflows",
+            "done",
+            "login",
+            "--workflow",
+            "feature@1.0.0",
+            "--step",
+            step,
+            "--actor",
+            "agent:builder",
+            "--session",
+            "ses-step",
+        ],
+    );
+    assert_eq!(code, 0, "{body}");
+    body
+}
+
+fn open_approval_work(repo: &Path, item: &str) -> String {
+    let (code, body) = run_json(
+        repo,
+        &[
+            "works",
+            "open",
+            item,
+            "--work-kind",
+            "build",
+            "--surface",
+            "screen",
+            "--stage-owner",
+            "mockup=agent:designer",
+            "--stage-owner",
+            "approval=person:alice",
+            "--stage-owner",
+            "build=agent:builder",
+            "--deliver",
+            "code=agent:builder",
+            "--deliver",
+            "text=none",
+            "--deliver",
+            "tests=none",
+            "--deliver",
+            "measurement=none",
+            "--deliver",
+            "review=none",
+            "--deliver",
+            "release=none",
+            "--closest",
+            "code=docs/changes.md",
+            "--actor",
+            "agent:designer",
+            "--session",
+            "ses-agent:designer",
+        ],
+    );
+    assert_eq!(code, 0, "{body}");
+    body["data"]["id"].as_str().expect("work id").to_string()
+}
+
+fn hand_stage(
+    repo: &Path,
+    work: &str,
+    actor: &str,
+    receiver: &str,
+    stage: &str,
+    receipt: &str,
+) -> (i32, Value) {
+    let session = format!("ses-{actor}");
+    run_json(
+        repo,
+        &[
+            "works",
+            "hand",
+            work,
+            "--receiver",
+            receiver,
+            "--stage",
+            stage,
+            "--receipt",
+            receipt,
+            "--file",
+            "handover.md",
+            "--actor",
+            actor,
+            "--session",
+            &session,
+        ],
+    )
+}
+
+fn warning_of<'a>(body: &'a Value, code: &str) -> Option<&'a str> {
+    body["meta"]["warnings"]
+        .as_array()?
+        .iter()
+        .find(|warning| warning["code"] == code)?["message"]
+        .as_str()
+}
+
+#[test]
+fn an_entry_lets_its_actor_hold_a_stage_with_a_schema_it_cannot_seal() {
+    let repo = write_approval_repo();
+    let work = open_approval_work(repo.path(), "changes#login");
+    let (code, body) = hand_stage(
+        repo.path(),
+        &work,
+        "agent:designer",
+        "person:alice",
+        "approval",
+        "final.json",
+    );
+    assert_eq!(code, 0, "{body}");
+
+    let claim = [
+        "works",
+        "claim",
+        &work,
+        "--actor",
+        "agent:delegate",
+        "--session",
+        "ses-agent:delegate",
+    ];
+    let (code, body) = run_json(repo.path(), &claim);
+    assert_eq!(code, 2, "{body}");
+    assert_eq!(body["error"]["reason"], "WORK_STAGE_RECEIPT_MISSING");
+
+    let config = repo.path().join("canon.yaml");
+    let plain = fs::read_to_string(&config).expect("read canon.yaml");
+    let own = "schema: .canon/schemas/provisional.schema.json\n";
+    let holding = |schema: &str| {
+        plain.replace(
+            own,
+            &format!("{own}              hold_schemas: [{schema}]\n"),
+        )
+    };
+
+    // a schema that is not there is reported where it is named
+    fs::write(&config, holding(".canon/schemas/missing.schema.json")).expect("write canon.yaml");
+    let (code, body) = run_json(repo.path(), &["workflows", "check"]);
+    assert_ne!(code, 0, "{body}");
+    assert!(
+        body.to_string()
+            .contains("require_receipt_schema_by_actor/1/hold_schemas/0"),
+        "{body}"
+    );
+
+    fs::write(&config, holding(".canon/schemas/final.schema.json")).expect("write canon.yaml");
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "check-dispatch",
+            &work,
+            "--receiver",
+            "agent:delegate",
+        ],
+    );
+    assert_eq!(code, 0, "{body}");
+    assert_eq!(body["data"]["allowed"], true, "{body}");
+    assert_eq!(
+        body["data"]["requiredReceiptSchema"],
+        ".canon/schemas/provisional.schema.json | .canon/schemas/final.schema.json"
+    );
+    let (code, body) = run_json(repo.path(), &claim);
+    assert_eq!(code, 0, "{body}");
+
+    // holding with it is not sealing it
+    let (code, body) = hand_stage(
+        repo.path(),
+        &work,
+        "agent:delegate",
+        "agent:delegate",
+        "approval",
+        "final.json",
+    );
+    assert_eq!(code, 2, "{body}");
+    assert_eq!(body["error"]["code"], "WORK_STAGE_RECEIPT_INVALID");
+
+    let (code, body) = hand_stage(
+        repo.path(),
+        &work,
+        "agent:delegate",
+        "agent:builder",
+        "build",
+        "build.json",
+    );
+    assert_eq!(code, 0, "{body}");
+}
+
+#[test]
+fn a_hand_over_and_a_done_say_early_what_build_and_the_next_stage_still_need() {
+    let repo = write_approval_repo();
+    record_step(repo.path(), "design");
+    let work = open_approval_work(repo.path(), "changes#login");
+    let (code, body) = hand_stage(
+        repo.path(),
+        &work,
+        "agent:designer",
+        "person:alice",
+        "approval",
+        "final.json",
+    );
+    assert_eq!(code, 0, "{body}");
+    let next = warning_of(&body, "WORK_NEXT_STAGE_RECEIPT").expect("next stage warning");
+    assert!(
+        next.contains("stage `build`") && next.contains(".canon/schemas/build.schema.json"),
+        "{next}"
+    );
+    assert_eq!(warning_of(&body, "WORKFLOW_BUILD_EARLY"), None, "{body}");
+
+    let (code, body) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "claim",
+            &work,
+            "--actor",
+            "person:alice",
+            "--session",
+            "ses-person:alice",
+        ],
+    );
+    assert_eq!(code, 0, "{body}");
+    let (code, body) = hand_stage(
+        repo.path(),
+        &work,
+        "person:alice",
+        "agent:builder",
+        "build",
+        "build.json",
+    );
+    assert_eq!(code, 0, "{body}");
+    let early = warning_of(&body, "WORKFLOW_BUILD_EARLY").expect("build warning on hand");
+    assert!(early.ends_with("lead to it: `api`, `copy`"), "{early}");
+    assert_eq!(warning_of(&body, "WORK_NEXT_STAGE_RECEIPT"), None, "{body}");
+
+    let body = record_step(repo.path(), "build");
+    let early = warning_of(&body, "WORKFLOW_BUILD_EARLY").expect("build warning on done");
+    assert!(early.ends_with("lead to it: `api`, `copy`"), "{early}");
+
+    // with both done nothing is said: `review`, which points back to `build`, requires it
+    record_step(repo.path(), "api");
+    record_step(repo.path(), "copy");
+    let body = record_step(repo.path(), "build");
+    assert_eq!(warning_of(&body, "WORKFLOW_BUILD_EARLY"), None, "{body}");
+
+    // a next stage whose schema the work has sealed already is not named
+    let config = repo.path().join("canon.yaml");
+    let text = fs::read_to_string(&config).expect("read canon.yaml");
+    let sealed = text.replace("schemas/build.schema.json", "schemas/final.schema.json");
+    fs::write(&config, sealed).expect("write canon.yaml");
+    let other = open_approval_work(repo.path(), "changes#signup");
+    let (code, body) = hand_stage(
+        repo.path(),
+        &other,
+        "agent:designer",
+        "person:alice",
+        "approval",
+        "final.json",
+    );
+    assert_eq!(code, 0, "{body}");
+    assert_eq!(warning_of(&body, "WORK_NEXT_STAGE_RECEIPT"), None, "{body}");
 }

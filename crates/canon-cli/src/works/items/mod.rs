@@ -25,13 +25,14 @@ mod retired;
 mod scenarios;
 
 use super::item_state;
-pub use super::item_state::ItemState;
+pub use super::item_state::{ItemState, design};
 use std::collections::{BTreeMap, HashMap};
 
 use canon_model::work_event::NotCompared;
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use self::design::DesignProgress;
 use super::item_state::{Ground, Judged, Ref, RowEvidence};
 use crate::cli_error::{CliError, refused};
 use crate::json_out::Report;
@@ -132,16 +133,20 @@ pub struct ListedItem {
     /// What an entry of a source with `built_by`, `scenarios` or `open_while` has to add to its state.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row_evidence: Option<RowEvidence>,
+    /// Of a section of the design that is to be built: how far it is built beside what is written of it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub design: Option<DesignProgress>,
 }
 
 impl ListedItem {
-    pub(crate) fn new(item: Item, judged: Judged) -> ListedItem {
+    pub(crate) fn new(item: Item, judged: Judged, design: Option<DesignProgress>) -> ListedItem {
         ListedItem {
             item,
             state: judged.state,
             grounds: judged.grounds,
             not_looked_at_since: judged.not_looked_at_since,
             row_evidence: judged.row_evidence.map(|evidence| *evidence),
+            design,
         }
     }
 }

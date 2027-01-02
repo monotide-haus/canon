@@ -299,7 +299,7 @@ canon items defer "design#login" --until 2099-01-31 --reason "after the release"
 ```
 ```text
 # List what a work can be about
-usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <dropped|note|in_work|built|deferred|open>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <dropped|note|in_work|built|deferred|open>] [--out-of-step] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon items list --json

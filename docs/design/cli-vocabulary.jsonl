@@ -197,6 +197,7 @@
 {"id": "port", "valueName": "N", "concept": "local port"}
 {"id": "pr", "valueName": "N", "concept": "pull request number that merged a directive change"}
 {"id": "prior-art-receipt", "valueName": "PATH", "concept": "JSON prior-art receipt verified and sealed when opening a staged work"}
+{"id": "out-of-step", "concept": "mode: only the sections of the design that do not go together with what is built"}
 {"id": "private", "concept": "mode: keep in the records only the id, the state and the times"}
 {"id": "project", "valueName": "PROJECT_ID", "concept": "spec root a record belongs to"}
 {"id": "promote", "concept": "mode: promote the record staged in this run"}

@@ -223,6 +223,14 @@
           "type": "string",
           "minLength": 1
         },
+        "hold_schemas": {
+          "description": "Further schema paths with which a matching actor may hold the stage (claim it, pass `canon works check-dispatch`, and hand the work on). The actor seals none of them: a receipt given to `canon works hand` for it still satisfies `schema`.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "schema": {
           "description": "Repository-relative path to a self-contained Draft 2020-12 JSON Schema.",
           "type": "string",

@@ -92,3 +92,14 @@ The server posts one check, `canon`, on the head commit of each open pull reques
 If you make the check required on GitHub, a pull request without a link can still be merged: canon does not decide which pull requests need a change.
 
 GitHub does not send a lost delivery again. The server reads the open pull requests of a repository at its start and when it has heard nothing of it for half an hour, so a missing check comes late, and until then it is absent, never green.
+
+### Merge queue
+
+With GitHub's [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) you can require the check too. When the queue pushes its branch `gh-readonly-queue/<base>/pr-<number>-<sha>`, the server posts `canon` on that commit: the verdict of the linked changes of pull request `<number>` there. It is judged again when something changes for the pull request, as its own check is.
+
+Only commits GitHub's queue made are judged, which the server knows by the sender of the push, `github-merge-queue[bot]`. Such a branch pushed by anyone else gets no check, and the server's log says so.
+
+- **Turn on `Only merge non-failing pull requests`** in the repository's merge queue rule. A group of pull requests is merged by the commit named after the last one, and with the rule off the queue merges the group although one before it failed.
+- The server learns of the queue from the `push` event alone. With the webhook off, or when the server restarted before it posted, nothing is posted on the queue's commit, and the queue removes the pull request when its time for the check is over. Add it to the queue again.
+- Where `canon.yaml` has workflow triggers, the files of the pull requests ahead in the queue count too, because the queue's commit holds them. A pull request behind one that raises a trigger can fail in the queue: add it again when the one ahead is merged.
+

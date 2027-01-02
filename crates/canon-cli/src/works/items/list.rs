@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use super::item_state::design::{DesignProgress, Progress};
 use super::item_state::{self, Ground, RowEvidence, States};
 use super::load::configured;
 use super::{ItemListReport, Items, ListedItem, SCENARIOS};
@@ -50,17 +51,24 @@ pub(crate) fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), Cl
     crate::paging::resume("items list", &page)?;
     let repo = resolve_repo_root(&args.repo);
     let items = Items::read(&repo)?;
-    let states = States::read(&repo, &items, &[])?;
+    let mut states = States::read(&repo, &items, &[])?;
     let Items { items, sources, .. } =
         items.select(args.source.as_deref(), args.below.as_deref())?;
     states.ask(items.iter().map(|item| item.id.as_str()));
+    let mut designs = states.designs(&repo, &items);
+    states.not_compared.append(&mut designs.not_compared);
     let items = items
         .into_iter()
         .map(|item| {
             let judged = states.judged(&item.id);
-            ListedItem::new(item, judged)
+            let design = designs.sections.remove(&item.id);
+            ListedItem::new(item, judged, design)
         })
         .filter(|listed| args.item_state.is_none_or(|wanted| wanted == listed.state))
+        .filter(|listed| {
+            let design = listed.design.as_ref();
+            !args.out_of_step || design.is_some_and(DesignProgress::is_out_of_step)
+        })
         .collect();
     let (items, meta) = crate::paging::paginate(
         "items list",
@@ -76,6 +84,37 @@ pub(crate) fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), Cl
         private_not_counted: Some(states.private_not_counted).filter(|count| *count > 0),
     };
     Ok((report, meta))
+}
+
+/// How far a section of the design is built, for people.
+fn said_of_design(design: &DesignProgress) -> String {
+    let said = match design.progress {
+        Progress::Built if !design.text_ahead.is_empty() => "built, and its text changed since",
+        Progress::Built if !design.code_changed.is_empty() => {
+            "built, and its code changed since while its text did not"
+        }
+        Progress::Built => "built",
+        Progress::PartlyBuilt => "partly built",
+        Progress::InWork => "being built",
+        Progress::TextFirst => "written, not built yet",
+        Progress::Unchecked => "no record says whether it is built",
+    };
+    let mut by: Vec<String> = design
+        .text_ahead
+        .iter()
+        .filter_map(|ground| match ground {
+            Ground::Work { id, .. } => Some(format!("work {id}")),
+            Ground::Line { event, .. } => Some(format!("marked `{event}`")),
+            Ground::Retired { .. } | Ground::Scenario { .. } | Ground::Row { .. } => None,
+        })
+        .collect();
+    by.extend(design.text_first_below.iter().cloned());
+    by.extend(design.code_changed.iter().cloned());
+    if by.is_empty() {
+        said.to_string()
+    } else {
+        format!("{said}: {}", by.join(", "))
+    }
 }
 
 /// What [`RowEvidence`] holds, a line each, for people.
@@ -134,6 +173,9 @@ pub(crate) fn run_list(args: &ItemListArgs) -> u8 {
                     count => format!("  not looked at since it changed: {count}"),
                 };
                 println!("{}  {}  {state}{place}{looked}", item.id, item.title);
+                if let Some(design) = &listed.design {
+                    println!("  {}", said_of_design(design));
+                }
                 for said in listed.row_evidence.iter().flat_map(said_of_row) {
                     println!("  {said}");
                 }

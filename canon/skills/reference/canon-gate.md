@@ -751,6 +751,10 @@ changes the code tree, so write the report to a gitignored directory or under
 same batch of the same attempt is `unchanged`; a re-run of the workflow
 (attempt 2) writes new records. A review does not look at `ci`: recording the
 same suite from CI leaves a review current.
+Under `workflows.required: true` a canon server takes the batch without
+`--workflow` and `--step` from a job that signed in with its GitHub identity: a
+run of the whole suite was made in no step of one change. In a checkout, where
+anybody can set the variables, and for everybody else the two are required.
 
 `ci` is what the environment says. It stops a collected report standing in for
 the suite's run, and it proves nothing about who set the variables; the `url`

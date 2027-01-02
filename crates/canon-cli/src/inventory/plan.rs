@@ -11,10 +11,12 @@ use canon_model::{
 use chrono::Utc;
 
 use super::InventoryError;
-use super::corpus::ScannedScenario;
+use super::corpus::{ScannedScenario, fresh_stubs};
 use super::index::removed_from_corpus;
+use super::refresh::first_three;
 use super::roots::SpecRoot;
 use super::sync::RootSyncOutcome;
+use crate::scaffold::resolve_feature_path;
 use crate::subject::enum_membership_in;
 
 /// Resolve a scanned scenario's `@subject:` tag(s) into the optional
@@ -158,9 +160,64 @@ fn resolve_proof_tag(
     level
 }
 
-/// Why a root refuses to sync, as `(format violations, sync errors)`;
-/// both empty when it syncs. A `canon format` violation anywhere in the
-/// root aborts it; so does a `scenario_id` scanned more than once WITHIN
+/// What a root's files say against syncing it ([`root_refusal`]). The paths are relative to the root.
+#[derive(Default)]
+pub(crate) struct Refusal {
+    pub(crate) violations: Vec<Violation>,
+    pub(crate) sync_errors: Vec<String>,
+    /// The files the violations and sync errors are about, in path order.
+    pub(crate) files: BTreeSet<PathBuf>,
+    /// The violations of the feature files with no scenario yet ([`fresh_stubs`]): such a file is left out of the index and
+    /// refuses nothing.
+    pub(crate) left_out: Vec<Violation>,
+}
+
+impl Refusal {
+    /// Whether the root refuses to sync.
+    pub(crate) fn refuses(&self) -> bool {
+        !self.violations.is_empty() || !self.sync_errors.is_empty()
+    }
+
+    /// A file with no scenario is fresh only while the index has none of it. One whose scenarios are among `gone`, live in
+    /// the index and in no file, was emptied: its violation stands, so that they do not leave the index unsaid.
+    pub(crate) fn keep_emptied(&mut self, spec_root: &SpecRoot, gone: &[&ScenarioId]) {
+        for mut stub in std::mem::take(&mut self.left_out) {
+            let held = held_scenarios(spec_root, &stub.path, gone);
+            if held.is_empty() {
+                self.left_out.push(stub);
+                continue;
+            }
+            if self.violations.is_empty() {
+                // duplicates are told once the format holds
+                self.sync_errors.clear();
+                self.files.clear();
+            }
+            stub.detail = format!(
+                "{}; the index still holds scenario(s) of it ({}): restore them, or remove the file",
+                stub.detail,
+                first_three(&held)
+            );
+            self.files.insert(stub.path.clone());
+            self.violations.push(stub);
+        }
+    }
+}
+
+/// Those of `gone` whose file is `stub`: the one their id names, `kind=feature/area=<area>/<surface>.feature`.
+pub(crate) fn held_scenarios(
+    spec_root: &SpecRoot,
+    stub: &Path,
+    gone: &[&ScenarioId],
+) -> Vec<String> {
+    let file = spec_root.root.join(stub);
+    gone.iter()
+        .filter(|id| resolve_feature_path(spec_root, id.area(), id.surface()) == file)
+        .map(|id| id.as_str().to_string())
+        .collect()
+}
+
+/// Why a root refuses to sync; no violation and no sync error when it syncs. A `canon format` violation anywhere in the
+/// root aborts it, except that of a feature file with no scenario yet, which is only left out; so does a `scenario_id` scanned more than once WITHIN
 /// its scan (D5: exactly one index record per `(project_id,
 /// scenario_id)`, so no winning title/source_digest can be picked).
 /// That is a per-root corpus authoring fault, parallel to a format
@@ -169,13 +226,21 @@ fn resolve_proof_tag(
 /// roots and mis-map to the exit-2 config lane instead of the exit-1
 /// root-abort lane). [`sync_one_root`](super::sync::sync_one_root) and [`unrefreshable_roots`](super::refresh::unrefreshable_roots) both
 /// decide through this one function.
-pub(crate) fn root_refusal(
-    spec_root: &SpecRoot,
-    scanned: &[ScannedScenario],
-) -> (Vec<Violation>, Vec<String>) {
-    let report = crate::served::fmt_check(&spec_root.root);
+pub(crate) fn root_refusal(spec_root: &SpecRoot, scanned: &[ScannedScenario]) -> Refusal {
+    let mut report = crate::served::fmt_check(&spec_root.root);
+    let mut refusal = Refusal::default();
     if !report.is_clean() {
-        return (report.violations, Vec::new());
+        let stubs = fresh_stubs(&spec_root.root);
+        let (left_out, violations) = std::mem::take(&mut report.violations)
+            .into_iter()
+            .partition(|violation| stubs.contains(&violation.path));
+        refusal.left_out = left_out;
+        report.violations = violations;
+    }
+    if !report.violations.is_empty() {
+        refusal.files = report.violations.iter().map(|v| v.path.clone()).collect();
+        refusal.violations = report.violations;
+        return refusal;
     }
     let mut seen: BTreeSet<&ScenarioId> = BTreeSet::new();
     let mut dups: BTreeSet<&ScenarioId> = BTreeSet::new();
@@ -184,7 +249,12 @@ pub(crate) fn root_refusal(
             dups.insert(&s.scenario_id);
         }
     }
-    let sync_errors = dups
+    refusal.files = scanned
+        .iter()
+        .filter(|s| dups.contains(&s.scenario_id))
+        .map(|s| canon_fmt::util::relative(&spec_root.root, &s.path))
+        .collect();
+    refusal.sync_errors = dups
         .iter()
         .map(|id| {
             format!(
@@ -195,7 +265,7 @@ pub(crate) fn root_refusal(
             )
         })
         .collect();
-    (Vec::new(), sync_errors)
+    refusal
 }
 
 /// What syncing one root decides: its outcome and the records it would write.
@@ -225,7 +295,7 @@ pub(crate) struct RootPlan {
 /// removes exactly what a full `canon inventory sync` would.
 ///
 /// Decide what syncing `spec_root` writes against the index as it stands
-/// (`folded`, read only when the root is not refused), without writing.
+/// (`folded`, read when the root is not refused or has a file with no scenario), without writing.
 /// [`sync_one_root`](super::sync::sync_one_root) writes it; [`overlay_stale_index`](super::refresh::overlay_stale_index) only reads it.
 pub(crate) fn plan_one_root<'f>(
     folded: impl FnOnce() -> Result<
@@ -239,37 +309,57 @@ pub(crate) fn plan_one_root<'f>(
     actor: &Actor,
     only: Option<&BTreeSet<PathBuf>>,
 ) -> Result<RootPlan, InventoryError> {
-    let (violations, sync_errors) = root_refusal(spec_root, scanned);
-    if !violations.is_empty() || !sync_errors.is_empty() {
+    let mut refusal = root_refusal(spec_root, scanned);
+    // the index says whether a file with no scenario is a fresh one
+    let index = if refusal.refuses() && refusal.left_out.is_empty() {
+        None
+    } else {
+        Some(folded()?)
+    };
+    if let Some(index) = &index
+        && !refusal.left_out.is_empty()
+    {
+        let gone: Vec<&ScenarioId> = removed_from_corpus(index, &spec_root.id, project_corpus)
+            .into_iter()
+            .map(|scenario| &scenario.scenario_id)
+            .collect();
+        refusal.keep_emptied(spec_root, &gone);
+    }
+    let refused = refusal.refuses();
+    let left_out = refusal.left_out.into_iter().map(|v| v.path).collect();
+    let Some(index) = index.filter(|_| !refused) else {
         let outcome = RootSyncOutcome {
             id: spec_root.id.clone(),
             root: spec_root.root.clone(),
-            scanned: if violations.is_empty() {
+            scanned: if refusal.violations.is_empty() {
                 scanned.len()
             } else {
                 0
             },
             written: 0,
             removed: 0,
-            violations,
-            sync_errors,
+            violations: refusal.violations,
+            sync_errors: refusal.sync_errors,
+            left_out,
             tag_diagnostics: Vec::new(),
         };
         return Ok(RootPlan {
             outcome,
             records: Vec::new(),
         });
-    }
+    };
 
-    Ok(plan_checked_root(
-        &*folded()?,
+    let mut plan = plan_checked_root(
+        &index,
         repo,
         spec_root,
         scanned,
         project_corpus,
         actor,
         only,
-    ))
+    );
+    plan.outcome.left_out = left_out;
+    Ok(plan)
 }
 
 /// [`plan_one_root`] for a root whose files are known to sync.
@@ -409,6 +499,7 @@ pub(crate) fn plan_checked_root(
         removed,
         violations: Vec::new(),
         sync_errors: Vec::new(),
+        left_out: Vec::new(),
         tag_diagnostics,
     };
     RootPlan { outcome, records }

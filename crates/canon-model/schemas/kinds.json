@@ -93,7 +93,7 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:06d50d4b7b37cac9789e3997022f317cbe66d007ae33878ec89c65ca32580071",
+      "schema_digest": "sha256:62c1bf115022fbdab7d7ca99ba49282fb07265d4a09616f863113c211c3b5eae",
       "decision": "change:canon-0-84-fix-change-kind"
     },
     {
@@ -191,7 +191,7 @@
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:4880eb3639e543c7878d664e40cf5ae79c6646843ef1a287b816f399044f09e3",
+      "schema_digest": "sha256:4adbe50b3cc8ae9edc4f5e0a3740e969b1e2d482050f6d11ce787085db0fcca5",
       "decision": "change:canon-0-84-fix-change-kind"
     },
     {

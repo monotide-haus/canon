@@ -230,7 +230,7 @@ canon items defer "design#login" --until 2099-01-31 --reason "after the release"
 ```
 ```text
 # List what a work can be about
-usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <dropped|note|in_work|built|deferred|open>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <dropped|note|in_work|built|deferred|open>] [--out-of-step] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon items list --json
@@ -832,7 +832,8 @@ and one look at the fix are asked for.
 `--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts while the brief's
 contract is the one you read: when the planner edits a decision section, record the next round (`--round 2`) on the new digest.
 A fix outside the contract (Materials, a waive, other frontmatter) leaves the digest as it was: close the findings and record
-the next round on it. A digest that is not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. Without the lint rule `review-rounds` in `.canon/policy.yaml` canon counts no rounds:
+the next round on it. A verdict you correct on a brief nobody edited is recorded again at its round: a new round is refused there
+(`SAME_TEXT`). A digest that is not the brief's now is `RELAY_DIGEST_STALE` and nothing is written. Without the lint rule `review-rounds` in `.canon/policy.yaml` canon counts no rounds:
 after round 3 with P0 or P1 findings still open, the orchestrator stops and reports to the owner. With `max_rounds: <n>` in that rule
 (the starter policy of `canon init` sets 3) canon counts the rounds of each stage, plan reviews and plan-stage findings together:
 a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until the human decides and the round is recorded with

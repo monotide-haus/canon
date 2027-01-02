@@ -472,7 +472,20 @@ impl Operations {
     ///
     /// # Errors
     /// A refusal or failure of the server's own, without an answer of canon's: nothing was written.
-    pub fn call(&self, mut call: Invocation<'_>) -> Result<Answer, atip::Error> {
+    pub fn call(&self, call: Invocation<'_>) -> Result<Answer, atip::Error> {
+        self.call_noting(call, &mut None)
+    }
+
+    /// [`Operations::call`]. Of a call whose answers are kept, `kept` says whether this one was kept or canon computed it; it
+    /// stays `None` for any other call, and for one that got no answer.
+    ///
+    /// # Errors
+    /// As [`Operations::call`].
+    pub(crate) fn call_noting(
+        &self,
+        mut call: Invocation<'_>,
+        kept: &mut Option<bool>,
+    ) -> Result<Answer, atip::Error> {
         let facts = self
             .served
             .operation(call.operation)
@@ -510,11 +523,16 @@ impl Operations {
         }
         let mut place = None;
         let mut asked = None;
+        let mut may_be_kept = false;
         if let Some(works) = self.works.as_ref().filter(|_| is_kept(&call)) {
+            may_be_kept = true;
             let told = self.works_place(&call)?;
             if let Some(told) = &told {
                 match works.kept.look(&call, told, &*self.records, Utc::now()) {
-                    Some(Ok(answer)) => return Ok(self.with_notice(answer, &call)),
+                    Some(Ok(answer)) => {
+                        *kept = Some(true);
+                        return Ok(self.with_notice(answer, &call));
+                    }
                     Some(Err(question)) => asked = Some(question),
                     None => {}
                 }
@@ -605,6 +623,9 @@ impl Operations {
         }
         let revision = done.map_err(|problem| store_refusal(&problem))?;
         let run = ran.unwrap_or_else(|| Err(error("INTERNAL", "canon did not run")))?;
+        if may_be_kept {
+            *kept = Some(false);
+        }
         if writes
             && run.exit != 0
             && let Some(code) = incomplete_code(&run)

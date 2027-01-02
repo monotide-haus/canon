@@ -29,6 +29,8 @@ pub(crate) struct ShipReads<'a, 'r> {
     pub workflows: &'a crate::workflow::record::Workflows<'r>,
     pub flow_scenarios: &'a crate::brief_check::FlowScenarios<'r>,
     pub unrefreshable: &'a OnceCell<Vec<crate::inventory::UnrefreshableRoot>>,
+    /// The feature files with no scenario that fail the change being worked on ([`crate::gate::held_stubs`]).
+    pub stubs: &'a OnceCell<Vec<Violation>>,
 }
 
 /// The part of the `verifying → shipped` guard `--override-reason` does not waive, for a subject that answers for the
@@ -58,6 +60,15 @@ fn ship_blocking(
             .iter()
             .map(|root| root.violation(SHIP_PREFIX)),
     );
+    // A change that holds a feature file with no scenario fails `canon gate check`, so nothing ships over it.
+    let stubs = shared
+        .stubs
+        .get_or_init(|| crate::gate::held_stubs(repo))
+        .iter();
+    blocking.extend(stubs.cloned().map(|mut violation| {
+        violation.detail.insert_str(0, SHIP_PREFIX);
+        violation
+    }));
     blocking.extend(crate::brief_check::ship_violations(
         repo,
         ctx,
@@ -115,12 +126,15 @@ pub(crate) fn shipped_under_advisory(
         return Vec::new();
     }
     let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
+    // the gate judges the feature files with no scenario itself, whatever was shipped
+    let stubs = OnceCell::from(Vec::new());
     let shared = ShipReads {
         code_tree,
         flow_changes: &flow_changes,
         workflows: &crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
         flow_scenarios: &crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
         unrefreshable,
+        stubs: &stubs,
     };
     let mut out = Vec::new();
     for subject in marked {

@@ -26,6 +26,7 @@ pub mod commands;
 pub mod concurrent;
 pub mod define;
 pub mod evidence_schema;
+mod judgement;
 pub mod progress;
 pub mod record;
 pub mod retire;

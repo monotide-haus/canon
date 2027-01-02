@@ -119,6 +119,11 @@ pub fn compute_surface_meaning_digest(
     hex
 }
 
+/// `sha256:<hex>` of the whole brief `raw` but the lines an approval writes into it.
+pub fn brief_text_digest(raw: &str) -> String {
+    canon_model::approval::sha256_digest(normalize_brief_for_meaning(raw))
+}
+
 fn normalize_brief_for_meaning(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     for line in raw.replace("\r\n", "\n").lines() {

@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import type { Server } from "bun";
 import type { Browser, Page } from "puppeteer-core";
 import type {
+  BoardDesign,
+  BoardDesignSection,
   BriefList,
   ChangeView,
   Me,
@@ -1281,4 +1283,148 @@ test("server.web.29 board defaults to since=7d and renders plan-vs-actual burn-u
   await says(repoPage, "80%");
   await says(repoPage, "42k");
   await repoPage.close();
+}, 30_000);
+
+const DESIGN = 'section[aria-label="Design and build"]';
+
+const designRow = (
+  name: string,
+  title: string,
+  progress: BoardDesignSection["progress"],
+  since?: Pick<BoardDesignSection, "textAhead" | "codeChanged">,
+): BoardDesignSection => ({
+  id: `design#guide.md/${name}`,
+  title,
+  path: `docs/design/${name}.md`,
+  progress,
+  ...since,
+});
+
+const TEXT = { textAhead: [{ kind: "work" as const, id: "w-1" }] };
+
+/** A board's design with `outOfStep` listed, and the numbers that count its rows as the server does. */
+const design = (outOfStep: BoardDesignSection[]): BoardDesign => {
+  const built = outOfStep.filter((row) => row.progress === "built");
+  const textChangedSince = built.filter((row) => row.textAhead).length;
+  return {
+    sections: 99,
+    built: 40,
+    partlyBuilt: outOfStep.filter((row) => row.progress === "partly_built").length,
+    inWork: 4,
+    textFirst: outOfStep.filter((row) => row.progress === "text_first").length,
+    unchecked: 5,
+    textChangedSince,
+    codeChangedSince: built.length - textChangedSince,
+    outOfStep,
+  };
+};
+
+/** The words of each element `selector` finds in the design's section, a line each. */
+const inDesign = (page: Page, selector: string) =>
+  page.$$eval(`${DESIGN} ${selector}`, (found) =>
+    found.map((one) => (one as HTMLElement).innerText.replace(/\s*\n\s*/g, " | ").trim()),
+  );
+
+/** Presses the button of the design's section that says `words`. */
+const press = async (page: Page, words: string) => {
+  for (const button of await page.$$(`${DESIGN} button`))
+    if ((await button.evaluate((one) => one.innerText.trim())) === words) return button.click();
+  throw new Error(`there is no button "${words}"`);
+};
+
+test("the board shows how design and build stand in numbers, and what is out of step by group", async () => {
+  api.repoBoard.design = design([
+    designRow("invite", "Invitations", "text_first"),
+    designRow("session", "Sessions", "partly_built"),
+    designRow("sign-in", "Sign in", "built", {
+      codeChanged: ["src/auth/session.rs", "src/auth/token.rs"],
+    }),
+    designRow("sign-out", "Sign out", "built", { codeChanged: ["src/auth/leave.rs"] }),
+    designRow("billing", "Billing", "built", TEXT),
+    designRow("export", "Export", "in_work"),
+  ]);
+  const page = await open(1200, `${LIST}/board`);
+
+  expect(await inDesign(page, '[data-slot="stat-card"]')).toEqual([
+    "Built | 40 | Text changed after build 1 | Code changed after build 2",
+    "Partly built | 1",
+    "In progress | 4",
+    "Written only | 1",
+    "Not checked | 5",
+  ]);
+  expect(await inDesign(page, "[data-design-section]")).toEqual([
+    "Billing | docs/design/billing.md | Text changed after build",
+    "Sign in | docs/design/sign-in.md · session.rs +1 | Code changed after build",
+    "Sign out | docs/design/sign-out.md · leave.rs | Code changed after build",
+    "Sessions | docs/design/session.md | Partly built",
+    "Invitations | docs/design/invite.md | Written only",
+  ]);
+  expect(
+    await page.$$eval("section[aria-label]", (all) =>
+      all.slice(0, 2).map((one) => one.getAttribute("aria-label")),
+    ),
+  ).toEqual(["Plan vs actual tracking", "Design and build"]);
+  for (const internal of ["text_first", "partly_built", "design#"])
+    expect(await shows(page, internal)).toBe(false);
+
+  await press(page, "Code changed after build 2");
+  await page.waitForFunction(
+    (selector) => document.querySelectorAll(selector).length === 2,
+    { timeout: 5_000 },
+    `${DESIGN} [data-design-section]`,
+  );
+  expect(await inDesign(page, "[data-design-section] > div > span:first-child")).toEqual([
+    "Sign in",
+    "Sign out",
+  ]);
+  await page.close();
+}, 30_000);
+
+test("the board of a repository without a design has no section for it", async () => {
+  const page = await open(1200, `${LIST}/board`);
+  await says(page, "Works");
+  expect(await page.$(DESIGN)).toBeNull();
+  expect(await shows(page, "Design and build")).toBe(false);
+  await page.close();
+}, 30_000);
+
+test("the board says that design and build go together, with no list to filter", async () => {
+  api.repoBoard.design = design([]);
+  const page = await open(1200, `${LIST}/board`);
+  await says(page, "Design and build go together.");
+  expect(await inDesign(page, '[data-slot="stat-card"]')).toHaveLength(5);
+  expect(await page.$(`${DESIGN} [aria-label="Filter sections"]`)).toBeNull();
+  expect(await page.$(`${DESIGN} input`)).toBeNull();
+  await page.close();
+}, 30_000);
+
+test("the board shows 20 sections of the design at once and counts every group on its filter", async () => {
+  api.repoBoard.design = design([
+    ...Array.from({ length: 25 }, (_, at) => designRow(`a-${at}`, `Changed ${at}`, "built", TEXT)),
+    ...Array.from({ length: 5 }, (_, at) => designRow(`b-${at}`, `Written ${at}`, "text_first")),
+  ]);
+  const page = await open(1200, `${LIST}/board`);
+  await says(page, "Showing first 20 of 30 sections.");
+  expect(await inDesign(page, "[data-design-section]")).toHaveLength(20);
+  // the groups the first twenty rows do not reach are seen all the same
+  expect(await inDesign(page, '[aria-label="Filter sections"] button')).toEqual([
+    "All",
+    "Text changed after build 25",
+    "Code changed after build 0",
+    "Partly built 0",
+    "Written only 5",
+  ]);
+
+  await page.type(`${DESIGN} input`, "written 4");
+  await says(page, "Written 4");
+  expect(await inDesign(page, "[data-design-section]")).toEqual([
+    "Written 4 | docs/design/b-4.md | Written only",
+  ]);
+  expect(await shows(page, "Showing first 20 of")).toBe(false);
+
+  await press(page, "Partly built 0");
+  await says(page, "No matching sections");
+  await press(page, "Show all sections");
+  await says(page, "Showing first 20 of 30 sections.");
+  await page.close();
 }, 30_000);

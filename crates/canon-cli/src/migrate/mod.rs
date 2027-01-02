@@ -185,7 +185,8 @@ pub struct MigrateReport {
 
 impl Report for MigrateReport {
     /// 1.1: the plan is `atip::plan::Preview` (`planDigest` is `sha256:` and 64 hex digits). 1.2: `leftReviews`. 1.3: `policy`.
-    const SCHEMA_VERSION: &'static str = "1.3";
+    /// 1.4: `index.roots[].leftOut`.
+    const SCHEMA_VERSION: &'static str = "1.4";
 }
 
 /// `canon migrate [--commit --plan-digest D]` (module doc). The bare run

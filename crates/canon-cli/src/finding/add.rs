@@ -413,6 +413,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         cap,
         escalation: args.escalation.as_deref(),
         digest: None,
+        text: None,
     };
     match crate::round_cap::escalation_to_store(
         &ask,

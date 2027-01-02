@@ -184,7 +184,7 @@ fn works_open_without_work_kind_is_refused_when_workflows_required() {
 }
 
 #[test]
-fn works_close_build_without_workflow_is_refused() {
+fn works_close_11_a_build_without_a_workflow_is_refused() {
     let shop = workflow_shop(None);
     let work_id = open_build_work(&shop, "ada", "design#login");
     let commit = head_commit(&shop);
@@ -212,7 +212,7 @@ fn works_close_build_without_workflow_is_refused() {
 }
 
 #[test]
-fn works_close_design_documentation_without_workflow_is_refused() {
+fn works_items_14_works_close_10_a_work_that_wrote_the_design_closes_and_builds_nothing() {
     let shop = workflow_shop(None);
     let report = shop.ok(
         "ada",
@@ -234,7 +234,7 @@ fn works_close_design_documentation_without_workflow_is_refused() {
     );
     let work_id = report["id"].as_str().unwrap().to_string();
 
-    let err = shop.refused(
+    shop.ok(
         "ada",
         &[
             "works",
@@ -245,14 +245,51 @@ fn works_close_design_documentation_without_workflow_is_refused() {
             "--what-changed",
             "Updated payment design spec",
         ],
-        "WORKFLOW_REQUIRED",
     );
-    assert!(err["field"].is_null());
-    assert!(
-        err["hint"]["text"]
-            .as_str()
-            .is_some_and(|h| h.contains("--change"))
+
+    let apart = shop.ok("ada", &["items", "list", "--out-of-step"]);
+    let sections = apart["items"].as_array().unwrap();
+    assert_eq!(sections.len(), 1, "{apart:#}");
+    assert_eq!(sections[0]["id"], "design#payment");
+    assert_eq!(sections[0]["state"], "open");
+    assert_eq!(
+        sections[0]["design"],
+        serde_json::json!({
+            "progress": "text_first",
+            "textAhead": [{"kind": "work", "id": work_id}]
+        })
     );
+    let board = shop.ok("ada", &["board"]);
+    let design = &board["design"];
+    assert_eq!(design["textFirst"], 1, "{design:#}");
+    assert_eq!(design["built"], 0, "{design:#}");
+    assert_eq!(design["outOfStep"][0]["id"], "design#payment");
+}
+
+#[test]
+fn works_close_14_a_documentation_that_delivers_code_of_the_design_needs_a_workflow() {
+    let shop = workflow_shop(None);
+    let design = std::fs::read_to_string(shop.repo().join("docs/design.md")).unwrap();
+    let with_colon = format!("{design}\n## Two {{#api:v2}}\n");
+    write(shop.repo(), "docs/design.md", &with_colon);
+    git(shop.repo(), &["add", "docs/design.md"]);
+    git(shop.repo(), &["commit", "-qm", "another design"]);
+    let code = format!("code={}", head_commit(&shop));
+    for section in ["design#payment", "design#api:v2"] {
+        let mut open = vec!["works", "open", section, "--title", section];
+        open.extend(["--work-kind", "documentation"]);
+        for row in ["text=ada", "code=ada", "review=none"] {
+            open.extend(["--deliver", row]);
+        }
+        for closest in ["text=docs/design.md", "code=docs/design.md"] {
+            open.extend(["--closest", closest]);
+        }
+        let opened = shop.ok("ada", &open);
+        let work = opened["id"].as_str().unwrap();
+        let mut close = vec!["works", "close", work, "--what-changed", "Built it"];
+        close.extend(["--delivered", "text=docs/design.md", "--delivered", &code]);
+        shop.refused("ada", &close, "WORKFLOW_REQUIRED");
+    }
 }
 
 #[test]
@@ -1390,7 +1427,7 @@ fn close_in_hub(server: &Server, item: &str, repository: &str, code: &str) -> Va
 }
 
 #[test]
-fn a_hub_asks_for_a_workflow_only_where_a_repository_it_delivers_in_asks_for_one() {
+fn works_close_13_a_hub_asks_for_a_workflow_only_where_a_repository_it_delivers_in_asks_for_one() {
     let mut server = Server::of(["acme/work".to_string(), "acme/app".to_string()]);
     server.without_code = Some("acme/work");
     let required = format!(
@@ -1446,6 +1483,76 @@ fn a_hub_asks_for_a_workflow_only_where_a_repository_it_delivers_in_asks_for_one
         let error = &refused["error"]["code"];
         assert_eq!(error, "WORKFLOW_REQUIRED", "{code}: {refused:#}");
     }
+}
+
+#[test]
+fn works_close_12_a_hub_closes_a_work_that_names_no_repository_and_delivers_no_code() {
+    let mut server = Server::of(["acme/work".to_string()]);
+    server.without_code = Some("acme/work");
+    let hub = server.shop("acme/work").repo();
+    let config = format!("{SETTINGS}\nworkflows:\n  required: true\n");
+    write(hub, "canon.yaml", &config);
+    git(hub, &["add", "-A"]);
+    git(hub, &["commit", "-qm", "ask for workflows"]);
+    let mut call = vec!["works", "open", "directive:41", "--work-kind", "build"];
+    call.extend(["--for-repository", "none", "--title", "Measure the sign-in"]);
+    for row in [
+        "measurement=ada",
+        "text=none",
+        "code=none",
+        "tests=none",
+        "review=none",
+        "release=none",
+    ] {
+        call.extend(["--deliver", row]);
+    }
+    call.extend(["--closest", "measurement=https://numbers.example.com/0"]);
+    let opened = server.run("acme/work", "ada", &call);
+    assert_eq!(opened["ok"], true, "{opened:#}");
+    let close = [
+        "works",
+        "close",
+        opened["data"]["id"].as_str().unwrap(),
+        "--delivered",
+        "measurement=https://numbers.example.com/1",
+        "--what-changed",
+        "Measured it",
+    ];
+    let closed = server.run("acme/work", "ada", &close);
+    assert_eq!(closed["ok"], true, "{closed:#}");
+    assert_eq!(closed["data"]["workflowUnstarted"], true, "{closed:#}");
+    let said = closed["meta"]["warnings"].to_string();
+    assert!(said.contains("names no repository"), "{said}");
+
+    // code of the repository of records itself is no code it may hold
+    let mut call = vec!["works", "open", "directive:42", "--work-kind", "build"];
+    call.extend(["--for-repository", "none", "--title", "Build the sign-in"]);
+    for row in [
+        "code=ada",
+        "text=none",
+        "tests=none",
+        "review=none",
+        "release=none",
+        "measurement=none",
+    ] {
+        call.extend(["--deliver", row]);
+    }
+    call.extend(["--closest", "code=https://numbers.example.com/0"]);
+    let opened = server.run("acme/work", "ada", &call);
+    let work = opened["data"]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{opened:#}"));
+    let close = [
+        "works",
+        "close",
+        work,
+        "--delivered",
+        "code=acme/work#12",
+        "--what-changed",
+        "Built it",
+    ];
+    let refused = server.run("acme/work", "ada", &close);
+    assert_eq!(refused["error"]["code"], "WORKFLOW_REQUIRED", "{refused:#}");
 }
 
 #[test]

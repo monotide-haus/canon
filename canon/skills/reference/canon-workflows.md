@@ -153,7 +153,8 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
   `INPUT_INVALID`.
 - Evidence that is missing or does not fit the step's kind (`path`, `command`, `review`, `record`, or a kind from
   `workflows.patterns`): `WORKFLOW_EVIDENCE_PATTERN`.
-- Under `workflows.required: true`, a record without a tag: `WORKFLOW_REQUIRED`; with a scale file, a change's first
+- Under `workflows.required: true`, a record without a tag: `WORKFLOW_REQUIRED`, but for a batch of `canon evidence
+  add-all --from-ci` that a CI job sends to a canon server; with a scale file, a change's first
   event or tag before its judgement: `WORKFLOW_SCALE_REQUIRED`. `canon subjects move <id> --to shipped` refuses for the
   same reason while a change the subject answers for has no judgement.
 - A judgement below the level its answers force: `WORKFLOW_SCALE_TOO_LOW`.
@@ -439,6 +440,34 @@ A `workflows.work_stages` profile in `canon.yaml` can enforce a prior-art receip
 - Every `--prior-art-receipt` must be a non-empty JSON object containing at least one substantive value (not `{}` and
   not an object whose values are all empty strings, empty arrays/objects, or `null`); empty-shell receipts and schema
   violations are refused with `WORK_STAGE_RECEIPT_INVALID` at `/priorArtReceipt`.
+
+## Stage receipts (`workflows.work_stages.<profile>.stages[]`)
+
+- `require_receipt_schema: <repo-relative-path>` makes `canon works hand --stage <id>` into the stage ask for a
+  `--receipt` that matches the schema, and seals it. Every allowed actor may hold the stage with it.
+- `require_receipt_schema_by_actor` is a list of entries `{ actor, schema, hold_schemas }`. The receipt given to
+  `canon works hand` must match the `schema` of every entry whose `actor` pattern fits the receiver, and the stage's own
+  `require_receipt_schema`.
+- `hold_schemas` (optional, a list of schema paths) names further schemas with which the actor may hold the stage: claim
+  it, take it over, pass `canon works check-dispatch` and hand the work on. The actor seals none of them: a receipt given
+  to `canon works hand` for it still has to match `schema`. Of several entries that fit an actor, the first one counts.
+
+  ```yaml
+  require_receipt_schema_by_actor:
+    - actor: "lead"
+      schema: .canon/schemas/final.schema.json
+    - actor: "deputy"
+      schema: .canon/schemas/provisional.schema.json
+      hold_schemas: [.canon/schemas/final.schema.json]
+  ```
+
+- `canon works check-dispatch` gives `requiredReceiptSchema` as one schema path. For a receiver whose entry has
+  `hold_schemas` it is every schema the receiver may hold the stage with, joined by ` | `.
+- A hand-over into a stage whose next stage asks the next owner for a schema the work has not sealed warns
+  `WORK_NEXT_STAGE_RECEIPT`.
+- A hand-over into the stage `build`, and `canon workflows done` of the step `build`, warn `WORKFLOW_BUILD_EARLY` while a
+  step whose `next` is `build` is unfinished. The work's changes are those its targets or branch links name. Nothing is
+  refused.
 
 ## workflow/1
 

@@ -47,6 +47,12 @@ pub fn format_human(outcome: &SyncOutcome) -> String {
                 out.push_str(&format!("  [duplicate-scenario] {e}\n"));
             }
         }
+        for path in &root.left_out {
+            out.push_str(&format!(
+                "  [left-out] {} — no scenario yet, so it is not indexed; add its first with `canon scenarios create`\n",
+                path.display()
+            ));
+        }
         // Fail-soft tag diagnostics are printed for any root that reached
         // materialization, whether or not it also wrote records.
         for d in &root.tag_diagnostics {
@@ -69,6 +75,9 @@ pub struct InventoryRootReport<'a> {
     /// The format violations that aborted the root.
     pub violations: Vec<crate::fmt::ViolationEntry<'a>>,
     pub sync_errors: Vec<String>,
+    /// The feature files with no scenario yet, relative to the root: they are not indexed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<String>,
     pub tag_diagnostics: Vec<String>,
 }
 
@@ -83,7 +92,10 @@ pub struct InventorySyncReport<'a> {
     pub roots: Vec<InventoryRootReport<'a>>,
 }
 
-impl crate::json_out::Report for InventorySyncReport<'_> {}
+impl crate::json_out::Report for InventorySyncReport<'_> {
+    /// 1.1: `roots[].leftOut`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// The `--json` data for [`SyncOutcome`]: one entry per root, with the
 /// violations and sync errors that aborted it.
@@ -104,6 +116,11 @@ pub fn format_json(outcome: &SyncOutcome) -> InventorySyncReport<'_> {
                 .map(crate::fmt::ViolationEntry::of)
                 .collect(),
             sync_errors: root.sync_errors.clone(),
+            left_out: root
+                .left_out
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect(),
             tag_diagnostics: root.tag_diagnostics.clone(),
         })
         .collect();

@@ -383,6 +383,13 @@
             }
           }
         },
+        "text": {
+          "description": "`sha256:<hex>` of the whole brief but its `Approved:` and `Delegated:` lines (0.85.9): present on a plan review. It\ntells an edit outside the contract, which leaves the contract's digest as it was, from no edit at all.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "touches": {
           "description": "The frontmatter's `touches`; `None` when the brief had no such key.",
           "type": [

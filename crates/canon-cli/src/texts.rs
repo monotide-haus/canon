@@ -291,6 +291,7 @@ impl<'a> Layout<'a> {
                         }
                         for entry in &stage.require_receipt_schema_by_actor {
                             out.insert(entry.schema.clone());
+                            out.extend(entry.hold_schemas.iter().cloned());
                         }
                     }
                 }

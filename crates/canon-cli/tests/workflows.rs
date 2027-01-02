@@ -3613,7 +3613,12 @@ fn gate_advisory_13_a_step_done_out_of_order_is_written_and_says_so() {
 
     advisory::set_mode(r, 10, 0);
     let body = assert_ok(&done(r, "build", &["--evidence", "cargo test"]));
-    assert_eq!(warned(&body), ["WORKFLOW_STEP_CONFLICT"], "{body}");
+    // `plan` leads to `build`, so taking `build` up first is said of as that too
+    assert_eq!(
+        warned(&body),
+        ["WORKFLOW_STEP_CONFLICT", "WORKFLOW_BUILD_EARLY"],
+        "{body}"
+    );
     assert_eq!(passed(r, "build"), ["WORKFLOW_STEP_OUT_OF_ORDER"]);
     assert_ok(&done(r, "plan", &[]));
     assert!(

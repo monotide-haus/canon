@@ -258,12 +258,7 @@ fn round_minutes_u32(ms: u64, min_when_positive: bool) -> u32 {
     if ms == 0 {
         return 0;
     }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "ms is non-negative and clamped to u32::MAX"
-    )]
-    let rounded = ((ms as f64) / 60_000.0).round().min(f64::from(u32::MAX)) as u32;
+    let rounded = u32::try_from(ms.saturating_add(30_000) / 60_000).unwrap_or(u32::MAX);
     if min_when_positive && rounded == 0 {
         1
     } else {

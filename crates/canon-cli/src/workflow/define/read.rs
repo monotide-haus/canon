@@ -114,6 +114,21 @@ impl Definitions {
                             format!("actor-scoped stage receipt schema {why}"),
                         ));
                     }
+                    for (k, path) in entry.hold_schemas.iter().enumerate() {
+                        let loaded = self
+                            .schemas
+                            .entry(path.clone())
+                            .or_insert_with(|| EvidenceSchema::load(repo, path));
+                        if let Err(why) = &loaded.compiled {
+                            self.problems.push(Problem::new(
+                                "canon.yaml",
+                                format!(
+                                    "{base}/stages/{i}/require_receipt_schema_by_actor/{j}/hold_schemas/{k}"
+                                ),
+                                format!("actor-scoped stage receipt schema {why}"),
+                            ));
+                        }
+                    }
                 }
             }
         }

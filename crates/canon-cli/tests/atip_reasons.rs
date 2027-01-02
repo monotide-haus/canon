@@ -767,6 +767,11 @@ const AUDIT: &[Row] = &[
         "OVER_CAP",
         "escalate to the human and record the round with --escalation",
     ),
+    (
+        "REVIEW_ROUND_CONFLICT",
+        "SAME_TEXT",
+        "record the verdict again at the round the message names",
+    ),
     ("SKILLS_CHECK_FAILED", "DRIFT", "install the skills again"),
     (
         "SKILLS_TARGET_INVALID",

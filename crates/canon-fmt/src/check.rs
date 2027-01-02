@@ -442,18 +442,30 @@ fn check_features(root: &Path, report: &mut FmtReport) {
 /// `canon features create` writes — a single `Feature:` header carrying its
 /// own paired `# canon: {...}` provenance comment, and ZERO
 /// `@`-tagged scenarios anywhere in the file. Reuses the SAME
-/// [`gherkin::scan`] result [`check_features`] already computed (never
-/// a second scan, never a second file-read pass) plus the one text
+/// [`gherkin::scan`] result the caller already computed (never
+/// a second scan) plus the one text
 /// line the scan's own header already points at (`HeaderScan::line_no`)
 /// to confirm that lone header is a `Feature:` — not a bare, malformed
 /// `Scenario:` header with no preceding tag, a distinct (and much
 /// rarer) shape this detector must never claim as "empty feature
-/// stub" WIP.
-fn is_fresh_feature_stub(text: &str, scan: &gherkin::FeatureScan) -> bool {
+/// stub" WIP. A file that writes a scenario or a rule in a keyword the scan
+/// reads no header from (`Example:`, `Scenario Template:`, `Rule:`) is no
+/// stub either: it is refused, not left out. `canon format` reports a stub;
+/// `canon inventory sync` leaves it out of the scenario index and indexes the
+/// rest of its root.
+#[must_use]
+pub fn is_fresh_feature_stub(text: &str, scan: &gherkin::FeatureScan) -> bool {
     let [only] = scan.headers.as_slice() else {
         return false;
     };
     if !scan.scenario_ids.is_empty() || !only.has_provenance {
+        return false;
+    }
+    let unread = ["Example:", "Scenario Template:", "Rule:"];
+    if text.lines().any(|line| {
+        let line = line.trim_start();
+        unread.iter().any(|keyword| line.starts_with(keyword))
+    }) {
         return false;
     }
     text.lines()

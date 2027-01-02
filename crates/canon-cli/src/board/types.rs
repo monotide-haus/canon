@@ -10,6 +10,7 @@ use crate::reports::Report;
 use crate::roadmap::calibration::WorkCalibrateReport;
 use crate::roadmap::count::{Counted, MilestoneState, Unread};
 use crate::roadmap::cpm::ComputedRisk;
+use crate::works::items::design::DesignProgress;
 use crate::works::report::{AlreadyDone, DailyWorkCount, Holder, Wait, WorkflowSkipSummary};
 
 /// Verbatim passthrough JSON section from the repository's roadmap or status document
@@ -422,6 +423,41 @@ pub struct BoardHotSheet {
     pub needs_decision: String,
 }
 
+/// How the design and what is built of it stand, over its sections that are to be built.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardDesign {
+    pub sections: usize,
+    /// Those of `textChangedSince` and `codeChangedSince` among them.
+    pub built: usize,
+    pub partly_built: usize,
+    pub in_work: usize,
+    /// Written, not built yet.
+    pub text_first: usize,
+    /// No record says whether it is built.
+    pub unchecked: usize,
+    /// Built, and its text changed since.
+    pub text_changed_since: usize,
+    /// Built, and its code changed since while its text did not.
+    pub code_changed_since: usize,
+    /// Every section that does not go together with what is built, as `items list --out-of-step` shows them.
+    pub out_of_step: Vec<BoardDesignSection>,
+}
+
+/// A section of the design that does not go together with what is built.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardDesignSection {
+    pub id: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
+    #[serde(flatten)]
+    pub design: DesignProgress,
+}
+
 /// The `canon board` report.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -432,6 +468,9 @@ pub struct BoardReport {
     pub summary: BoardSummary,
     pub works: Vec<BoardWork>,
     pub milestones: Vec<BoardMilestone>,
+    /// Absent in a repository without a section of the design that is to be built.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub design: Option<BoardDesign>,
     pub subjects: Vec<BoardSubject>,
     pub directives: BoardDirectives,
     pub blockers: Vec<BoardBlocker>,

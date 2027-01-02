@@ -11,12 +11,11 @@
 //! They live apart from the reading leaves ([`super::commands`]) so that the codes only a write can raise (a lock or
 //! ledger that cannot be written) are the writing leaves' alone.
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_gate::lint::{At, RuleId};
 use canon_model::files::canon_yaml::WorkflowTrigger;
-use canon_model::files::workflow::{AnswerType, EvidenceSpec, ScaleFile, VerifyMode};
+use canon_model::files::workflow::{EvidenceSpec, VerifyMode};
 use canon_model::{
     Actor, Change, ChangeId, Envelope, RecordKind, ReviewId, RoleId, ScenarioId, SessionId,
     SessionOrigin, Subject, SubjectId, SubjectStatus, VerifyVerdict, WorkflowEvent,
@@ -28,7 +27,8 @@ use serde::Serialize;
 
 use super::commands::{VersionState, check_report, version_states};
 use super::define::{Definitions, Effective, LOCK_FILE, Step};
-use super::progress::{StepProgress, StepStatus, WorkflowProgress};
+use super::judgement::check_judgement;
+use super::progress::{BUILD_STEP, StepProgress, StepStatus, WorkflowProgress, build_early};
 use super::record::{Context, step_subject};
 use super::roles::{Judged, RoleConflict};
 use crate::advisory::Tolerance;
@@ -887,9 +887,9 @@ fn write_event(
     event.envelope.advisory = tolerance.mark();
     let mut events = ctx.change_events(change);
     // What the writer is told the record will not do, asked before the record is written so that a failure writes nothing.
-    let mut notices = notices(repo, &ctx, &events, call)?;
+    let mut warnings = notices(repo, &ctx, &events, call)?;
     if let Some(notice) = retroactive_notice {
-        notices.push(notice);
+        warnings.push(notice);
     }
     events.push(event.clone());
     let released = super::commands::released_of(&ctx, change, &events);
@@ -897,28 +897,38 @@ fn write_event(
     if let (Some(judged), Some(effective)) = (&judged, effective_of) {
         judged.check_write(effective, &event)?;
     }
-    persist(repo, &event, dry_run)?;
-    tolerance.say(call.command());
-    for (code, message) in notices {
-        crate::json_out::warn(code, message);
-    }
-    let step = match (effective_of, &event.step) {
-        (Some(effective), Some(step)) => {
+    // where the change stands once the record is written
+    let progress = match effective_of {
+        Some(effective) => {
             let level = ctx.level(change)?;
             let selection = super::progress::selected(effective, level.as_ref());
-            super::progress::covered(
+            let progress = super::progress::covered(
                 repo,
                 &ctx.defs,
                 effective,
                 &events,
                 level.as_ref(),
                 &selection,
-            )
-            .status(step)
-            .cloned()
+            );
+            if event.event == WorkflowEventKind::Done
+                && event.step.as_deref() == Some(BUILD_STEP)
+                && let Some(message) = build_early(change, effective, &progress)
+            {
+                warnings.push(("WORKFLOW_BUILD_EARLY", format!("warning: {message}")));
+            }
+            Some(progress)
         }
-        _ => None,
+        None => None,
     };
+    persist(repo, &event, dry_run)?;
+    tolerance.say(call.command());
+    for (code, message) in warnings {
+        crate::json_out::warn(code, message);
+    }
+    let step = progress
+        .as_ref()
+        .zip(event.step.as_deref())
+        .and_then(|(progress, step)| progress.status(step).cloned());
     let reopened = match (&judged, effective_of, &event.step) {
         (Some(_), Some(effective), Some(step)) if event.event == WorkflowEventKind::Done => {
             let before = events
@@ -1373,125 +1383,4 @@ fn check_handoff(
         return Err(crate::cli_error::refused("WORKFLOW_HANDOFF_STALE", format!("--from `{from}` ({workflow}:{handing} in change `{}`) no longer settles the handing step: {why}", source.change_id.as_str())).field("/from").hint(atip::Hint::text(format!("pass the current `done` of {workflow}:{handing}{}", current.and_then(|s| s.event).map_or_default(|e| format!(" ({e})"))))));
     }
     Ok(())
-}
-
-/// The checks of a judgement (F8): the scale file, the level, an answer of the right type for every criterion, and a
-/// level no lighter than the heaviest its answers force. The scale version, the level and the answers to record.
-fn check_judgement(
-    ctx: &Context<'_>,
-    judge: &JudgeCall<'_>,
-) -> Result<(String, String, BTreeMap<String, String>), CliError> {
-    let Some((_, scale)) = ctx.defs.resolve_scale()? else {
-        return Err(super::define::refusal(
-            "WORKFLOW_NOT_FOUND",
-            "WORKFLOW_UNKNOWN",
-            "the repository has no scale file: canon.yaml names no `workflows.scale`",
-        )
-        .field("/level")
-        .hint(atip::Hint::text(format!(
-            "add `workflows.scale: <file>` (format scale/1) to {}, lock it, then judge",
-            crate::served::place("canon.yaml", "canon.yaml")
-        ))));
-    };
-    let levels: Vec<&str> = scale.levels.iter().map(|l| l.id.as_str()).collect();
-    let Some(index) = levels.iter().position(|l| *l == judge.level) else {
-        return Err(super::define::refusal(
-            "WORKFLOW_NOT_FOUND",
-            "WORKFLOW_UNKNOWN",
-            format!(
-                "the scale has no level `{}`; its levels: {}",
-                judge.level,
-                levels.join(", ")
-            ),
-        )
-        .field("/level")
-        .expected(levels.iter().map(|l| (*l).to_string()))
-        .hint(atip::Hint::text(format!(
-            "pass --level with one of: {}",
-            levels.join(", ")
-        ))));
-    };
-    let types = criterion_types(scale);
-    let mut answers: BTreeMap<String, String> = BTreeMap::new();
-    for answer in judge.answers {
-        let Some((id, value)) = answer.split_once('=') else {
-            return Err(too_low(format!(
-                "--answer `{answer}` is not `<criterion>=<value>`"
-            )));
-        };
-        let (id, value) = (id.trim(), value.trim().to_lowercase());
-        let Some(kind) = types.get(id) else {
-            return Err(too_low(format!(
-                "--answer `{answer}` names no criterion of the scale; its criteria: {}",
-                types.keys().cloned().collect::<Vec<_>>().join(", ")
-            )));
-        };
-        let typed = match kind {
-            AnswerType::YesNo => matches!(value.as_str(), "yes" | "no"),
-            AnswerType::Number => value.parse::<f64>().is_ok(),
-        };
-        if !typed {
-            return Err(too_low(format!(
-                "--answer `{answer}`: criterion `{id}` takes {}",
-                if *kind == AnswerType::YesNo {
-                    "yes or no"
-                } else {
-                    "a number"
-                }
-            )));
-        }
-        answers.insert(id.to_string(), value);
-    }
-    let missing: Vec<&str> = types
-        .keys()
-        .map(String::as_str)
-        .filter(|id| !answers.contains_key(*id))
-        .collect();
-    if !missing.is_empty() {
-        return Err(too_low(format!(
-            "the answers miss criteria: {} (one answer per criterion id)",
-            missing.join(", ")
-        )));
-    }
-    let mut forced: Option<(usize, Vec<String>)> = None;
-    for (i, level) in scale.levels.iter().enumerate() {
-        let met: Vec<String> = level
-            .criteria
-            .iter()
-            .filter(|c| answers.get(&c.id).is_some_and(|a| c.is_met_by(a)))
-            .map(|c| c.id.clone())
-            .collect();
-        if !met.is_empty() {
-            forced = Some((i, met));
-        }
-    }
-    if let Some((heaviest, by)) = forced
-        && heaviest > index
-    {
-        return Err(too_low(format!(
-            "level `{}` is below `{}`, which the answers force ({})",
-            judge.level,
-            scale.levels[heaviest].id,
-            by.join(", ")
-        )));
-    }
-    for workflow in &scale.levels[index].always {
-        ctx.defs.resolve(&workflow.0)?;
-    }
-    Ok((scale.version.clone(), judge.level.to_string(), answers))
-}
-
-fn too_low(message: String) -> CliError {
-    super::define::refusal("WORKFLOW_SCALE_INVALID", "WORKFLOW_SCALE_TOO_LOW", message)
-        .field("/answer")
-        .hint(atip::Hint::text("answer every criterion (`--answer <criterion>=yes|no|<number>`, once per criterion) and judge at least the level the answers force"))
-}
-
-fn criterion_types(scale: &ScaleFile) -> BTreeMap<String, AnswerType> {
-    scale
-        .levels
-        .iter()
-        .flat_map(|l| l.criteria.iter())
-        .filter_map(|c| c.answer_type().map(|t| (c.id.clone(), t)))
-        .collect()
 }

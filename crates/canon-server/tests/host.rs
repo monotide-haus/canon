@@ -1416,19 +1416,19 @@ fn refusal_lost() -> (World, Server, String, String) {
         .unwrap();
     let digest = text(&shown.run)["data"]["digest"].clone();
     let digest = format!("{DELEGATED}={}", digest.as_str().unwrap());
-    review_brief(&server, &digest, 1, "approve");
-    review_brief(&server, &digest, 2, "revise");
+    review_brief(&server, &digest, "rev", "approve");
+    review_brief(&server, &digest, "rev", "revise");
     let kept = world.tip();
     git(&world.bare, &["update-ref", MAIN, &format!("{kept}~1")]);
     server.look().unwrap();
     (world, server, digest, kept)
 }
 
-fn review_brief(server: &Server, digest: &str, round: usize, verdict: &str) {
+fn review_brief(server: &Server, digest: &str, actor: &str, verdict: &str) {
     let input = json!({
-        "change": DELEGATED, "round": round, "verdict": verdict, "actor": "rev", "digest": digest,
+        "change": DELEGATED, "round": 1, "verdict": verdict, "actor": actor, "digest": digest,
     });
-    let key = format!("review-{round}-{verdict}");
+    let key = format!("review-{actor}-{verdict}");
     let answer = server
         .call("reviews.brief", REVIEWER, &input, Some(&key), Vec::new())
         .unwrap();
@@ -1456,7 +1456,7 @@ fn server_host_20_a_delegated_approval_waits_until_the_operator_has_settled_the_
         );
     };
     waits("approve-1");
-    review_brief(&server, &digest, 2, "approve");
+    review_brief(&server, &digest, "rev-2", "approve");
     waits("approve-2");
     server.confirm(&kept).unwrap();
     let run = approve("approve-3");

@@ -1,0 +1,41 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "brief-reviewer-01a2d4fb",
+    "role": "reviewer",
+    "session_id": "01a2d4fb-e091-74a7-8f71-24ef94b5bc75",
+    "session_origin": "harness"
+  },
+  "at": "2027-01-02T06:08:16.968338226Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "brief_read": {
+    "contract": {
+      "kind": "fix",
+      "sections": {
+        "Fix": "sha256:ee79c923befb4cc9581a7b8d54a926f97546a1643ca4c46b8fcdada81808bc7f",
+        "Problem": "sha256:6437ff201db4bf48eb75fb5239e89e1eb6a2832b121857b27939b50951080912",
+        "Verification": "sha256:6d66fd9f47860c7ec8c4d985adadd0f8baf769a89e7d68f5b363f2840bdf40eb"
+      }
+    },
+    "touches": []
+  },
+  "change_id": "canon-0-85-9-less-stopping",
+  "digest": "sha256:f6c539f9f5997c144ddcee70c373e88c8e4a60b810c7a11b9d942d67272dbee3",
+  "kind": "review",
+  "pin": "170be3421d7550b0792035a0dc9d3e18727eb814",
+  "plan": {
+    "digest": "sha256:aeb43677f4a5b66fdfff21075f6024cf2819e55550eb88430616c041e8508bf8",
+    "round": 1,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-85-9-less-stopping/brief.md"
+  },
+  "review_id": "01MBAG6Q280G3W765RVWWX8CVW",
+  "reviewer": "brief-reviewer-01a2d4fb",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-6",
+  "reviewer_provider": "anthropic",
+  "schema": 3
+}

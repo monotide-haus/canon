@@ -1493,3 +1493,42 @@ fn evidence_add_141_a_report_naming_its_machine_has_one_digest_through_a_from_ci
     let gate = canon(repo, &["gate", "check"]);
     assert!(!text(&gate).contains("stale-evidence"), "{}", text(&gate));
 }
+
+/// evidence.ci-run.12: a run of the whole suite was made in no step of one change, so a server of a repository that asks
+/// every record for its step takes the batch of a CI run without one. In a checkout anybody can set the variables.
+#[test]
+fn evidence_ci_run_12_a_from_ci_batch_needs_no_workflow_step() {
+    let dir = shop_repo();
+    let repo = dir.path();
+    let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
+    let asks = format!("{config}\nworkflows:\n  required: true\n");
+    write(repo, "canon.yaml", &asks);
+    commit_all(repo);
+    write(repo, REPORT, SUITE);
+
+    for refused in [
+        plain_batch(repo, REPORT, &["--json"]),
+        ci_batch(repo, REPORT, "1", &["--json"]),
+    ] {
+        assert_eq!(error_code(&refused), "WORKFLOW_REQUIRED");
+    }
+    assert!(records(repo, None).is_empty());
+
+    let report = format!("junit:{REPORT}");
+    let files = json!({ REPORT: REPORT }).to_string();
+    let mut served = ci_env("1");
+    served.extend([
+        ("CANON_SERVED", "1".to_string()),
+        ("CANON_REQUEST_FILES", files),
+    ]);
+    let mut by_hand = served.clone();
+    by_hand.retain(|(name, _)| !name.starts_with("GITHUB_"));
+    let refused = canon_env(repo, &batch_args(&[&report], &["--json"]), &by_hand);
+    assert_eq!(error_code(&refused), "WORKFLOW_REQUIRED");
+
+    let out = canon_env(repo, &batch_args(&[&report], &["--from-ci"]), &served);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    let all = records(repo, None);
+    assert_eq!(all.len(), 3, "{all:?}");
+    assert!(all.iter().all(|record| record.get("workflow").is_none()));
+}

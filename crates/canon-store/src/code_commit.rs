@@ -119,11 +119,20 @@ pub fn records_ref() -> Option<&'static str> {
 /// the commit. Returns `Ok(None)` when `path` is empty, contains control characters, is missing, is a
 /// directory (`tree`), or is a symlink escaping the commit.
 pub fn committed_at(repo: &Path, commit: &str, path: &str) -> io::Result<Option<Vec<u8>>> {
+    read_at(GitCall::new(repo), commit, path)
+}
+
+/// [`committed_at`] of what the clone holds: a partial clone fetches nothing for it, and the read fails.
+pub fn held_at(repo: &Path, commit: &str, path: &str) -> io::Result<Option<Vec<u8>>> {
+    read_at(GitCall::new(repo).no_lazy_fetch(), commit, path)
+}
+
+fn read_at(git: GitCall<'_>, commit: &str, path: &str) -> io::Result<Option<Vec<u8>>> {
     if path.is_empty() || path.contains(['\n', '\r', '\0']) {
         return Ok(None);
     }
     let asked = format!("{commit}:./{path}\n");
-    let answer = GitCall::new(repo)
+    let answer = git
         .args(["cat-file", "--batch", "--follow-symlinks"])
         .stdin(asked.as_bytes())
         .tree_listing()

@@ -71,11 +71,39 @@ while that member says what is still missing. A canon older than 0.68 refuses a 
 | --- | --- |
 | `dropped`, `note` | a line says that it is not built, or that there is nothing to build |
 | `in_work` | an open work is about it |
-| `built` | a finished work delivered it; or every scenario right below it has evidence and a review, and its change shipped; or the last survey says so with a proof |
+| `built` | a finished work delivered it (of a section of the design: a build or fix that delivered its code); or every scenario right below it has evidence and a review, and its change shipped; or the last survey says so with a proof |
 | `deferred` | a line puts it off, and the day is not over |
 | `open` | none of these |
 
 The first that fits counts.
+
+### What is written and what is built
+
+A section of the source `design` also has a `design.progress`, and `canon items list --out-of-step` lists the sections that do
+not go together with what is built. `canon board` counts them under `design`. Nothing is written down for it, and nothing is
+refused by it:
+
+| progress | when |
+| --- | --- |
+| `built` | as above |
+| `partly_built` | it is built and a section below it is `text_first`, or some of its scenarios are built and not all |
+| `in_work` | an open build or fix is about it |
+| `text_first` | written and not built: a finished work delivered its text alone, a line says that it changed, or the last survey found it `open` |
+| `unchecked` | no record says whether it is built |
+
+A built section can have come apart since:
+
+- `textAhead` names what says that its text changed: a work that delivered text alone, a line, or a later survey.
+- `codeChanged` names the files of the last survey's proof that changed since its commit while the text of the section did not.
+  A section added below it is not its text, and a file that only got another name did not change. Nothing is said for a survey
+  that was opened in another repository.
+  So write the files into the proof of a row that is `done`. Somebody looks whether the text still says what is built, and
+  the next survey, or a work on the section, takes it off the list.
+
+What is written and not built yet goes under a heading of its own right below the section it belongs to. Canon does not tell
+from the texts that a meaning changed: record it with `canon items mark "design#login" changed`, or open the work that writes
+it on the section. A `documentation` work closes on its text alone, without a started workflow, and never makes its section
+`built`.
 
 ## When the design changes
 

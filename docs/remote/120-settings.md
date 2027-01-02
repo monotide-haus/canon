@@ -51,6 +51,22 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 
 The proxy in front must remove the sign-on headers from requests that come from outside, allow bodies of `uploads.maxMib`, 25 MiB by default, and wait two minutes for an answer. It must also provide TLS: the server speaks plain HTTP. The server keeps at most 256 connections at a time, and sends at most 128 attached files at once: a paused video counts, and never stops a write.
 
+## The request log
+
+The server writes one line of JSON to its log for each request:
+
+| member | what it says |
+|---|---|
+| `event` | `request` |
+| `method`, `path` | of the request; the query is not written |
+| `status` | of the answer |
+| `ms` | how long the request took |
+| `caller` | the configured name of the token, or the account; `null` when nobody was identified |
+| `repository`, `operation` | what was asked for; `null` where there is none |
+| `kept` | only on an answered `works.get` that names no `rev`: `true` when the server gave an answer it had kept, `false` when canon computed it. Other requests do not have it, `works.list` among them |
+
+What GitHub sends to the `webhookPath`, and what the server posts there, have further lines, of `event` `webhook` and `checks`.
+
 ## Subcommands
 
 | command | does |
