@@ -289,12 +289,22 @@ fn approve_policy(repo: &Path, policy: &str) {
 const CAP: &str =
     "lint: { rules: { review-rounds: { level: error, options: { max_rounds: 3 } } } }\n";
 
-/// Records plan review round `round` of `change`.
+/// Records plan review round `round` of `change`, a later one on a brief its author edited since.
 fn round(repo: &Path, change: &str, round: u32) -> Output {
     round_with(repo, change, round, &[])
 }
 
 fn round_with(repo: &Path, change: &str, round: u32, extra: &[&str]) -> Output {
+    if round > 1 {
+        let path = format!(".canon/changes/{change}/brief.md");
+        let text = std::fs::read_to_string(repo.join(&path)).unwrap();
+        let (before, rest) = text.split_once("switch devices").unwrap();
+        let (_, after) = rest.split_once('.').unwrap();
+        let edited = format!("{before}switch devices or come back after {round} days.{after}");
+        write(repo, &path, &edited);
+        let by = ["--actor", "author", "--session", "author-session"];
+        ok(repo, &[&["briefs", "attribute", change][..], &by].concat());
+    }
     let shown = ok(repo, &["briefs", "get", change, "--body"]);
     let digest = format!("{change}={}", shown["data"]["digest"].as_str().unwrap());
     canon(

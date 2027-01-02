@@ -4,7 +4,7 @@
 //! The checks run in one order for both commands: the arguments (the shape of `--escalation`, a validator), the policy
 //! ([`read_cap`]), whether the escalation lifts anything ([`check_escalation_needed`], `ESCALATION_UNNEEDED`: it reads the
 //! policy and the arguments alone, so it comes before the identical-repeat path and a repeat never hides it), the
-//! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`).
+//! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`) and the same text (`SAME_TEXT`).
 //! While the rule is off no review state is read for the cap.
 //!
 //! Where the rule was turned on later (0.61.5) the limit of a stage depends on the rounds recorded before it
@@ -596,6 +596,26 @@ pub fn check(
             .hint(atip::Hint::text(format!(
                 "record {}; an escalation does not lift a backward round",
                 allowed(highest)
+            ))));
+        }
+        // A round is a reading of an edited brief: a verdict corrected on the same text stays in its round. A person's
+        // decision lets the next one through.
+        let same_text = highest.filter(|&highest| {
+            round > highest
+                && ask.escalation.is_none()
+                && ask.digest.is_some_and(|digest| {
+                    state.plan_digests_at(ask.change, highest).contains(digest)
+                })
+        });
+        if let Some(highest) = same_text {
+            return Err(crate::cli_error::refused(
+                "REVIEW_ROUND_CONFLICT",
+                format!("the brief of change `{id}` reads as it did at plan round {highest}, so this is no new round; nothing was written"),
+            )
+            .reason("SAME_TEXT")
+            .field("/round")
+            .hint(atip::Hint::text(format!(
+                "to correct the verdict, record it again with `--round {highest}`: the earlier review is kept and the newest counts; a new round follows an edit of the brief"
             ))));
         }
         let over = tolerance

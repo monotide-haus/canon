@@ -20,6 +20,7 @@ Show where the design and what is built do not go together, and let a work that 
 
 - A finished work that delivered only text no longer makes a section of the source `design` `built`: a `build` or a `fix` that delivered its code does, its scenarios, or a survey with a proof. A milestone that counted such a section as built counts it as left. Items of other sources are built by a documentation as before.
 - `canon works close` no longer asks a `documentation` work on a section of the design for a started workflow.
+- `canon reviews brief` refuses a round above the highest one while the brief is the text that round read (`REVIEW_ROUND_CONFLICT`, reason `SAME_TEXT`), unless `--escalation` names a decision. A verdict corrected on the same text is recorded again at the same round, so it no longer uses up a round of `max_rounds`.
 
 ### Fixed
 

@@ -835,6 +835,61 @@ fn works_items_15_a_surveyed_section_whose_code_changed_alone_is_out_of_step() {
 }
 
 #[test]
+fn works_items_17_a_built_section_whose_text_was_changed_is_listed_until_somebody_looked() {
+    let shop = shop();
+    let finish = |id: &str, kind: &str, day: u32, result: &Value| {
+        let about = json!({"event": "open", "at": format!("2026-12-{day}T08:00:00Z"), "work_kind": kind, "title": "t", "targets": ["design#login"]});
+        shop.record(id, 1, &about);
+        shop.record(id, 2, &json!({"event": "close", "at": format!("2026-12-{day}T09:00:00Z"), "results": [result]}));
+    };
+    let apart = || {
+        let listed = shop.ok("ada", &["items", "list", "--out-of-step"]);
+        listed["items"].as_array().unwrap().clone()
+    };
+    finish(
+        "w1",
+        "build",
+        10,
+        &json!({"row": "code", "commit": "3f2a91bc"}),
+    );
+    assert!(apart().is_empty());
+
+    finish(
+        "w2",
+        "documentation",
+        11,
+        &json!({"row": "text", "commit": "4f2a91bc"}),
+    );
+    let found = apart();
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0]["state"], "built");
+    let wrote = json!([{"kind": "work", "id": "w2"}]);
+    assert_eq!(
+        found[0]["design"],
+        json!({"progress": "built", "textAhead": wrote})
+    );
+    let board = shop.ok("ada", &["board"]);
+    assert_eq!(board["design"]["textChangedSince"], 1);
+    assert_eq!(board["design"]["outOfStep"][0]["id"], "design#login");
+
+    let head = git(shop.repo(), &["rev-parse", "HEAD"]);
+    survey_login(&shop, "w3", 12, &head);
+    assert!(apart().is_empty());
+
+    let mut mark = vec!["items", "mark", "design#login", "changed"];
+    mark.extend(["--decision", "decision:login-steps"]);
+    shop.ok("ada", &mark);
+    let found = apart();
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0]["design"]["textAhead"][0]["kind"], "line");
+
+    let later = json!({"event": "open", "at": "2099-01-01T08:00:00Z", "work_kind": "build", "title": "t", "targets": ["design#login"]});
+    shop.record("w4", 1, &later);
+    shop.record("w4", 2, &json!({"event": "close", "at": "2099-01-01T09:00:00Z", "results": [{"row": "code", "commit": "5f2a91bc"}]}));
+    assert!(apart().is_empty());
+}
+
+#[test]
 fn works_items_16_a_commit_that_does_not_read_is_named_and_lists_no_section() {
     let shop = shop();
     let gone = "0".repeat(40);

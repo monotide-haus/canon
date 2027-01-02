@@ -204,8 +204,35 @@ fn digest(repo: &Path, change: &str) -> String {
 }
 
 /// `canon reviews brief <change>` by `actor` in session `s-<actor>`, verdict revise, bound to the brief's digest now, with `extra`.
+///
+/// A round above those recorded reads an edited brief, except where `extra` brings the escalation.
 fn review(repo: &Path, change: &str, actor: &str, round: u32, extra: &[&str]) -> Output {
+    let highest = highest_plan_round(repo, change);
+    if highest.is_some_and(|highest| round > highest) && !extra.contains(&"--escalation") {
+        edit_brief(repo, change, round);
+    }
     review_of(repo, change, &digest(repo, change), actor, round, extra)
+}
+
+fn highest_plan_round(repo: &Path, change: &str) -> Option<u32> {
+    let of_change = |review: &Value| review["change_id"] == change;
+    let rounds = reviews(repo).into_iter().filter(of_change);
+    let rounds = rounds.filter_map(|review| review["plan"]["round"].as_u64());
+    rounds.max().map(|round| u32::try_from(round).unwrap())
+}
+
+/// The author edits the contract of the brief before `round`.
+fn edit_brief(repo: &Path, change: &str, round: u32) {
+    let path = brief_path(repo, change);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let edited = text.replacen(
+        "switch devices",
+        &format!("switch devices or come back after {round} days"),
+        1,
+    );
+    assert_ne!(edited, text);
+    std::fs::write(&path, edited).unwrap();
+    attribute(repo, change);
 }
 
 /// `review-rounds` as `canon context --json` shows it.
@@ -455,6 +482,38 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
         .unwrap();
     assert_eq!(stored["plan"]["round"], 7, "{stored}");
     assert!(stored["plan"].get("escalation").is_none(), "{stored}");
+}
+
+/// The cap counts readings of an edited brief, so a verdict corrected on the same text stays in its round.
+#[test]
+fn a_verdict_corrected_on_the_same_text_is_no_new_round() {
+    let dir = repo();
+    let r = dir.path();
+    let now = digest(r, CHANGE);
+    reviewed(&review_of(r, CHANGE, &now, "r1", 3, &[]));
+    let before = store(r);
+    let next = review_of(r, CHANGE, &now, "r1", 4, &[]);
+    let conflict = "REVIEW_ROUND_CONFLICT".to_string();
+    assert_eq!(
+        refusal(&next),
+        (Some(2), conflict, "SAME_TEXT".into(), "/round".into()),
+        "{}",
+        text(&next)
+    );
+    assert!(text(&next).contains("--round 3"), "{}", text(&next));
+    assert_eq!(store(r), before);
+
+    let corrected = ["--reviewer-harness", "omp"];
+    reviewed(&review_of(r, CHANGE, &now, "r1", 3, &corrected));
+    assert_eq!(reviews(r).len(), 2, "the earlier review is kept");
+    assert!(cap_subjects(r).is_empty());
+
+    // a person's decision, or an edited brief, makes the next round one
+    let signed = ["--escalation", "GT-12"];
+    reviewed(&review_of(r, CHANGE, &now, "r1", 4, &signed));
+    assert!(cap_subjects(r).is_empty());
+    reviewed(&review(r, CHANGE, "r1", 5, &[]));
+    assert_eq!(cap_subjects(r), ["add-login#plan.5"]);
 }
 
 /// review.round-cap.02: each malformed setting of `review-rounds` is one violation that names its entry, and it and an unparsable policy make
@@ -2011,6 +2070,7 @@ fn review_round_cap_085_over_cap_writes_block_delegation_and_human_approval_clea
     }
 
     // 4th plan review (approve) without `--escalation`: writes with `REVIEW_ROUND_OVER_CAP`.
+    edit_brief(r, CHANGE, 4);
     let bound = format!("{CHANGE}={}", digest(r, CHANGE));
     let round4_approve = run(
         r,

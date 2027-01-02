@@ -378,7 +378,7 @@ mod tests {
     }
 
     #[test]
-    fn works_items_17_what_says_last_how_text_and_build_stand_counts() {
+    fn what_says_last_how_text_and_build_stand_counts() {
         use Progress::{Built, InWork, TextFirst, Unchecked};
         let changed = || json!({"event": "changed", "decision": "#2"});
         for (said, works, row, lines, wanted) in [
