@@ -1,0 +1,43 @@
+{
+  "activity": "change-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-0859",
+    "role": "reviewer",
+    "session_id": "01a2d559-77b2-768d-b5ae-b56323514a97",
+    "session_origin": "harness"
+  },
+  "at": "2027-01-02T09:02:27.281104147Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "brief_read": {
+    "contract": {
+      "kind": "fix",
+      "sections": {
+        "Fix": "sha256:81becfd16955e7b1f5b743a05802e1ee40de0de34efe7d681a6bfe8c4b3b85dc",
+        "Problem": "sha256:dceadf150fef70e48c5ad1b4543a03b17818a59d70dc7d3807b6ea799bd06239",
+        "Verification": "sha256:ee96d67678ea044f285a84ae3a498f31e780d785cca554004ec8481412ca31a6"
+      }
+    },
+    "touches": []
+  },
+  "change_id": "canon-0-85-9-less-stopping",
+  "code_tree": "d94221e2817ec23bd9978f8dff7a05e14c70ed78",
+  "digest": "sha256:9fdcb0cf0a36eadf9acfe26d6594d69d7b1d4f0dd95995f07dbf983f513c9c08",
+  "kind": "review",
+  "pin": "720d8b284356613bd9c539616f36e34713d79c3c",
+  "pins": {
+    "checks": [],
+    "scenario_digest": "3ba9e82a9b1dc00ed86d990ac88a61d4d09384a4d500221ed8a5438be2bdc7c6",
+    "scenario_digest_scope": "brief"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "720d8b284356613bd9c539616f36e34713d79c3c"
+  },
+  "review_id": "01MBAT5MEQK1SFC5XJC27E3VS7",
+  "reviewer": "scenario-reviewer-0859",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-6",
+  "reviewer_provider": "anthropic",
+  "schema": 3,
+  "worktree_dirty": true
+}
