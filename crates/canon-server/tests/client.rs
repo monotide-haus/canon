@@ -555,7 +555,7 @@ fn a_delegated_approval_is_judged_on_the_server_as_in_local_mode() {
     both(
         "an independent review",
         other,
-        &review(DELEGATED, "2"),
+        &review(DELEGATED, "1"),
         "exit 0",
     );
     for role in ["planner", "implementer", "reviewer"] {
